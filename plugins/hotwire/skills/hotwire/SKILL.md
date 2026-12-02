@@ -81,7 +81,9 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 
 ## Commands
 
-`npm run dev` (http://localhost:5173), `npm test` (the router, in Node), `npm run test:browser` (Chromium
+`mise run dev:workspace` (the dev server, the web app and both phone apps side by side; a server-code change
+morphs every open page by itself, `hotwireRefresh` in vite.config.ts), `npm run dev` (https://localhost:5173 with
+the mkcert certificate), `npm test` (the router, in Node), `npm run test:browser` (Chromium
 against `vp dev`; waits on `<turbo-live-stream-source connected>` and `turbo:load`, never on timers), `npx vp check`, `npx tsc --noEmit`, `npm run build`,
 `npx void deploy --platform cloudflare` (writes `void.lock.json`: commit it in an app), and
 `npx cf workers delete <name> --force` to take a deployment down. CI (`.github/workflows/check.yml`) runs the

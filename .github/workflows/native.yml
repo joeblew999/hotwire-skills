@@ -26,7 +26,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java xcodegen maestro
+          install_args: node java xcodegen maestro mkcert
       - run: npm ci
         working-directory: example
       - run: mise run setup:ios
@@ -53,7 +53,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java maestro android-sdk
+          install_args: node java maestro android-sdk mkcert
       - run: npm ci
         working-directory: example
       - run: mise run setup:android

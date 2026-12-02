@@ -1,6 +1,6 @@
 {
   "name": "hotwire",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Hotwire apps on Void (Vite+ on Cloudflare Workers) styled with daisyUI: where each page, form, frame, stream, broadcast and controller goes, and the commands. Installs the turbo, stimulus, void and daisyui plugins with it.",
   "author": { "name": "joeblew999" },
   "homepage": "https://github.com/joeblew999/hotwire-skills",

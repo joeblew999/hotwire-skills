@@ -42,13 +42,13 @@ bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
 On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`my-app`, or `example/` here):
 
 ```sh
-mise install && mise run setup    # once: the tools, the iOS simulator, the Android SDK and emulator
-mise run ios                      # the iOS app in the simulator, against the dev server
-mise run android                  # the Android app in the emulator
+mise install && mise run setup    # once: the tools, the https certificate, the iOS simulator, the Android emulator
+mise run dev:workspace            # the dev server, the web app and both apps, side by side; leave it open
 mise run test                     # every test: web, then both apps with Maestro
 ```
 
-See [Hotwire Native](docs/08-hotwire-native.md).
+A change to a page shows in the browser and both apps by itself; only Swift or Kotlin needs a build. See
+[Hotwire Native](docs/08-hotwire-native.md).
 
 ## The guide
 
