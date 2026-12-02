@@ -16,7 +16,7 @@ import {
   fail,
   maestroOutput,
   nativeDir,
-  phoneFlows,
+  phoneTest,
   run,
   startDev,
   startTestServer,
@@ -49,7 +49,7 @@ if (import.meta.main) {
     let passed = false;
     try {
       await installIos(udid, server.url);
-      passed = await phoneFlows(udid, server.url, maestroOutput("ios"));
+      passed = await phoneTest(udid, server.url, maestroOutput("ios"), () => Promise.resolve(udid));
     } finally {
       await server.close();
       await shutdownSimulator(udid);

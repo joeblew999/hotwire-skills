@@ -127,4 +127,7 @@ mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maes
 the Claude Code plugins. The phone apps' flows run in `native.yml`, on a macOS runner for iOS and a Linux one for
 Android: `vp run setup:ios` or `setup:android`, `vp run setup:certs` with `TRUST_STORES=java` (Maestro's Java reads
 the inbox over https; the apps trust the CA by themselves, and a runner can't give the password the Mac's system store
-asks for), then `vp run test:ios` or `test:android`. Run `vp run test:all` before a pull request that changes them.
+asks for), then `vp run test:ios` or `test:android`. GitHub's runners vary: one can be several times slower than the
+last, start Maestro's iOS driver late (`MAESTRO_DRIVER_STARTUP_TIMEOUT` gives it five minutes) or lose the emulator. So
+in CI the phone flows that failed run once more, after the emulator is started again if it went; on a Mac nothing
+runs twice, so a flow that fails now and then shows. Run `vp run test:all` before a pull request that changes them.

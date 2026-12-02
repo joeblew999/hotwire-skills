@@ -17,6 +17,8 @@ concurrency:
 env:
   MAESTRO_CLI_NO_ANALYTICS: "1"
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+  # A slow macOS runner starts Maestro's iOS driver late ("iOS driver not ready in time"): five minutes, in ms.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
 
 jobs:
   ios:

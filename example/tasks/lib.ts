@@ -1,7 +1,7 @@
 // What the tasks share: the example's paths and addresses, running commands, the test server and the Maestro flows.
 // The tasks are TypeScript that Node runs as it is, through `vp run` (vite.config.ts), and `vp check` checks them.
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -227,9 +227,13 @@ export function maestroOutput(platform: Platform | "flows"): string {
   return folder;
 }
 
-/** Runs Maestro flows: a folder of them, or one file. */
-export function maestro(args: Array<string>, flows: string, output: string): Promise<boolean> {
-  return run("maestro", ["test", ...args, "--test-output-dir", output, flows]).then(
+/** Runs Maestro flows: a folder of them, or files. */
+export function maestro(
+  args: Array<string>,
+  flows: string | Array<string>,
+  output: string,
+): Promise<boolean> {
+  return run("maestro", ["test", ...args, "--test-output-dir", output, ...[flows].flat()]).then(
     () => true,
     () => false,
   );
@@ -262,6 +266,46 @@ export function phoneFlows(
 ): Promise<boolean> {
   const flows = join(nativeDir, "flows", name ? `${name}.yaml` : "");
   return maestro([...phoneEnv(url), "--device", device, ...extra], flows, output);
+}
+
+/** A phone test run: every flow in native/flows/ on the tests' device. In CI, the flows that failed run once more, on
+ * the device `ready` gives back (Android's emulator started again if it went): GitHub's runners can be several times
+ * slower than the run before, or lose the emulator, and the same commit passes on the next one. On a Mac nothing runs
+ * twice, so a flow that fails now and then shows. */
+export async function phoneTest(
+  device: string,
+  url: string,
+  output: string,
+  ready: () => Promise<string>,
+): Promise<boolean> {
+  if (await phoneFlows(device, url, output)) {
+    return true;
+  }
+  if (!process.env.CI) {
+    return false;
+  }
+  const failed = failedFlows(output);
+  console.log(`Running the flows that failed once more (CI): ${failed.join(", ")}`);
+  return maestro([...phoneEnv(url), "--device", await ready()], failed, output);
+}
+
+/** The flows in native/flows/ that didn't pass in the run written to output: Maestro keeps each flow's steps in
+ * <output>/<time>/<the flow's name>/commands.json, where a step that failed says FAILED. One that never ran fails. */
+function failedFlows(output: string): Array<string> {
+  const passed = new Set(
+    readdirSync(output, { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith("commands.json"))
+      .filter((path) => !readFileSync(join(output, path), "utf8").includes('"FAILED"'))
+      .map((path) => path.split(/[\\/]/).at(-2)),
+  );
+  const flowsDir = join(nativeDir, "flows");
+  return readdirSync(flowsDir)
+    .filter((file) => file.endsWith(".yaml"))
+    .filter((file) => {
+      const name = /^name:\s*(.+)$/m.exec(readFileSync(join(flowsDir, file), "utf8"))?.[1].trim();
+      return !name || !passed.has(name);
+    })
+    .map((file) => join(flowsDir, file));
 }
 
 /** The web app's flows (tests/, or one of them by name) in Chromium, headless, against a server. */
