@@ -1,0 +1,11 @@
+# Written by XcodeGen and the builds.
+ios/*.xcodeproj
+ios/App/Info.plist
+ios/build/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.dev-server.log
+.test-server.log
+.maestro/

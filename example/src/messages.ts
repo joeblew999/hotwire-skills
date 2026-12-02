@@ -5,10 +5,11 @@ export type Message = { id: string; body: string; at: number };
 
 const messages = kv.map<Message>("messages");
 
+// Newest first.
 export async function listMessages(): Promise<Array<Message>> {
   const { keys } = await messages.list();
   const all = await Promise.all(keys.map((key) => messages.get(key.name)));
-  return all.filter((message) => message !== null).sort((a, b) => a.at - b.at);
+  return all.filter((message) => message !== null).sort((a, b) => b.at - a.at);
 }
 
 export async function createMessage(body: string): Promise<Message> {

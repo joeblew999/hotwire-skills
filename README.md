@@ -37,6 +37,19 @@ bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
 | `npm run build` | Production build |
 | `npx void deploy --platform cloudflare` | Deploys to your Cloudflare account |
 
+## The phone apps
+
+On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`my-app`, or `example/` here):
+
+```sh
+mise install && mise run setup    # once: the tools, the iOS simulator, the Android SDK and emulator
+mise run ios                      # the iOS app in the simulator, against the dev server
+mise run android                  # the Android app in the emulator
+mise run test                     # every test: web, then both apps with Maestro
+```
+
+See [Hotwire Native](docs/08-hotwire-native.md).
+
 ## The guide
 
 1. [Getting started](docs/01-getting-started.md)

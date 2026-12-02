@@ -1,0 +1,67 @@
+name: native
+
+# The phone apps with Maestro: only when the example (web or native) or the toolchain changes, since a macOS
+# runner costs ten times a Linux one.
+on:
+  pull_request:
+    paths: ["example/**", ".github/workflows/native.yml"]
+  push:
+    branches: [main]
+    paths: ["example/**", ".github/workflows/native.yml"]
+
+# A newer push to the same branch cancels the run in progress.
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: example
+          install_args: node java xcodegen maestro
+      - run: npm ci
+        working-directory: example
+      - run: mise run setup:ios
+        working-directory: example
+      - run: mise run test:ios
+        working-directory: example
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-ios
+          path: example/native/.maestro
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      EMULATOR_FLAGS: -no-window -gpu swiftshader_indirect -no-audio
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: example
+          install_args: node java maestro android-sdk
+      - run: npm ci
+        working-directory: example
+      - run: mise run setup:android
+        working-directory: example
+      - run: mise run test:android
+        working-directory: example
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-android
+          path: example/native/.maestro

@@ -1,0 +1,17 @@
+# An empty message gets its error in the modal (the server answers 422 with the form).
+appId: ${APP_ID}
+name: An empty message shows its error
+---
+- launchApp
+# The first page, however long a cold device takes to load it.
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 60000
+- tapOn: "New"
+- assertVisible: "New message"
+# The form, once the web view has given it to the accessibility tree (Android's can lag behind the page).
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000
+- tapOn: "Send"
+- assertVisible: "Write something first."

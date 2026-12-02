@@ -1,0 +1,29 @@
+# The phone apps around the web app: the native top bar, the "button" bridge component, the path configuration's
+# modal, and the redirect that closes it. The same flow for iOS and Android.
+appId: ${APP_ID}
+name: Send a message from the native New button
+---
+- launchApp
+# The first page, however long a cold device takes to load it.
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 60000
+# The page's <title> in the native bar; no web navbar in the apps.
+- assertVisible: "Messages"
+- assertNotVisible: "Hotwire on Void"
+# The native button the "button" bridge component asked for (the web link it stands for is hidden).
+- tapOn: "New"
+# /messages/new opens as a modal (path configuration: "/new$" → modal).
+- assertVisible: "New message"
+# The form, once the web view has given it to the accessibility tree (Android's can lag behind the page).
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000
+- evalScript: ${output.text = 'From the app ' + Date.now()}
+- tapOn: "Message text"
+- inputText: ${output.text}
+- tapOn: "Send"
+# The server redirects the app to /refresh_historical_location: the modal closes, the list reloads.
+- assertNotVisible: "New message"
+# The list shows the newest first.
+- assertVisible: ${output.text}

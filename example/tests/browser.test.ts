@@ -73,28 +73,28 @@ async function send(page: Page, text: string) {
   await page.click("#message_form button[type=submit]");
 }
 
-// Counts, on <html data-appends>, the append streams Turbo renders for `text`: from a form answer or a
+// Counts, on <html data-prepends>, the prepend streams Turbo renders for `text`: from a form answer or a
 // broadcast alike.
-function watchAppends(page: Page, text: string) {
+function watchPrepends(page: Page, text: string) {
   return page.evaluate((text) => {
     document.addEventListener("turbo:before-stream-render", (event) => {
       const stream = event.target;
       if (
         // oxlint-disable-next-line @nkzw/no-instanceof -- narrowing a DOM event's target in the browser
         stream instanceof Element &&
-        stream.getAttribute("action") === "append" &&
+        stream.getAttribute("action") === "prepend" &&
         stream.innerHTML.includes(text)
       ) {
         const html = document.documentElement;
-        html.dataset.appends = String(Number(html.dataset.appends ?? "0") + 1);
+        html.dataset.prepends = String(Number(html.dataset.prepends ?? "0") + 1);
       }
     });
   }, text);
 }
 
-const appendsRendered = (page: Page, count: number) =>
+const prependsRendered = (page: Page, count: number) =>
   page.waitForFunction(
-    (count) => Number(document.documentElement.dataset.appends ?? "0") >= count,
+    (count) => Number(document.documentElement.dataset.prepends ?? "0") >= count,
     count,
   );
 
@@ -155,13 +155,13 @@ describe("live updates", () => {
     const viewer = await open("/");
 
     const first = unique("broadcast");
-    await watchAppends(sender.page, first);
+    await watchPrepends(sender.page, first);
     await send(sender.page, first);
     await viewer.page.locator("#messages li", { hasText: first }).waitFor();
     expect(await viewer.page.locator("#messages li", { hasText: first }).count()).toBe(1);
-    // The sender gets the append twice, in its form answer and from the broadcast, in either order,
+    // The sender gets the prepend twice, in its form answer and from the broadcast, in either order,
     // and shows the message once.
-    await appendsRendered(sender.page, 2);
+    await prependsRendered(sender.page, 2);
     await repainted(sender.page);
     expect(await sender.page.locator("#messages li", { hasText: first }).count()).toBe(1);
 

@@ -24,6 +24,13 @@ export default defineConfig({
     },
   },
   plugins: [voidPlugin(), tailwindcss()],
+  server: {
+    // IPv4, which the Android emulator reaches at 10.0.2.2. ("localhost" alone listens on ::1 on a Mac;
+    // browsers, curl and the iOS simulator find 127.0.0.1 from "localhost" either way.)
+    host: "127.0.0.1",
+    // The phone apps' projects and builds are not the web app's: changes there must not reload its pages.
+    watch: { ignored: ["**/native/**"] },
+  },
   test: {
     projects: [
       // npm test: the router's answers, in Node, with Cloudflare's bindings mocked.

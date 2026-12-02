@@ -5,10 +5,10 @@ to a *topic*, and each page following that topic applies it.
 
 ```
 browser A posts a message
-  → the router saves it and calls broadcast("messages", <Stream action="append" …>)
+  → the router saves it and calls broadcast("messages", <Stream action="prepend" …>)
   → void/live sends it to every connection subscribed to "messages" (a Durable Object fans it out)
   → in browsers A, B, C…, <turbo-live-stream-source topic="messages"> hands it to Turbo
-  → Turbo appends the message
+  → Turbo puts the message first
 ```
 
 ## The three pieces
@@ -48,14 +48,14 @@ element does), which tests wait for.
 
 ```tsx
 await broadcast("messages", (
-  <Stream action="append" target="messages">
+  <Stream action="prepend" target="messages">
     <MessageItem message={message} />
   </Stream>
 ));
 ```
 
-The page that posted the message gets the same append twice, once in its form answer and once from the
-broadcast. Turbo's `append` first removes a child with the same `id`, so the message shows once.
+The page that posted the message gets the same prepend twice, once in its form answer and once from the
+broadcast. Turbo's `prepend` (like `append`) first removes a child with the same `id`, so the message shows once.
 
 ## The simplest broadcast: refresh
 

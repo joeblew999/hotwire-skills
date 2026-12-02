@@ -1,0 +1,69 @@
+# Everything a developer (or CI) needs for this app, on a Mac: `mise install`, then `mise run setup`.
+# Then `mise run dev`, `mise run ios`, `mise run android`, and `mise run test` for every test.
+
+[tools]
+node = "26.12.1"
+# Maestro and Gradle run on Java.
+java = "temurin-21"
+xcodegen = "2.49.0"
+maestro = "cli-2.13.0"
+# Android's command-line tools (sdkmanager, avdmanager), and platform-tools and the emulator once installed.
+android-sdk = "22.0"
+
+[env]
+# The phone apps' identifier, the same on iOS and Android (the Maestro flows launch it by this).
+APP_ID = "dev.hotwireskills.example"
+# The Android emulator `mise run setup:android` creates.
+ANDROID_AVD = "hotwire"
+
+[tasks."setup"]
+description = "Install the example's packages, the browser for its tests, the iOS simulator and the Android emulator"
+depends = ["setup:web", "setup:ios", "setup:android"]
+
+[tasks."setup:web"]
+description = "The example's npm packages, and Chromium for its browser tests"
+run = ["npm ci", "npx playwright install chromium"]
+
+[tasks."setup:ios"]
+description = "Check Xcode, and download the iOS simulator if it is missing"
+run = "native/scripts/setup-ios.sh"
+
+[tasks."setup:android"]
+description = "The Android SDK packages and an emulator (a few GB, once)"
+run = "native/scripts/setup-android.sh"
+
+[tasks.dev]
+description = "Run the web app at http://localhost:5173"
+run = "npm run dev"
+
+[tasks.ios]
+description = "Build the iOS app and run it in the simulator, against the dev server (or HOTWIRE_URL)"
+run = "native/scripts/ios.sh"
+
+[tasks.android]
+description = "Build the Android app and run it in the emulator, against the dev server (or HOTWIRE_URL)"
+run = "native/scripts/android.sh"
+
+[tasks."test:web"]
+description = "The server tests and the browser tests"
+run = ["npm test", "npm run test:browser"]
+
+[tasks."test:ios"]
+description = "Run the iOS app and its Maestro flows"
+run = "native/scripts/ios.sh --test"
+
+[tasks."test:android"]
+description = "Run the Android app and its Maestro flows"
+run = "native/scripts/android.sh --test"
+
+[tasks."flows:ios"]
+description = "The Maestro flows on the iOS app already running (mise run flows:ios send-message for one)"
+run = "native/scripts/flows.sh ios"
+
+[tasks."flows:android"]
+description = "The Maestro flows on the Android app already running (mise run flows:android send-message for one)"
+run = "native/scripts/flows.sh android"
+
+[tasks.test]
+description = "Every test: web, iOS, Android"
+run = [{ task = "test:web" }, { task = "test:ios" }, { task = "test:android" }]

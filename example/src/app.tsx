@@ -61,20 +61,20 @@ app.post("/messages", async (c) => {
   }
 
   const message = await createMessage(body);
-  const append = (
-    <Stream action="append" target="messages">
+  const prepend = (
+    <Stream action="prepend" target="messages">
       <MessageItem message={message} />
     </Stream>
   );
-  // Every page following "messages" appends it. Turbo skips an element whose id is already there,
+  // Every page following "messages" puts it first. Turbo skips an element whose id is already there,
   // so the page that sent it does not show it twice.
-  await broadcast("messages", append);
+  await broadcast("messages", prepend);
 
   if (inline) {
     return streamResponse(
       c,
       <>
-        {append}
+        {prepend}
         <Stream action="replace" target="message_form">
           <MessageForm />
         </Stream>
@@ -106,9 +106,15 @@ app.get("/about", (c) =>
 );
 
 // Hotwire Native's historical locations. The phone apps act on a redirect to one of these and never
-// show it; a browser never gets the redirect (refreshOrRedirect in turbo.tsx).
-for (const action of ["recede", "resume", "refresh"]) {
-  app.get(`/${action}_historical_location`, (c) => c.text(""));
+// show it; a browser never gets the redirect (refreshOrRedirect in turbo.tsx). The answer is HTML, and not
+// empty, because Turbo follows a form's redirect only to an HTML page (turbo-rails answers the same).
+const historicalLocations = {
+  recede: "Going back…",
+  refresh: "Refreshing…",
+  resume: "Staying put…",
+};
+for (const [action, text] of Object.entries(historicalLocations)) {
+  app.get(`/${action}_historical_location`, (c) => c.html(text));
 }
 
 app.notFound((c) =>

@@ -24,7 +24,8 @@ export function MessageList({ messages }: { messages: Array<Message> }) {
 }
 
 // `standalone` is the form on its own page (/messages/new, a modal in the phone apps): after it, the
-// server redirects instead of answering with streams.
+// server redirects instead of answering with streams. Its field has a label of its own: Android's modal sheet
+// leaves the page behind, with the inline form, in the accessibility tree.
 export function MessageForm(props: { standalone?: boolean; body?: string; error?: string }) {
   const { standalone = false, body = "", error } = props;
   return (
@@ -44,7 +45,7 @@ export function MessageForm(props: { standalone?: boolean; body?: string; error?
           class={`input join-item w-full ${error ? "input-error" : ""}`}
           placeholder="Say something"
           autocomplete="off"
-          aria-label="Message"
+          aria-label={standalone ? "Message text" : "Message"}
         />
         <button type="submit" class="btn btn-primary join-item">
           Send
