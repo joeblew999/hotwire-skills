@@ -54,8 +54,14 @@ name: Share, rate and theme the app from About
     timeout: 30000
 # The tab bar and the top bar are dark too: the app's, not the page's.
 - takeScreenshot: theme-dark
-# Back to the device's, for the flows after this one.
+# Back to the device's, for the flows after this one. Android makes its activity again for the new night mode, and
+# the page's elements Maestro reads can then miss what changed: the app starts again, and About shows the choice kept.
 - tapOn: "System"
+- launchApp
+- extendedWaitUntil:
+    visible: "New"
+    timeout: 60000
+- tapOn: "About"
 - extendedWaitUntil:
     visible: "Following the device."
     timeout: 30000
