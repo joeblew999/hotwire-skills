@@ -115,6 +115,7 @@ Android's command-line tools, so an app copied from the example has them too):
 |---|---|
 | `mise install`, `mise run setup` | The tools; then npm packages, Chromium, the iOS simulator, the Android SDK packages and the `hotwire` emulator |
 | `mise run ios` / `mise run android` | Start the dev server if needed, build (`xcodegen generate` + `xcodebuild`; `./gradlew installDebug`), install, launch. `HOTWIRE_URL=…` for a deployed server |
+| `mise run flows:ios [flow]` / `mise run flows:android [flow]` | The fast loop: the flows (or one, `send-message`) on the app already running against `mise run dev`; no build. Use it while writing a flow |
 | `mise run test:ios` / `mise run test:android` | The same, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`) |
 
 - iOS: `native/ios/project.yml` (XcodeGen; no Xcode project kept), the address is the `HOTWIRE_URL` build setting

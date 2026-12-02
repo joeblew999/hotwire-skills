@@ -107,6 +107,16 @@ tap the native "New" button that the bridge component asked for, send a message 
 configuration opens, and check that the modal closes and the message is listed. Another flow checks that an empty
 message gets its error.
 
+While you work on a flow, skip the build: keep `mise run dev` running, install the app once with `mise run ios`
+(or `android`), then run the flows on it, or just one:
+
+```sh
+mise run flows:ios                  # every flow, on the app already running
+mise run flows:android send-message # one flow: native/flows/send-message.yaml
+```
+
+A page you change shows on the app's next visit. A path configuration you change needs the app opened again.
+
 When a flow fails, its screenshots and the screen's elements for each step are in `native/.maestro/` (CI keeps
 them as an artifact).
 `maestro studio` shows the running app's elements, to write a step against.
