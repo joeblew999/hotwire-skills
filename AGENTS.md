@@ -1,27 +1,35 @@
 # Rules for agents
 
-This repo is a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`). It has four plugins of its
-own in `plugins/` (`hotwire`, `turbo`, `stimulus`, `hotwire-native`) and one example app in `example/`.
+This repo is a guide for developers (`docs/`), the app it describes (`example/`), and a Claude Code plugin
+marketplace (`.claude-plugin/marketplace.json`) with four plugins of its own in `plugins/` (`hotwire`, `turbo`,
+`stimulus`, `hotwire-native`).
 
 - **One stack.** Hotwire (Turbo, Stimulus, Hotwire Native) on Void and Vite+ on Cloudflare Workers, styled
   with daisyUI, with server HTML from Hono JSX. Before adding a second way to do something, don't: make the
   one way better.
-- **Never copy another project's skill.** List it in `marketplace.json` from its owner's repository or
-  package: `github`, `npm`, or `git-subdir`. A `git-subdir` source takes a full `https://…git` URL,
-  because the `owner/repo` shorthand clones over SSH and fails on machines without a key. The entry's `name`
-  is the plugin's own manifest name.
-- **The example proves the skills.** A rule goes into a skill only after it has run in `example/`. Change
-  the example and the skill together, and name the example's file in the skill.
-- **Point to the docs, don't restate them.** A skill holds the rules, the server contract, and what breaks.
-  How each part works is the official docs (the handbook pages and their Markdown sources), which the skill
-  links.
-- **Skills are short.** A table of where things go, rules, and a symptom-to-cause table. Under 300 lines.
+- **Developers first.** Everything a person needs is in `docs/` and `example/`: how it works, how to start,
+  how to test, how to deploy. Skills never hold knowledge that the guide lacks.
+- **One source.** How a part works is its guide page. The `hotwire` skill holds the rules and links each
+  page by its raw GitHub URL. The `turbo`, `stimulus` and `hotwire-native` skills are about their library on
+  any backend, and link the official docs.
+- **The example proves it.** A rule goes into the guide or a skill only after it has run in `example/`.
+  What the server answers gets a test in `example/src/app.test.tsx`. What the browser does is checked in a
+  browser. Change the example, its test, the guide page and the skill together.
+- **Never copy another project's skill.** List it in `marketplace.json` from its owner: `github`, `npm`, or
+  `git-subdir`. A `git-subdir` source takes a full `https://…git` URL, because the `owner/repo` shorthand
+  clones over SSH. The entry's `name` is the plugin's own manifest name.
+- **Short pages.** A guide page explains one part with the example's code, a way to check it, and what
+  breaks. A skill is tables and rules, under 300 lines.
 - **Bump `version`** in a plugin's `.claude-plugin/plugin.json` when its skill changes.
 
 ## Checks
 
+CI (`.github/workflows/check.yml`) runs these on every pull request.
+
 | What | Run |
 |---|---|
+| The example | In `example/`: `npx vp check`, `npx tsc --noEmit`, `npx vp test`, `npm run build` |
+| What Turbo does in the browser | `npm run dev`, and the browser checks in `docs/09-testing.md` |
 | Marketplace and plugins | `claude plugin validate .` and `claude plugin validate plugins/<name>` |
-| Installing from the marketplace | With `CLAUDE_CONFIG_DIR` set to a scratch directory: `claude plugin marketplace add ./`, then `claude plugin install <name>@hotwire-skills` for each entry |
-| The example | In `example/`: `npx vp check`, `npx tsc --noEmit`, `npm run build`; `npm run dev` and a browser for anything Turbo does |
+| Installing from the marketplace | With `CLAUDE_CONFIG_DIR` set to a scratch directory: `claude plugin marketplace add ./`, then `claude plugin install <name>@hotwire-skills` |
+| Links in the guide | Every `https://` link answers 200 |
