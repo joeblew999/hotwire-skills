@@ -1,13 +1,13 @@
 name: native
 
 # The phone apps with Maestro: only when the example (web or native) or the toolchain changes, since a macOS
-# runner costs ten times a Linux one.
+# runner costs ten times a Linux one. On pull requests only: a squash merge of a pull request that is up to date with
+# main has the very files its run tested, so main doesn't run them again (bring a pull request up to date first if
+# main moved: `gh pr update-branch`). `gh workflow run native --ref main` runs them on main by hand.
 on:
   pull_request:
     paths: ["example/**", ".github/workflows/native.yml"]
-  push:
-    branches: [main]
-    paths: ["example/**", ".github/workflows/native.yml"]
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the run in progress.
 concurrency:

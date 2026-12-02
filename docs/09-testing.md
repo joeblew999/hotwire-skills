@@ -126,8 +126,9 @@ the next port, where the apps would not find it. Void's local database commands 
 [`.github/workflows/check.yml`](../.github/workflows/check.yml) runs the same commands as a Mac on every pull request:
 mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro and mkcert), then `vp install
 --frozen-lockfile`, `vp check`, `vp test`, `vp build`, `vp run setup:certs` and `vp run test:browser`. It also validates
-the Claude Code plugins. The phone apps' flows run in `native.yml`, on a macOS runner for iOS and a Linux one for
-Android: `vp run setup:ios` or `setup:android`, `vp run setup:certs` with `TRUST_STORES=java` (Maestro's Java reads
+the Claude Code plugins. The phone apps' flows run in `native.yml`, on pull requests only (a merge into main has the
+files its pull request's run tested; `gh workflow run native --ref main` runs them by hand), on a macOS runner for
+iOS and a Linux one for Android: `vp run setup:ios` or `setup:android`, `vp run setup:certs` with `TRUST_STORES=java` (Maestro's Java reads
 the inbox over https; the apps trust the CA by themselves, and a runner can't give the password the Mac's system store
 asks for), then `vp run test:ios` or `test:android`. GitHub's runners vary: one can be several times slower than the
 last, start Maestro's iOS driver late (`MAESTRO_DRIVER_STARTUP_TIMEOUT` gives it five minutes) or lose the emulator. So
