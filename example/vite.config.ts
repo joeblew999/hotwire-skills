@@ -24,4 +24,21 @@ export default defineConfig({
     },
   },
   plugins: [voidPlugin(), tailwindcss()],
+  test: {
+    projects: [
+      // npm test: the router's answers, in Node, with Cloudflare's bindings mocked.
+      { extends: true, test: { name: "unit", include: ["src/**/*.test.{ts,tsx}"] } },
+      // npm run test:browser: Turbo, Stimulus and the live stream in Chromium, against vp dev.
+      {
+        extends: true,
+        test: {
+          name: "browser",
+          include: ["tests/**/*.test.ts"],
+          globalSetup: ["tests/dev-server.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 90_000,
+        },
+      },
+    ],
+  },
 });

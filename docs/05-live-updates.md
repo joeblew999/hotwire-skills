@@ -40,7 +40,8 @@ are easy to guess. A private topic checks the signed-in user (see Void's live gu
 `void/live` delivers JSON events. The element subscribes to the topic, and passes each event's HTML to Turbo,
 which it registered as a stream source with `connectStreamSource`. turbo-rails' `<turbo-cable-stream-source>`
 does the same over Action Cable. One connection serves every element on the page, and the subscription
-survives Turbo navigation.
+survives Turbo navigation. Once broadcasts reach it, the element has a `connected` attribute (as turbo-rails'
+element does), which tests wait for.
 
 **The broadcast.** After the write, render the change once and publish it
 ([`src/turbo.tsx`](../example/src/turbo.tsx)'s `broadcast`):
@@ -72,9 +73,8 @@ ids and no templates. The cost is one request per open page.
 
 ## Check
 
-Open the app in two browser windows that don't share cookies (one of them private). Post a message in one, and
-it appears in the other, once. Then follow a link to About and back in the second window, post again, and it
-still appears.
+`npm run test:browser` checks this ([Testing](09-testing.md)). By hand: open the app in two browser windows that
+don't share cookies (one of them private), post a message in one, and it appears in the other, once.
 
 ## When it does not work
 

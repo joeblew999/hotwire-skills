@@ -74,14 +74,15 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 | A page | `app.get(path, (c) => c.html(<Layout c={c} title="…">…</Layout>))`, with its view in `src/views/` | A test; `curl`; Drive keeps a `window` mark when you follow a link to it |
 | A form | `app.post`: `streamResponse(c, …)` when `acceptsStream(c)`, else `c.redirect(url, 303)`; `422` on errors | A test of each answer |
 | A part that loads by itself | `<turbo-frame id src loading="lazy">`; its route answers the frame alone when `frameRequest(c) === id` | A test with the `Turbo-Frame` header |
-| Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | Two browser windows with separate cookies |
+| Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | A browser test with two contexts (`tests/browser.test.ts`) |
 | Browser behavior | `src/controllers/name_controller.ts` | Survives following a link and coming back |
 | What only the apps do | Path configuration, a bridge component, `isNative(c)` | A test with the apps' user agent |
 | JSON, a download, a webhook | A file in `routes/` with `defineHandler` | `curl` |
 
 ## Commands
 
-`npm run dev` (http://localhost:5173), `npm test`, `npx vp check`, `npx tsc --noEmit`, `npm run build`,
+`npm run dev` (http://localhost:5173), `npm test` (the router, in Node), `npm run test:browser` (Chromium
+against `vp dev`; waits on `<turbo-live-stream-source connected>` and `turbo:load`, never on timers), `npx vp check`, `npx tsc --noEmit`, `npm run build`,
 `npx void deploy --platform cloudflare` (writes `void.lock.json`: commit it in an app), and
 `npx cf workers delete <name> --force` to take a deployment down. CI (`.github/workflows/check.yml`) runs the
 checks, the tests and the build.

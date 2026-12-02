@@ -31,6 +31,7 @@ bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
 |---|---|
 | `npm run dev` | Runs the app locally on Cloudflare's runtime |
 | `npm test` | Tests what the server answers to Turbo and the phone apps |
+| `npm run test:browser` | Tests Turbo, Stimulus and live updates in Chromium (`npx playwright install chromium` once) |
 | `npx vp check` | Formatting and lint |
 | `npx tsc --noEmit` | Types |
 | `npm run build` | Production build |
