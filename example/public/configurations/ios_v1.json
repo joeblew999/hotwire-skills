@@ -9,7 +9,7 @@
       }
     },
     {
-      "patterns": ["/new$"],
+      "patterns": ["/new$", "/login$"],
       "properties": {
         "context": "modal",
         "pull_to_refresh_enabled": false

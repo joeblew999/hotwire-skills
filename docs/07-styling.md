@@ -23,19 +23,28 @@ Components: https://daisyui.com/components/ • Colors: https://daisyui.com/docs
 
 ## Themes
 
-daisyUI ships `light` and `dark`, and follows the visitor's system setting. The navbar's toggle is a
-`theme-controller` checkbox, which switches the theme with CSS alone. It has an `id` and
-`data-turbo-permanent`, so Turbo keeps it, and the chosen theme, across pages:
+Light or dark follows the device, everywhere, with nothing to write:
 
-```tsx
-<label id="theme" data-turbo-permanent class="swap swap-rotate btn btn-ghost btn-sm">
-  <input type="checkbox" value="dark" class="theme-controller" aria-label="Dark theme" />
-  <span class="swap-off">Light</span>
-  <span class="swap-on">Dark</span>
-</label>
-```
+- **The web app**: daisyUI ships `light` and `dark` and picks by the system's setting (`prefers-color-scheme`).
+- **The phone apps**: their native bars follow the phone, on iOS by default and on Android through the
+  `Theme.Material3.DayNight` theme, and the page in them follows the same setting. Bars and page always match.
+
+There is no theme switch. A switch in the page would be CSS only, which the native bars cannot follow, and on a
+dark device it would say "light" while the page is dark.
+
+Check it by switching the device: System Settings → Appearance on the Mac, `xcrun simctl ui booted appearance dark`
+for the iOS simulator, `adb shell cmd uimode night yes` for the Android emulator (`light` and `no` switch back).
 
 To pick other themes, see https://daisyui.com/docs/themes/ (`@plugin "daisyui" { themes: … }`).
+
+## Fonts
+
+System fonts only, again with nothing to write: Tailwind's default `font-sans` is a list of them
+(`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, …, sans-serif`). The page shows in SF on an iPhone and a
+Mac, in Roboto on Android and in Segoe UI on Windows, so in the phone apps it has the native bars' font. Add no web
+font, no `@font-face` and no font service: the native bars would not use it, and every page would wait for it.
+
+Check: `grep -rn font-face src` finds nothing, and neither phone app bundles a font.
 
 ## CSS of your own
 

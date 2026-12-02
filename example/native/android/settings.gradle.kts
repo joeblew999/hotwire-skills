@@ -1,4 +1,4 @@
-// The example's Android app: Hotwire Native around the same pages. `mise run android` builds and runs it.
+// The example's Android app: Hotwire Native around the same pages. `vp run android` builds and runs it.
 pluginManagement {
     repositories {
         google()

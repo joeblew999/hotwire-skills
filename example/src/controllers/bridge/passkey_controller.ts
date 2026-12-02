@@ -1,0 +1,259 @@
+import { BridgeComponent } from "@hotwired/hotwire-native-bridge";
+import { visit } from "@hotwired/turbo";
+import { authClient } from "../../auth-client.ts";
+
+// Handles Passkey sign-in and registration:
+// - In a browser, uses Better Auth's WebAuthn client (plus Conditional UI autofill on email inputs).
+// - In Hotwire Native iOS/Android (when the native "passkey" component is registered), fetches WebAuthn
+//   options inside the WebView so cookies stay unified, delegates the biometric prompt over the bridge,
+//   verifies the assertion/attestation back in the WebView, and completes with a Turbo visit.
+export default class extends BridgeComponent<HTMLElement> {
+  static targets = ["label", "status", "submit"];
+  static values = {
+    mode: { type: String, default: "authenticate" },
+    redirectUrl: { type: String, default: "/account" },
+    autofill: { type: Boolean, default: false },
+  };
+  static classes = ["hidden"];
+  static component = "passkey";
+
+  declare readonly hasLabelTarget: boolean;
+  declare readonly labelTarget: HTMLInputElement;
+  declare readonly hasStatusTarget: boolean;
+  declare readonly statusTarget: HTMLElement;
+  declare readonly hasSubmitTarget: boolean;
+  declare readonly submitTarget: HTMLButtonElement;
+  declare readonly modeValue: string;
+  declare readonly redirectUrlValue: string;
+  declare readonly autofillValue: boolean;
+  declare readonly hasHiddenClass: boolean;
+  declare readonly hiddenClass: string;
+
+  #disconnected = false;
+  #busy = false;
+
+  connect() {
+    super.connect();
+    this.#disconnected = false;
+    this.setBusy(false);
+    this.clearStatus();
+    if (this.autofillValue && !this.enabled && this.modeValue === "authenticate") {
+      void this.startConditionalAutofill();
+    }
+  }
+
+  disconnect() {
+    super.disconnect();
+    this.#disconnected = true;
+    this.setBusy(false);
+  }
+
+  async authenticate(event: Event) {
+    event.preventDefault();
+    if (this.#busy) {
+      return;
+    }
+    this.setBusy(true);
+    this.clearStatus();
+    try {
+      if (this.enabled) {
+        await this.nativeAuthenticate();
+        return;
+      }
+      const { error } = await authClient.signIn.passkey();
+      if (this.#disconnected) {
+        return;
+      }
+      if (error) {
+        this.showStatus(error.message ?? "Passkey sign-in was cancelled or failed.");
+        return;
+      }
+      this.finish();
+    } catch (error) {
+      if (!this.#disconnected) {
+        this.showStatus(error instanceof Error ? error.message : "Passkey sign-in failed.");
+      }
+    } finally {
+      if (!this.#disconnected) {
+        this.setBusy(false);
+      }
+    }
+  }
+
+  async register(event: Event) {
+    event.preventDefault();
+    if (this.#busy) {
+      return;
+    }
+    this.setBusy(true);
+    this.clearStatus();
+    const name = this.hasLabelTarget ? this.labelTarget.value.trim() : "";
+    try {
+      if (this.enabled) {
+        await this.nativeRegister(name);
+        return;
+      }
+      const { error } = await authClient.passkey.addPasskey(name ? { name } : undefined);
+      if (this.#disconnected) {
+        return;
+      }
+      if (error) {
+        this.showStatus(error.message ?? "Could not add passkey.");
+        return;
+      }
+      this.finish();
+    } catch (error) {
+      if (!this.#disconnected) {
+        this.showStatus(error instanceof Error ? error.message : "Could not add passkey.");
+      }
+    } finally {
+      if (!this.#disconnected) {
+        this.setBusy(false);
+      }
+    }
+  }
+
+  private async startConditionalAutofill() {
+    if (
+      typeof PublicKeyCredential === "undefined" ||
+      typeof PublicKeyCredential.isConditionalMediationAvailable !== "function"
+    ) {
+      return;
+    }
+    try {
+      const available = await PublicKeyCredential.isConditionalMediationAvailable();
+      if (!available || this.#disconnected) {
+        return;
+      }
+      const { error } = await authClient.signIn.passkey({ autoFill: true });
+      if (!this.#disconnected && !error) {
+        this.finish();
+      }
+    } catch {
+      // Passive autofill fails silently when aborted by Turbo navigation or unsupported.
+    }
+  }
+
+  private async nativeAuthenticate() {
+    const res = await fetch("/api/auth/passkey/generate-authenticate-options", {
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      this.showStatus(await readErrorMessage(res, "Could not start passkey sign-in."));
+      return;
+    }
+    const options: { rpId?: string } = await res.json();
+    const reply = await this.requestNative("authenticate", {
+      optionsJson: JSON.stringify(options),
+      rpId: String(options.rpId ?? ""),
+    });
+    if (this.#disconnected) {
+      return;
+    }
+    if (reply.error) {
+      this.showStatus(reply.error);
+      return;
+    }
+    const response: unknown = JSON.parse(reply.credentialJson);
+    const verify = await fetch("/api/auth/passkey/verify-authentication", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ response }),
+    });
+    if (!verify.ok) {
+      this.showStatus(await readErrorMessage(verify, "Passkey verification failed."));
+      return;
+    }
+    this.finish();
+  }
+
+  private async nativeRegister(name: string) {
+    const query = name ? `?name=${encodeURIComponent(name)}` : "";
+    const res = await fetch(`/api/auth/passkey/generate-register-options${query}`, {
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      this.showStatus(await readErrorMessage(res, "Could not start passkey registration."));
+      return;
+    }
+    const options: { rp?: { id?: string } } = await res.json();
+    const reply = await this.requestNative("register", {
+      optionsJson: JSON.stringify(options),
+      rpId: String(options.rp?.id ?? ""),
+    });
+    if (this.#disconnected) {
+      return;
+    }
+    if (reply.error) {
+      this.showStatus(reply.error);
+      return;
+    }
+    const response: unknown = JSON.parse(reply.credentialJson);
+    const verify = await fetch("/api/auth/passkey/verify-registration", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(name ? { response, name } : { response }),
+    });
+    if (!verify.ok) {
+      this.showStatus(await readErrorMessage(verify, "Could not save passkey."));
+      return;
+    }
+    this.finish();
+  }
+
+  private requestNative(
+    event: "authenticate" | "register",
+    data: { optionsJson: string; rpId: string },
+  ): Promise<{ credentialJson: string; error?: string }> {
+    return new Promise((resolve) => {
+      this.send(event, data, (message) => {
+        const error = typeof message.data.error === "string" ? message.data.error : undefined;
+        const credentialJson =
+          typeof message.data.credentialJson === "string" ? message.data.credentialJson : "";
+        resolve({ credentialJson, error });
+      });
+    });
+  }
+
+  private finish() {
+    visit(this.redirectUrlValue, { action: "replace" });
+  }
+
+  private setBusy(busy: boolean) {
+    this.#busy = busy;
+    if (this.hasSubmitTarget) {
+      this.submitTarget.disabled = busy;
+    }
+  }
+
+  private clearStatus() {
+    if (!this.hasStatusTarget) {
+      return;
+    }
+    this.statusTarget.textContent = "";
+    if (this.hasHiddenClass) {
+      this.statusTarget.classList.add(this.hiddenClass);
+    }
+  }
+
+  private showStatus(message: string) {
+    if (!this.hasStatusTarget) {
+      return;
+    }
+    this.statusTarget.textContent = message;
+    if (this.hasHiddenClass) {
+      this.statusTarget.classList.remove(this.hiddenClass);
+    }
+  }
+}
+
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body: { message?: string } = await res.json();
+    return body.message || fallback;
+  } catch {
+    return fallback;
+  }
+}

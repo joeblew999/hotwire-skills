@@ -4,9 +4,10 @@ appId: ${APP_ID}
 name: Send a message from the native New button
 ---
 - launchApp
-# The first page, however long a cold device takes to load it.
+# The first page, however long a cold device takes to load it: its native "New" button shows once the page has
+# loaded and its bridge component connected (the "Messages" tab shows before that).
 - extendedWaitUntil:
-    visible: "Messages"
+    visible: "New"
     timeout: 60000
 # The page's <title> in the native bar; no web navbar in the apps.
 - assertVisible: "Messages"
@@ -20,10 +21,18 @@ name: Send a message from the native New button
     visible: "Send"
     timeout: 30000
 - evalScript: ${output.text = 'From the app ' + Date.now()}
-- tapOn: "Message text"
-- inputText: ${output.text}
+# Typed until the field holds all of it: a new device's keyboard can drop the first letters while it first opens.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Message text"
+      - eraseText
+      - inputText: ${output.text}
+      - assertVisible: ${output.text}
+- takeScreenshot: send-message-modal
 - tapOn: "Send"
 # The server redirects the app to /refresh_historical_location: the modal closes, the list reloads.
 - assertNotVisible: "New message"
 # The list shows the newest first.
 - assertVisible: ${output.text}
+- takeScreenshot: send-message

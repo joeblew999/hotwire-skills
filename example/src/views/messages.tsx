@@ -6,9 +6,12 @@ export function MessageItem({ message }: { message: Message }) {
   return (
     <li id={`message_${message.id}`} class="list-row">
       <span>{message.body}</span>
-      <time class="text-base-content/60 text-xs" datetime={new Date(message.at).toISOString()}>
-        {new Date(message.at).toUTCString()}
-      </time>
+      <div class="flex items-center gap-2">
+        {message.author ? <span class="badge badge-ghost badge-xs">{message.author}</span> : null}
+        <time class="text-base-content/60 text-xs" datetime={new Date(message.at).toISOString()}>
+          {new Date(message.at).toUTCString()}
+        </time>
+      </div>
     </li>
   );
 }

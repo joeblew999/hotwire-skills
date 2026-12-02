@@ -1,5 +1,5 @@
 # The example's iOS app: Hotwire Native around the same pages. XcodeGen writes the Xcode project from this
-# (`mise run ios` does it), so no Xcode project is kept: this file and the Swift beside it.
+# (`vp run ios` does it), so no Xcode project is kept: this file and the Swift beside it.
 name: HotwireExample
 options:
   deploymentTarget:
@@ -25,7 +25,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Hotwire
-        # Where the pages are: the HOTWIRE_URL build setting (`mise run ios` sets it).
+        # Where the pages are: the HOTWIRE_URL build setting (`vp run ios` sets it).
         HotwireURL: $(HOTWIRE_URL)
         UILaunchScreen: {}
         UIApplicationSceneManifest:

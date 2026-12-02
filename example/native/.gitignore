@@ -7,8 +7,3 @@ android/build/
 android/app/build/
 android/local.properties
 android/app/src/debug/res/raw/
-.dev-server.log
-.test-server.log
-.maestro/
-.ios-installed-*
-.android-installed-*

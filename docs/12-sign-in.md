@@ -1,0 +1,107 @@
+# Signing in
+
+No passwords: a code by email, or a passkey. Both come from [Better Auth](https://www.better-auth.com), which Void
+sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, the session cookie), and which
+[`auth.ts`](../example/auth.ts) configures. The pages are Turbo forms, like any other ([Forms](03-forms.md)).
+
+| Part | Where |
+|---|---|
+| Email codes and passkeys on, passwords off | [`auth.ts`](../example/auth.ts): Better Auth's `emailOTP` and `passkey` plugins |
+| Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
+| The forms and the passkey list | [`src/app.tsx`](../example/src/app.tsx) (`/account…`, `/login`), [`src/views/account.tsx`](../example/src/views/account.tsx) |
+| Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
+| Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
+| The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
+
+## The email code
+
+`/account` signed out shows the email form. `POST /account/otp/send` asks Better Auth to send a code, and answers
+with a Turbo Stream that replaces the panel with the code's form. `POST /account/otp/verify` signs in with the code:
+a wrong one answers `422` and Better Auth's message ("Invalid OTP", then "Too many attempts" after three), the right
+one redirects where the form said. The database keeps a hash of the code, never the code.
+
+Both forms call Better Auth's own routes, `/api/auth/email-otp/send-verification-otp` and `/api/auth/sign-in/email-otp`,
+through `getAuth(c).handler` (`authRoute` in `src/app.tsx`), and pass on the session cookie the sign-in sets. Deployed,
+those routes limit each client IP, to 3 codes and 3 tries a minute (the `emailOTP` plugin's); a call to `getAuth(c).api`
+skips the limit, and anyone could have the app send codes to any address without end.
+
+Where the form sends you next is a path on this site only. `safeRedirect` reads it with `new URL` against the
+request, as a browser would: `//host`, `/\host` and `/<tab>/host` are all other sites to a browser.
+
+A message's author shows on the public messages page, so it is the user's name, never their email address. Signing in
+with a code gives no name, so those messages show no author.
+
+The code field has `autocomplete="one-time-code"`, so the phones offer the code from the email or message they got,
+and its Stimulus controller sends the form when the sixth digit arrives.
+
+Better Auth sends the email in the background, after answering, so the form says the code is on its way even when
+sending failed. The server's log says why.
+
+## Void's email
+
+The code goes out through `sendEmail` from `void/email`, in [`src/email.ts`](../example/src/email.ts):
+
+- **On a dev server**, the message lands in Void's inbox instead: the server prints its address when it starts
+  (`Email inbox: http://localhost:5173/__void/inbox?token=…`). Open it with `https://`, which the example's dev
+  server speaks, to read the code. The sender is `email.from` from `void.config.ts`.
+- **Deployed** to your own Cloudflare account, it is sent from that address, which must be on a domain the account
+  can send from ([Deploying](10-deploying.md#email-and-passkeys)).
+
+Void turns email on because a file it scans imports `void/email`: `src/`, `routes/`, `middleware/` and a few others,
+but not `auth.ts`, at the root. So the sending lives in `src/email.ts`, and `auth.ts` loads it inside the hook with
+`await import(…)`. Imported at the top of `auth.ts` instead, it breaks `vp test`: Void reads `auth.ts` by itself to
+write the auth tables' schema, and under the tests `void/email`'s address checker, CommonJS, can't load.
+
+## Passkeys
+
+In a browser, the passkey controller uses Better Auth's WebAuthn client ([`src/auth-client.ts`](../example/src/auth-client.ts)).
+The email field's `autocomplete="username webauthn"` lets the browser offer saved passkeys as you click into it.
+WebAuthn counts `localhost` as secure, so a passkey can be tried on a dev server, by hand: add one on the account
+page, sign out, and sign in with it, with the Mac's Touch ID or a phone.
+
+In the phone apps the same controller is a bridge component, `passkey`. Its web half fetches the options from Better
+Auth in the web view, where the session cookie is; the native half asks the system for the passkey
+(AuthenticationServices on iOS, Credential Manager on Android); the web half posts the answer back to Better Auth.
+
+The account's passkeys can be renamed in place (a Turbo Frame) and removed. One that another device removed first is
+dropped from the page, as that device's broadcast would have done, instead of failing. Each change is also broadcast
+to the user's own live topic, `user:<id>`, which [`src/live.ts`](../example/src/live.ts) lets only that user follow, so
+their other open pages and apps update ([Live updates](05-live-updates.md)).
+
+Void ties a live connection to whoever opened it, and only they can change what it follows. A page keeps its one
+connection across Turbo visits, so one opened signed out can't follow `user:<id>` after signing in. The layout says
+who each page is for (`<meta name="live-owner">`), and
+[`src/live-stream-source.ts`](../example/src/live-stream-source.ts) opens the connection again when that changes.
+
+## Checking it
+
+```sh
+vp test                                  # the routes: src/app.test.tsx, "signing in…" and "the account's passkeys"
+vp run flows:web otp-sign-in             # the browser flow, against your dev server
+vp run test:all                          # it and the apps' flow, on the test server
+```
+
+[`tests/otp-sign-in.yaml`](../example/tests/otp-sign-in.yaml) signs in with a wrong code, then the right one, and
+signs out; [`native/flows/otp-sign-in.yaml`](../example/native/flows/otp-sign-in.yaml) does the same on the
+Account tab of both apps. Both read the code where you would, in Void's inbox:
+[`tests/otp.js`](../example/tests/otp.js) gets the inbox with Void's token (`.void/dev-trigger-token`, which the
+tasks pass to Maestro), and takes the newest code sent to the address. The test runs' server is a dev server for
+this reason ([Testing](09-testing.md)).
+
+What the flows can't check: a passkey. Maestro can't give a browser an authenticator, and a passkey needs a domain
+the simulator and the emulator can tie to the app. Try a passkey in a browser by hand. In the apps it needs a
+deployed domain, and until then they answer the passkey button with "Native passkeys require … on a real domain".
+
+## What breaks
+
+| Symptom | Cause |
+|---|---|
+| The form says the code is on its way, and none comes | Better Auth sends in the background: read the server's log |
+| "neither SEND_EMAIL nor __VOID_PROXY is available", and no inbox printed when the dev server starts | Nothing Void scans imports `void/email`: keep it in `src/` |
+| "'from' is required" in the log | No `email.from` in `void.config.ts` |
+| `vp test` stops before any test: "exports is not defined", in `email-validator` | `auth.ts` imports `void/email` at its top: load it inside the hook |
+| "Too many requests. Please try again later." on the email form, deployed | Better Auth's limit for the client's IP: 3 codes and 3 tries a minute |
+| No limit on sending codes, deployed | The route calls `getAuth(c).api`, which skips it: call Better Auth's route (`authRoute`) |
+| "Missing Better Auth secret" from `vp preview` | A production build needs `BETTER_AUTH_SECRET` in `.env`; a dev server has Void's own |
+| A passkey changed on one device doesn't show on another | The page doesn't follow `user:<id>`, or `src/live.ts` refuses it |
+| "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |

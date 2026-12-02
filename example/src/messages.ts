@@ -1,19 +1,34 @@
-import { kv } from "void/kv";
+import { messages } from "@schema";
+import { db, desc } from "void/db";
 
-// The example's data: messages in Workers KV. A real app keeps rows in D1 (void/db).
-export type Message = { id: string; body: string; at: number };
+// The example's data: messages, rows in D1 (db/schema.ts).
+export type Message = typeof messages.$inferSelect;
 
-const messages = kv.map<Message>("messages");
+// Who wrote a message. Its author shows on the public page, so only a name the user has, never their email address:
+// someone who signed in with a code alone has none, and their messages show no author.
+export type MessageAuthor = {
+  id: string;
+  name?: string | null;
+};
 
-// Newest first.
-export async function listMessages(): Promise<Array<Message>> {
-  const { keys } = await messages.list();
-  const all = await Promise.all(keys.map((key) => messages.get(key.name)));
-  return all.filter((message) => message !== null).sort((a, b) => b.at - a.at);
+// The newest 50, newest first: a page never grows with the data, which every flow run adds to.
+export function listMessages(): Promise<Array<Message>> {
+  return db.select().from(messages).orderBy(desc(messages.at)).limit(50);
 }
 
-export async function createMessage(body: string): Promise<Message> {
-  const message = { id: crypto.randomUUID(), body, at: Date.now() };
-  await messages.put(message.id, message);
+export function countMessages(): Promise<number> {
+  return db.$count(messages);
+}
+
+export async function createMessage(body: string, user?: MessageAuthor | null): Promise<Message> {
+  const author = user?.name?.trim() || null;
+  const message: Message = {
+    id: crypto.randomUUID(),
+    body,
+    at: Date.now(),
+    userId: user?.id ?? null,
+    author,
+  };
+  await db.insert(messages).values(message);
   return message;
 }

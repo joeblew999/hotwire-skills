@@ -17,7 +17,10 @@ class ExampleApplication : Application() {
         // The screens the path configuration's uris name: web pages, and web pages in a modal sheet.
         Hotwire.registerFragmentDestinations(HotwireWebFragment::class, HotwireWebBottomSheetFragment::class)
         // The native halves of the page's bridge components (src/controllers/bridge/ on the web).
-        Hotwire.registerBridgeComponents(BridgeComponentFactory("button", ::ButtonComponent))
+        Hotwire.registerBridgeComponents(
+            BridgeComponentFactory("button", ::ButtonComponent),
+            BridgeComponentFactory("passkey", ::PasskeyComponent),
+        )
         Hotwire.config.jsonConverter = KotlinXJsonConverter()
         Hotwire.config.webViewDebuggingEnabled = BuildConfig.DEBUG
 

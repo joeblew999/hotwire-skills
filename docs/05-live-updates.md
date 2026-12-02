@@ -67,13 +67,13 @@ await broadcast("messages", <Stream action="refresh" />);
 
 Each page fetches itself again and *morphs* into the new version: only what changed is touched, the scroll
 position stays, and the field someone is typing in keeps its text (the layout's `turbo-refresh-*` meta tags
-turn this on). Other fields go back to what the server rendered, so mark an element whose state must survive
-`data-turbo-permanent` (with an `id`). Lazy frames load again, so their content is current too. It needs no
+turn this on). Other fields go back to what the server rendered. Lazy frames load again, so their content is
+current too. It needs no
 ids and no templates. The cost is one request per open page.
 
 ## Check
 
-`npm run test:browser` checks this ([Testing](09-testing.md)). By hand: open the app in two browser windows that
+`vp run test:browser` checks this (`tests/live-updates.yaml`, [Testing](09-testing.md)). By hand: open the app in two browser windows that
 don't share cookies (one of them private), post a message in one, and it appears in the other, once.
 
 ## When it does not work

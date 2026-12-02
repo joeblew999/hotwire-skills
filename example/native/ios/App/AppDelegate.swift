@@ -1,7 +1,7 @@
 import HotwireNative
 import UIKit
 
-/// Where the app's pages are: the HOTWIRE_URL it was built with (`mise run ios` gives the dev server's, or the
+/// Where the app's pages are: the HOTWIRE_URL it was built with (`vp run ios` gives the dev server's, or the
 /// deployed app's).
 let rootURL = URL(string: Bundle.main.object(forInfoDictionaryKey: "HotwireURL") as? String ?? "")!
 
@@ -14,7 +14,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             .server(rootURL.appending(path: "configurations/ios_v1.json")),
         ])
         // The native halves of the page's bridge components (src/controllers/bridge/ on the web).
-        Hotwire.registerBridgeComponents([ButtonComponent.self])
+        Hotwire.registerBridgeComponents([ButtonComponent.self, PasskeyComponent.self])
         Hotwire.config.showDoneButtonOnModals = true
         return true
     }

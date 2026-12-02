@@ -26,23 +26,24 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java xcodegen maestro mkcert
-      - run: npm ci
+          install_args: node vp java xcodegen maestro mkcert
+      - run: vp install --frozen-lockfile
         working-directory: example
-      - run: mise run setup:ios
+      - run: vp run setup:ios
         working-directory: example
-      - run: mise run test:ios
+      - run: vp run test:ios
         working-directory: example
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: maestro-ios
-          path: example/native/.maestro
+          path: example/.dev/maestro
+          include-hidden-files: true
 
   android:
     runs-on: ubuntu-latest
     env:
-      EMULATOR_FLAGS: -no-window -gpu swiftshader_indirect -no-audio
+      EMULATOR_FLAGS: -gpu swiftshader_indirect -no-audio
     steps:
       - uses: actions/checkout@v7
       - name: Let the emulator use KVM
@@ -53,15 +54,16 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java maestro android-sdk mkcert
-      - run: npm ci
+          install_args: node vp java maestro android-sdk mkcert
+      - run: vp install --frozen-lockfile
         working-directory: example
-      - run: mise run setup:android
+      - run: vp run setup:android
         working-directory: example
-      - run: mise run test:android
+      - run: vp run test:android
         working-directory: example
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: maestro-android
-          path: example/native/.maestro
+          path: example/.dev/maestro
+          include-hidden-files: true

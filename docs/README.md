@@ -12,14 +12,16 @@ links to the official docs for the library behind it.
 6. [Stimulus](06-stimulus.md): behavior in the browser
 7. [Styling](07-styling.md): daisyUI, Tailwind CSS 4 and themes
 8. [Hotwire Native](08-hotwire-native.md): the iOS and Android apps
-9. [Testing](09-testing.md): what `npm test` checks, and what to check in a browser
+9. [Testing](09-testing.md): what `vp test` checks, and what to check in a browser
 10. [Deploying](10-deploying.md): Cloudflare, and taking a deployment down
+11. [What the flows show](11-flows.md): the flows' screenshots and videos, of the web app and both phone apps
+12. [Signing in](12-sign-in.md): email codes and passkeys, with Better Auth and Void's email
 
 ## The stack
 
 | Part | Does | Docs |
 |---|---|---|
-| [Void](https://void.cloud) | Runs the app on Cloudflare Workers: routing, KV, D1, live streams, deploys | https://void.cloud/guide/ |
+| [Void](https://void.cloud) | Runs the app on Cloudflare Workers: routing, KV, D1, live streams, auth, email, deploys | https://void.cloud/guide/ |
 | [Vite+](https://viteplus.dev) (`vp`) | Dev server, build, format, lint, tests | https://viteplus.dev/guide/ |
 | [Hono](https://hono.dev) | The router and the JSX that renders HTML on the server | https://hono.dev/docs/ |
 | [Turbo](https://turbo.hotwired.dev) | Navigation, forms, frames and streams without page reloads | https://turbo.hotwired.dev/handbook/introduction |

@@ -7,8 +7,8 @@ the server adds a few small things for the apps.
 ## What the server does for the apps
 
 **It tells them apart.** Their user agent contains `Hotwire Native`. [`src/turbo.tsx`](../example/src/turbo.tsx)'s
-`isNative(c)` checks for it, and the layout leaves out the web navbar, because the apps draw their own top bar,
-titled with the page's `<title>`.
+`isNative(c)` checks for it, and the layout leaves out the web navbar and dock, because the apps draw their own:
+a top bar titled with the page's `<title>`, and native tabs (below).
 
 **It serves navigation rules.** The apps fetch a *path configuration*: JSON rules that match URL paths and say
 how to open them. The example serves them as static files from `public/configurations/`:
@@ -39,6 +39,22 @@ page, so an empty or plain-text answer leaves the modal open.
 Reference: https://native.hotwired.dev/reference/path-configuration and
 https://native.hotwired.dev/reference/navigation
 
+## Tabs
+
+The web app's top-level pages are in one list, [`src/views/nav.tsx`](../example/src/views/nav.tsx), which the navbar
+and dock are drawn from ([Pages](02-pages.md)). The apps show the same pages as native tabs, each with a navigation
+stack of its own, so going back in one tab never leaves it:
+
+| | iOS | Android |
+|---|---|---|
+| The tabs | `HotwireTab(title:image:url:)` in `App/SceneDelegate.swift` | `HotwireBottomTab(title, iconResId, configuration)` in `MainActivity.kt` |
+| Shown by | `HotwireTabBarController`, the window's root | `HotwireBottomNavigationController`, on a `BottomNavigationView` in `activity_main.xml` |
+| Icons | SF Symbols (`UIImage(systemName:)`) | Vector drawables in `res/drawable/` |
+
+Each Android tab names a navigator host of its own in `activity_main.xml`, and the bar hides itself while a modal is
+open. A new top-level page goes in all three places: `nav.tsx`, `SceneDelegate.swift` and `MainActivity.kt`.
+`native/flows/tabs.yaml` checks that both apps switch tabs and leave the web navbar out.
+
 ## Bridge components
 
 A bridge component lets the page ask the app for a native control. It is a Stimulus controller on the web, and
@@ -59,6 +75,10 @@ In a browser, or an app without the component, nothing changes: it stays a link.
 
 The native halves are written in the apps
 ([iOS](https://native.hotwired.dev/ios/bridge-components), [Android](https://native.hotwired.dev/android/bridge-components)).
+
+A component can also answer. The `passkey` component ([Signing in](12-sign-in.md)) sends the passkey options it
+fetched from the server, the app asks the system for the passkey, and replies with it, which the web half posts back.
+In a browser the same controller uses WebAuthn itself.
 The bridge library has no TypeScript types, so the example declares what it uses in
 `src/hotwire-native-bridge.d.ts`.
 
@@ -68,41 +88,57 @@ Both apps are in [`example/native/`](../example/native). On a Mac, in the app's 
 is):
 
 ```sh
-mise install            # once: Node, Java, XcodeGen, Maestro, mkcert, Android's command-line tools
-mise run setup          # once: npm packages, Chromium, the https certificate, the iOS simulator, the Android SDK
-mise run dev:workspace  # everything running, side by side; leave it open
+mise install            # once: the tools (Node, Vite+, Java, XcodeGen, Maestro, mkcert, Android's command-line tools)
+vp install              # once: the npm packages
+vp run setup            # once: mkcert's CA trusted, the simulators, the Android SDK and the emulators
+vp run workspace        # everything running, side by side; leave it open
 ```
 
-`dev:workspace` starts the dev server, opens the web app in a window of its own, starts the Android emulator and the
-iOS simulator (Device Hub, in Xcode 27) with the apps installed and pointed at the dev server, and tiles the three
-windows (macOS asks once for Accessibility access for your terminal). Run it again any time: it builds an app only when
-its Swift or Kotlin changed, so it is back in seconds.
+`vp run workspace` starts the dev server, opens the web app in a window of its own, starts the Android emulator and
+the iOS simulator (Device Hub, in Xcode 27) with the apps installed and pointed at the dev server, and tiles the
+three windows across the screen: web, Android, iOS. The dev server runs in that terminal, and Ctrl-C stops it. Run
+it again from another terminal at any time: what runs stays, an app is built only when its Swift or Kotlin
+changed, and the windows are tiled again.
+
+Moving other apps' windows needs Accessibility access for your terminal, and only you can switch that on: when it
+is missing, the workspace opens that page of System Settings for you. Switch your terminal on there, then run
+`vp run workspace` again.
 
 Then most changes need no restart:
 
 | You change | It shows |
 |---|---|
 | A page, a view, the router, a helper (server code) | In the browser and both apps, by itself: the dev server tells every open page, which refreshes with Turbo's morph (`hotwireRefresh` in `vite.config.ts`) |
-| CSS, a Stimulus controller (browser code) | In the browser and both apps, by itself (Vite's hot updates) |
-| A path configuration | `mise run reload:apps`: both apps open again, without building |
-| Swift or Kotlin | `mise run ios` or `mise run android`: builds, installs, opens |
+| CSS, a Stimulus controller (browser code) | In the browser and both apps, by itself, without a reload (Vite's hot updates; a controller is swapped in place by `vite-plugin-stimulus-hmr`) |
+| A path configuration | In both apps, by itself: the dev server opens them again, as they read it only when they start |
+| Swift or Kotlin | `vp run ios` or `vp run android`: builds, installs, opens |
 
-`mise run ios` and `mise run android` alone run one app. To run them against a deployed app instead, give its address:
-`HOTWIRE_URL=https://my-app.example.workers.dev mise run ios`.
+`vp run ios` and `vp run android` alone run one app. To run them against a deployed app instead, give its address:
+`HOTWIRE_URL=https://my-app.example.workers.dev vp run ios`.
+
+The commands are tasks in `vite.config.ts`, and their code is TypeScript in
+[`example/tasks/`](../example/tasks), which Node runs as it is. What they make (the dev certificate, the web
+window's browser profile, the flows' screenshots) is in `.dev/`, which git ignores.
+
+The apps' builds are tasks of their own, which Vite Task caches: `build:ios` (after `generate:ios`, XcodeGen) and
+`build:android`, given the app's address after the name (`vp run build:ios HOTWIRE_URL=…`). An app is built again
+only when its files or its address changed; otherwise the built app comes back from the cache, one entry for each
+address, and `vp run ios` only installs and opens it. `vp cache clean` empties the cache.
 
 ### https
 
 The dev server is https (`https://localhost:5173`; the Android emulator reaches it at `https://10.0.2.2:5173`), with a
-certificate from [mkcert](https://github.com/FiloSottile/mkcert)'s local CA, made when missing. The apps trust that
-CA by themselves: `ios.sh` adds it to the simulator (`xcrun simctl keychain … add-root-cert`), and Android debug
-builds carry it (`res/raw/dev_ca.pem`, named by `res/xml/network_security_config.xml`). `mise run setup:certs` adds it
-to your Mac's browsers too, and asks for your password once.
+certificate from [mkcert](https://github.com/FiloSottile/mkcert)'s local CA, which `vite.config.ts` makes the first time
+`vp dev` or `vp preview` runs (`devHttps`), in `.dev/certs/`. The apps trust that CA by themselves: the iOS task adds
+it to the simulator (`xcrun simctl keychain … add-root-cert`), and Android debug builds carry it
+(`res/raw/dev_ca.pem`, named by `res/xml/network_security_config.xml`). `vp run setup:certs` adds it to your Mac's
+browsers too, and asks for your password once.
 
 | | iOS | Android |
 |---|---|---|
 | The project | `native/ios/project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes the Xcode project from it, so none is kept | `native/android/`: a Gradle project, with its wrapper |
 | The app | `App/AppDelegate.swift`, `App/SceneDelegate.swift` | `ExampleApplication.kt`, `MainActivity.kt` |
-| The bridge component | `App/ButtonComponent.swift` | `ButtonComponent.kt` |
+| The bridge components | `App/ButtonComponent.swift`, `App/PasskeyComponent.swift` | `ButtonComponent.kt`, `PasskeyComponent.kt` |
 | The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
 | The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |
 
@@ -112,28 +148,36 @@ emulator.
 ## Testing the apps
 
 ```sh
-mise run test:ios
-mise run test:android
-mise run test            # web, iOS and Android
+vp run test:ios
+vp run test:android
+vp run test:all          # the server, the browser, iOS and Android
 ```
 
-build the web app and serve the build (`vp preview`, port 4173), install each app pointed at it, and run the
-[Maestro](https://maestro.dev) flows in [`native/flows/`](../example/native/flows) on it, one set of flows for
-both. They open the app, check that the native top bar shows the page's title and the web navbar is gone,
-tap the native "New" button that the bridge component asked for, send a message from the modal the path
-configuration opens, and check that the modal closes and the message is listed. Another flow checks that an empty
-message gets its error.
+build the web app in Vite's test mode and serve it, with data of its own (the browser flows' server,
+[Testing](09-testing.md#tests-in-a-real-browser)),
+install each app pointed at it, and run the [Maestro](https://maestro.dev) flows in
+[`native/flows/`](../example/native/flows) on it, one set of flows for both. They open the app, check that the native
+top bar shows the page's title and the web navbar is gone, switch tabs, tap the native "New" button that the bridge
+component asked for, send a message from the modal the path configuration opens, and check that the modal closes and
+the message is listed. Another flow checks that an empty message gets its error.
 
-While you work on a flow, skip the build: with the workspace running, run the flows on the app as it is, or one
-flow, or keep one running again on every save:
+The tests have devices of their own, which `vp run setup` makes: the "Hotwire Test" simulator and the "hotwire-test"
+emulator, which has no window. A test run starts them, and stops them when it ends. Your workspace's apps, devices
+and data are never touched, so the tests can run while you work.
+
+While you work on a flow, skip the build: with the workspace running, run the flows on its apps as they are, against
+the dev server, or one flow, or keep one running again on every save:
 
 ```sh
-mise run flows:ios                        # every flow, on the app already running
-mise run flows:android send-message       # one flow: native/flows/send-message.yaml
-mise run flows:watch:ios send-message     # again whenever the flow file is saved
+vp run flows:ios                         # every flow, on the workspace's app
+vp run flows:android send-message        # one flow: native/flows/send-message.yaml
+vp run flows:ios send-message --watch    # again whenever the flow file is saved
 ```
 
-When a flow fails, its screenshots and the screen's elements for each step are in `native/.maestro/` (CI keeps
+A new device shows what a well-used one hides: its keyboard drops the first letters typed while it first opens,
+so `send-message.yaml` types inside a `retry` that checks the field holds the whole text.
+
+When a flow fails, its screenshots and the screen's elements for each step are in `.dev/maestro/` (CI keeps
 them as an artifact).
 `maestro studio` shows the running app's elements, to write a step against.
 
@@ -146,4 +190,4 @@ curl -i -A 'Hotwire Native iOS;' -X POST --data-urlencode body=hi -d standalone=
 curl localhost:5173/configurations/ios_v1.json
 ```
 
-`npm test` checks the first two ([Testing](09-testing.md)).
+`vp test` checks the first two ([Testing](09-testing.md)).

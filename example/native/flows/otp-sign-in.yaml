@@ -1,0 +1,48 @@
+# Signing in with an email code in the apps, on the Account tab: the code comes from the email in Void's inbox
+# (tests/otp.js), as on the web. A passkey needs a real domain the app is tied to (docs/12-sign-in.md).
+appId: ${APP_ID}
+name: Sign in with an email code in the app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "New"
+    timeout: 60000
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000
+- evalScript: ${output.email = maestro.platform + '@example.com'}
+# Typed until the field holds all of it: a new device's keyboard can drop the first letters while it first opens.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Email"
+      - eraseText
+      - inputText: ${output.email}
+      - assertVisible: ${output.email}
+# Enter sends the form, as on a keyboard's Go key: the keyboard can cover the button.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Verify code"
+    timeout: 30000
+# Better Auth sends the email just after answering: until it is in the inbox, look again.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Code"
+      - runScript:
+          file: ../../tests/otp.js
+          env:
+            EMAIL: ${output.email}
+# Six digits send the form by themselves (otp_input_controller.ts).
+- inputText: ${output.otp}
+- extendedWaitUntil:
+    visible: "Sign out"
+    timeout: 30000
+# iOS reads "Signed in as <address>" as one text, Android the address on its own: both end with it.
+- assertVisible: .*${output.email}
+- takeScreenshot: otp-sign-in
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000

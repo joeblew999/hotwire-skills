@@ -8,4 +8,5 @@ dist
 .env.*
 *.tsbuildinfo
 .DS_Store
-.certs
+# What the tasks and the dev server make: the dev certificate, the Maestro flows' output, the web window's profile.
+.dev
