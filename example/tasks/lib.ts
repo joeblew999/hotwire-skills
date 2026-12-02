@@ -3,11 +3,23 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { get } from "node:https";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 export { sleep };
+
+// The Android SDK's emulator and platform-tools (adb), from ANDROID_HOME, which mise sets. `vp run setup:android`
+// installs them after mise has put the SDK's folders on PATH, and a PATH made before they existed lacks them: CI's,
+// fixed when the job's tools are installed, and a shell's until mise makes their shims.
+const androidHome = process.env.ANDROID_HOME;
+if (androidHome) {
+  process.env.PATH = [
+    join(androidHome, "emulator"),
+    join(androidHome, "platform-tools"),
+    process.env.PATH,
+  ].join(delimiter);
+}
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export const nativeDir = join(root, "native");

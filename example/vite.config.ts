@@ -184,8 +184,8 @@ export default defineConfig(({ mode }) => {
         ),
         // The git hook that runs `vp staged` before each commit (.vite-hooks/pre-commit).
         "setup:hooks": task("vp config --no-agent"),
-        // mkcert's CA, trusted by this Mac, its browsers and Java (Maestro). Asks for your password once.
-        "setup:certs": task("mkcert -install"),
+        // mkcert's CA, trusted by this machine, its browsers and Java (Maestro). Asks for your password once.
+        "setup:certs": task("node tasks/setup.ts certs"),
         // Xcode's first-launch setup, the iOS simulator, and the tests' own simulator.
         "setup:ios": task("node tasks/setup.ts ios"),
         // The Android SDK packages, the emulator and the tests' own emulator (a few GB).

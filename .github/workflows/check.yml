@@ -29,10 +29,17 @@ jobs:
       - run: vp test
       - run: vp build
       # The browser flows drive Chromium against the test server (a dev server in test mode) over https, with
-      # mkcert's CA trusted as on a Mac: mkcert puts it in Chromium's store (NSS, through certutil) and in Java's.
+      # mkcert's CA trusted as on a Mac: setup:certs puts it in Chromium's store (NSS, made with certutil) and Java's.
       - run: sudo apt-get install -y libnss3-tools
       - run: vp run setup:certs
       - run: vp run test:browser
+      # The flows' screenshots and logs, to see what the browser showed.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-web
+          path: example/.dev/maestro
+          include-hidden-files: true
 
   plugins:
     name: marketplace and plugins

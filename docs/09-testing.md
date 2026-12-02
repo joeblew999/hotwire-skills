@@ -38,7 +38,10 @@ vp run test:browser
 starts a Void dev server in Vite's test mode (port 4173), and runs the
 [Maestro](https://maestro.dev) flows in [`tests/`](../example/tests) in Chromium against it: the same server, and the
 same kind of flows, as the phone apps' ([Hotwire Native](08-hotwire-native.md)). Maestro checks the certificate as
-any browser does, so mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check.
+any browser does, so mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On Linux, Chromium
+trusts it through `~/.pki/nssdb`, which exists only once Chrome has run: `setup:certs` makes it first, with `certutil`
+(`libnss3-tools`), or mkcert says "no Firefox and/or Chrome/Chromium security databases found" and every flow stops
+at a certificate error.
 
 Test mode is how the test server gets data of its own: `vite.config.ts` gives Void's `persistTo` the folder
 `.void/test` in that mode, which the run empties first, and sets `VOID_REMOTE=0`, Void's switch that keeps the data

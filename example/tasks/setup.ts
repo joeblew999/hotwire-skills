@@ -1,9 +1,12 @@
-// Once, after `mise install` and `vp install` (`vp run setup` runs both and trusts the dev certificate):
+// Once, after `mise install` and `vp install` (`vp run setup` runs these, after the git hook):
+//   vp run setup:certs      mkcert's CA, which signs the dev certificate, trusted by this machine, its browsers and Java
 //   vp run setup:ios        Xcode's first-launch setup, the iOS simulator if it is missing, and the tests' simulator
 //   vp run setup:android    the Android SDK packages the app builds with, and the two emulators (a few GB)
 // sdkmanager and avdmanager come from mise (android-sdk); the SDK lives in ANDROID_HOME.
 import { spawn } from "node:child_process";
-import { arch } from "node:os";
+import { existsSync, mkdirSync } from "node:fs";
+import { arch, homedir, platform as system } from "node:os";
+import { join } from "node:path";
 import { avds, createTestSimulator } from "./devices.ts";
 import { fail, output, run } from "./lib.ts";
 
@@ -18,6 +21,18 @@ function answering(answer: string, command: string, args: Array<string>): Promis
       code === 0 ? resolve() : reject(new Error(`${command} failed (${code})`)),
     );
   });
+}
+
+/** On Linux, Chromium reads trusted CAs from the NSS database in ~/.pki/nssdb, which only exists once Chrome has run,
+ * and mkcert skips the browsers without it ("no Firefox and/or Chrome/Chromium security databases found"). So it is
+ * made first, with certutil (libnss3-tools). A Mac's browsers read the system's store. */
+async function setupCerts(): Promise<void> {
+  const nssdb = join(homedir(), ".pki", "nssdb");
+  if (system() === "linux" && !existsSync(join(nssdb, "cert9.db"))) {
+    mkdirSync(nssdb, { recursive: true });
+    await run("certutil", ["-d", `sql:${nssdb}`, "-N", "--empty-password"]);
+  }
+  await run("mkcert", ["-install"]);
 }
 
 async function setupIos(): Promise<void> {
@@ -66,10 +81,12 @@ async function setupAndroid(): Promise<void> {
 }
 
 const platform = process.argv[2];
-if (platform === "ios") {
+if (platform === "certs") {
+  await setupCerts();
+} else if (platform === "ios") {
   await setupIos();
 } else if (platform === "android") {
   await setupAndroid();
 } else {
-  fail("ios or android");
+  fail("certs, ios or android");
 }
