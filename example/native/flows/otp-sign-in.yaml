@@ -37,12 +37,23 @@ name: Sign in with an email code in the app
 # Six digits send the form by themselves (otp_input_controller.ts).
 - inputText: ${output.otp}
 - extendedWaitUntil:
-    visible: "Sign out"
+    visible: "Passkeys"
     timeout: 30000
 # iOS reads "Signed in as <address>" as one text, Android the address on its own: both end with it.
 - assertVisible: .*${output.email}
+# Sign out is in the native menu, in the top bar (bridge component "menu"); the web button is hidden.
+- assertNotVisible: "Sign out"
 - takeScreenshot: otp-sign-in
+- tapOn: "Menu"
 - tapOn: "Sign out"
+# It asks first, in a native alert (bridge component "alert"), whose confirm button taps the web one.
+- extendedWaitUntil:
+    visible: "You will need an email code or a passkey to sign in again."
+    timeout: 10000
+- takeScreenshot: sign-out-alert
+- tapOn:
+    text: "Sign out"
+    below: "You will need an email code or a passkey to sign in again."
 - extendedWaitUntil:
     visible: "Send code"
     timeout: 30000

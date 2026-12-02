@@ -55,7 +55,8 @@ src/
   turbo.tsx            what Turbo needs from the server, written once
   main.client.ts       the browser's bundle: Turbo, Stimulus, the CSS
   app.css              Tailwind CSS and daisyUI
-  controllers/         Stimulus controllers, one file each
+  controllers/         Stimulus controllers, one file each; index.ts registers them, and joemasilotti/bridge-components'
+  theme.ts             the appearance chosen on the About page, from its cookie
   live.ts              the live stream that broadcasts go through
   live-stream-source.ts  the element that hands broadcasts to Turbo
   messages.ts          the example's data: messages, rows in D1

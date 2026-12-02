@@ -4,7 +4,12 @@ import type { Message } from "../messages.ts";
 
 export function MessageItem({ message }: { message: Message }) {
   return (
-    <li id={`message_${message.id}`} class="list-row">
+    <li
+      id={`message_${message.id}`}
+      class="list-row"
+      data-message-filter-target="item"
+      data-text={message.body}
+    >
       <span>{message.body}</span>
       <div class="flex items-center gap-2">
         {message.author ? <span class="badge badge-ghost badge-xs">{message.author}</span> : null}
@@ -29,16 +34,26 @@ export function MessageList({ messages }: { messages: Array<Message> }) {
 // `standalone` is the form on its own page (/messages/new, a modal in the phone apps): after it, the
 // server redirects instead of answering with streams. Its field has a label of its own: Android's modal sheet
 // leaves the page behind, with the inline form, in the accessibility tree.
+// In the phone apps, sending taps the phone (bridge component "haptic"), and the form on its own page sends from a
+// native button in the top bar (bridge component "form"), greyed out while it sends; app.css hides the web one.
 export function MessageForm(props: { standalone?: boolean; body?: string; error?: string }) {
   const { standalone = false, body = "", error } = props;
+  const controllers = ["reset-form", "bridge--haptic", ...(standalone ? ["bridge--form"] : [])];
+  const actions = [
+    "turbo:submit-start->bridge--haptic#vibrate",
+    "turbo:submit-end->reset-form#reset",
+    ...(standalone
+      ? ["turbo:submit-start->bridge--form#submitStart", "turbo:submit-end->bridge--form#submitEnd"]
+      : []),
+  ];
   return (
     <form
       id="message_form"
       action="/messages"
       method="post"
       class="space-y-2"
-      data-controller="reset-form"
-      data-action="turbo:submit-end->reset-form#reset"
+      data-controller={controllers.join(" ")}
+      data-action={actions.join(" ")}
     >
       {standalone ? <input type="hidden" name="standalone" value="1" /> : null}
       <div class="join w-full">
@@ -50,7 +65,7 @@ export function MessageForm(props: { standalone?: boolean; body?: string; error?
           autocomplete="off"
           aria-label={standalone ? "Message text" : "Message"}
         />
-        <button type="submit" class="btn btn-primary join-item">
+        <button type="submit" class="btn btn-primary join-item" data-bridge--form-target="submit">
           Send
         </button>
       </div>

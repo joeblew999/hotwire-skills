@@ -10,7 +10,7 @@ Create a file in `src/controllers/`. Its name is its identifier:
 | File | Identifier in HTML |
 |---|---|
 | `src/controllers/reset_form_controller.ts` | `data-controller="reset-form"` |
-| `src/controllers/bridge/button_controller.ts` | `data-controller="bridge--button"` |
+| `src/controllers/bridge/passkey_controller.ts` | `data-controller="bridge--passkey"` |
 
 [`src/controllers/index.ts`](../example/src/controllers/index.ts) finds every `*_controller.ts` with Vite's
 `import.meta.glob` and registers it with

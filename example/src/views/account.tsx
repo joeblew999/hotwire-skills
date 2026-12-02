@@ -274,11 +274,23 @@ export function AccountSignedIn(props: { user: AccountUser; passkeys: Array<Pass
               Signed in as <strong>{user.email}</strong>
             </p>
           </div>
-          <form action="/account/sign-out" method="post">
+          {/* In the phone apps, a native menu in the top bar (bridge component "menu"), whose "Sign out" asks first
+              in a native alert (bridge component "alert"). */}
+          <form action="/account/sign-out" method="post" data-controller="bridge--menu">
             <button
               type="submit"
               class="btn btn-outline btn-sm"
               data-turbo-submits-with="Signing out…"
+              data-bridge--menu-target="item"
+              data-bridge-title="Sign out"
+              data-bridge-ios-image="rectangle.portrait.and.arrow.right"
+              data-bridge-android-image="logout"
+              data-bridge-destructive="true"
+              data-controller="bridge--alert"
+              data-action="bridge--alert#show"
+              data-bridge-description="You will need an email code or a passkey to sign in again."
+              data-bridge-confirm="Sign out"
+              data-bridge-dismiss="Cancel"
             >
               Sign out
             </button>

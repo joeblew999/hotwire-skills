@@ -1,0 +1,67 @@
+# The About page's native parts: a share button in the top bar (bridge component "share"), "Rate this app", which
+# asks the App Store or Google Play (bridge component "review-prompt"), and the appearance, which the app's own bars
+# and screens take from the page (bridge component "theme", src/controllers/bridge/theme_controller.ts).
+appId: ${APP_ID}
+name: Share, rate and theme the app from About
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "New"
+    timeout: 60000
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 30000
+# The system's share sheet, for the page's address; swiped away (iOS's has no close button), or Back.
+- tapOn: "Share"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Copy"
+          timeout: 15000
+      - takeScreenshot: share
+      - swipe:
+          start: "50%,65%"
+          end: "50%,98%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: ".*/about"
+          timeout: 15000
+      - takeScreenshot: share
+      - back
+- extendedWaitUntil:
+    visible: "Rate this app"
+    timeout: 10000
+- tapOn: "Rate this app"
+# iOS asks in a development build; Android only for an app from Google Play, so it shows nothing here.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Not Now"
+          timeout: 15000
+      - takeScreenshot: review-prompt
+      - tapOn: "Not Now"
+- tapOn: "Dark"
+- extendedWaitUntil:
+    visible: "Dark, chosen here."
+    timeout: 30000
+# The tab bar and the top bar are dark too: the app's, not the page's.
+- takeScreenshot: theme-dark
+# Back to the device's, for the flows after this one. Android makes its activity again for the new night mode, and
+# the page's elements Maestro reads can then miss what changed: the app starts again, and About shows the choice kept.
+- tapOn: "System"
+- launchApp
+- extendedWaitUntil:
+    visible: "New"
+    timeout: 60000
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Following the device."
+    timeout: 30000

@@ -53,34 +53,63 @@ stack of its own, so going back in one tab never leaves it:
 
 Each Android tab names a navigator host of its own in `activity_main.xml`, and the bar hides itself while a modal is
 open. A new top-level page goes in all three places: `nav.tsx`, `SceneDelegate.swift` and `MainActivity.kt`.
-`native/flows/tabs.yaml` checks that both apps switch tabs and leave the web navbar out.
+Android makes the activity again when the theme changes ([Bridge components](#bridge-components)): `MainActivity`
+saves the open tab and loads the tabs with it (`load(tabs, selectedTabIndex)`), or the bar would show About over the
+Messages page. `native/flows/tabs.yaml` checks that both apps switch tabs and leave the web navbar out.
 
 ## Bridge components
 
 A bridge component lets the page ask the app for a native control. It is a Stimulus controller on the web, and
-a Swift class and a Kotlin class with the same name in the apps.
-[`src/controllers/bridge/button_controller.ts`](../example/src/controllers/bridge/button_controller.ts) asks
-for a native top-bar button:
+a Swift class and a Kotlin class with the same name in the apps. Before writing one, take it from
+[joemasilotti/bridge-components](https://github.com/joemasilotti/bridge-components) (MIT), whose ten components each
+come in three parts, one version for all three: the npm package `@joemasilotti/bridge-components` (`package.json`), a
+Swift package (`native/ios/project.yml`) and a JitPack library (`native/android/app/build.gradle.kts`). The example
+uses all ten:
 
-```tsx
-<a href="/messages/new" data-controller="bridge--button" data-bridge-title="New">New message</a>
-```
+| Component | Where | In the apps | In a browser |
+|---|---|---|---|
+| `button` | Messages: "New message" | A button in the top bar | The link |
+| `search` | Messages | A search bar, which filters the list ([`message_filter_controller.ts`](../example/src/controllers/message_filter_controller.ts)) | A search field, which does the same |
+| `form` | New message | Send in the top bar, greyed out while it sends | The form's own button |
+| `haptic` | Both message forms | A tap of the phone as it sends | Nothing |
+| `toast` | The notice after sending, "Message sent." | A native toast | A daisyUI toast |
+| `menu` | Account, signed in | A menu in the top bar, with "Sign out" | The button |
+| `alert` | "Sign out" | A native alert asks first | Signs out |
+| `share` | About | A share button in the top bar, for the system's share sheet | Nothing: a browser has its own |
+| `review-prompt` | About: "Rate this app" | The App Store's or Google Play's prompt | Hidden |
+| `theme` | Every page, chosen on About | The app's own bars and screens, light or dark | daisyUI's `data-theme` |
 
-In a browser, or an app without the component, nothing changes: it stays a link. In an app that has the
-"button" component, the app shows a native button, and `src/app.css` hides the web link:
+On the web, [`src/controllers/index.ts`](../example/src/controllers/index.ts) registers the library's controllers by
+their names (`bridge--button`, …); the apps register its native halves with the app's own passkey:
+`Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self])` in `AppDelegate.swift`, and
+`*Bridgework.coreComponents` in `ExampleApplication.kt`. A component's controller loads only in an app that has its
+native half: in a browser, or an app without it, the HTML works as it is. Where the app draws the control natively,
+`src/app.css` hides the web one:
 
 ```css
 [data-bridge-components~="button"] [data-controller~="bridge--button"] { display: none; }
 ```
 
-The native halves are written in the apps
-([iOS](https://native.hotwired.dev/ios/bridge-components), [Android](https://native.hotwired.dev/android/bridge-components)).
+Two are used through a controller of the example's own, in `src/controllers/bridge/`:
+
+- `notice_controller.ts` extends the library's toast controller, which shows when its element is clicked, to show as
+  soon as the page has it: the notice the server renders after a redirect (a cookie, `leaveNotice` in `src/app.tsx`),
+  or streams with the inline form's answer.
+- `theme_controller.ts` stands in for the library's web half, which sends `""` for "the device's", which neither app
+  reads: an app set dark stayed dark until it restarted. It sends `null`, which both read as the device's.
+
+The `button`, `form`, `menu` and `share` components each put their control on the right of the top bar, and the last
+one there wins: one of them to a page. `search` goes under the top bar on iOS, and beside its buttons on Android.
+
+The library's other web halves (barcode scanner, location, NFC and more) are for its paid Pro set's native halves,
+whose licence forbids a public repository: not in this one. Its version 0.14.0 takes Hotwire Native iOS 1.2 and 1.3,
+and declares Android 1.2 and 1.3; the example's Android app has 1.4.1, which Gradle takes and the flows check. Its
+Android library needs `compileSdk` 36.
 
 A component can also answer. The `passkey` component ([Signing in](12-sign-in.md)) sends the passkey options it
 fetched from the server, the app asks the system for the passkey, and replies with it, which the web half posts back.
-In a browser the same controller uses WebAuthn itself.
-The bridge library has no TypeScript types, so the example declares what it uses in
-`src/hotwire-native-bridge.d.ts`.
+In a browser the same controller uses WebAuthn itself. Neither the bridge nor the library has TypeScript types, so
+the example declares what it uses in `src/hotwire-native-bridge.d.ts` and `src/bridge-components.d.ts`.
 
 ## Running the apps
 
@@ -138,7 +167,7 @@ browsers too, and asks for your password once.
 |---|---|---|
 | The project | `native/ios/project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes the Xcode project from it, so none is kept | `native/android/`: a Gradle project, with its wrapper |
 | The app | `App/AppDelegate.swift`, `App/SceneDelegate.swift` | `ExampleApplication.kt`, `MainActivity.kt` |
-| The bridge components | `App/ButtonComponent.swift`, `App/PasskeyComponent.swift` | `ButtonComponent.kt`, `PasskeyComponent.kt` |
+| The bridge components | joemasilotti/bridge-components' Swift package, in `project.yml`; `App/PasskeyComponent.swift` | Its JitPack library, in `app/build.gradle.kts`; `PasskeyComponent.kt` |
 | The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
 | The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |
 
@@ -157,13 +186,21 @@ build the web app in Vite's test mode and serve it, with data of its own (the br
 [Testing](09-testing.md#tests-in-a-real-browser)),
 install each app pointed at it, and run the [Maestro](https://maestro.dev) flows in
 [`native/flows/`](../example/native/flows) on it, one set of flows for both. They open the app, check that the native
-top bar shows the page's title and the web navbar is gone, switch tabs, tap the native "New" button that the bridge
-component asked for, send a message from the modal the path configuration opens, and check that the modal closes and
-the message is listed. Another flow checks that an empty message gets its error.
+top bar shows the page's title and the web navbar is gone, switch tabs, tap the native "New" button, send a message
+from the native Send of the modal the path configuration opens, and check that the modal closes and the message is
+listed, with a screenshot of the notice as a native toast. Others check that an empty message gets its error, search the messages from
+the native search bar, sign out from the native menu and its alert, and on About open the share sheet, the review
+prompt (iOS) and set the app dark and back.
+
+What they can't check: the phone's tap (`haptic`: the simulator and the emulator have none), Google Play's review
+prompt, which shows only in an app installed from it, and the toast's text, which neither app puts where Maestro reads
+(iOS draws it over the window, Android's system draws it): the flow takes its screenshot at once, while it shows.
 
 The tests have devices of their own, which `vp run setup` makes: the "Hotwire Test" simulator and the "hotwire-test"
-emulator, which has no window. A test run starts them, and stops them when it ends. Your workspace's apps, devices
-and data are never touched, so the tests can run while you work.
+emulator, each in a window of its own, to watch (CI's runs the emulator without one: `EMULATOR_FLAGS` in
+`.github/workflows/native.yml`). A test run starts them, and stops them when it ends. Your workspace's apps, devices
+and data are never touched, so the tests can run while you work. The tests' emulator shows no error dialogs: a cold
+boot on a busy Mac can leave "System UI isn't responding" over the app, which no flow gets past.
 
 While you work on a flow, skip the build: with the workspace running, run the flows on its apps as they are, against
 the dev server, or one flow, or keep one running again on every save:

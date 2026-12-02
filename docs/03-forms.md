@@ -73,6 +73,16 @@ reports success:
 Add `data-turbo-submits-with="Sending…"` to a submit button to relabel it while the request runs, and
 `data-turbo-confirm="Sure?"` to the form to ask first.
 
+### A notice
+
+After a message is sent, the page says so: "Message sent.", in a daisyUI toast ([`Notice`](../example/src/views/layout.tsx),
+in `#notices` at the end of every page), which fades after a few seconds. The inline form's stream answer brings it
+(`<Stream action="update" target="notices">`). The form on its own page redirects, so it leaves the notice in a
+short-lived cookie for the page it goes to (`leaveNotice` in [`src/app.tsx`](../example/src/app.tsx)), which takes it
+(`takeNotice`): shown once, and not to a Turbo prefetch of that page. It is `data-turbo-temporary`, so a page Turbo
+restores from its cache doesn't show it again. In the phone apps it is a native toast instead
+([Hotwire Native](08-hotwire-native.md#bridge-components)).
+
 ## Seeing your own message
 
 The messages are rows in D1, which answers reads from a replica near each request (`database: { readReplication:
@@ -112,4 +122,5 @@ The first returns `200` with `Content-Type: text/vnd.turbo-stream.html`, and the
 | A stream answer changes nothing | Wrong `Content-Type`, content not inside `<template>`, or no element with the `target` id |
 | A standalone form shows nothing after success | It got a stream for elements that page does not have; it wants a redirect |
 | A saved message is missing on the next page, deployed | The bookmark cookie was not sent back: the middleware is missing, or another response's `Set-Cookie` replaced it |
+| A notice shows on every visit, or never | The cookie is taken by another request first (a frame, a prefetch), or the page doesn't call `takeNotice` |
 | `no such table: messages` | The dev server started before the migration existed: start it again, which applies it |

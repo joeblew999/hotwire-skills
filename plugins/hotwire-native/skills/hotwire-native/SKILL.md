@@ -68,6 +68,27 @@ A bridge component is a Stimulus controller on the web and a class with the same
 half says what it has (`send("connect", data, callback)`), and the native half draws it natively and replies
 when it is used.
 
+Before writing one, take it from [joemasilotti/bridge-components](https://github.com/joemasilotti/bridge-components)
+(MIT): alert, button, form, haptic, menu, review-prompt, search, share, theme and toast, each as an npm package's
+controller (`@joemasilotti/bridge-components`), a Swift package and a JitPack library, one version for the three.
+
+| Part | Rule |
+|---|---|
+| Web | `application.register("bridge--button", ButtonBridgeController)` for each one used; the package has no types, so declare the classes (`declare module "@joemasilotti/bridge-components"`) |
+| iOS | Swift package `https://github.com/joemasilotti/bridge-components`; `import BridgeComponents`; `Hotwire.registerBridgeComponents(Bridgework.coreComponents + [YourComponent.self])` |
+| Android | `maven("https://jitpack.io") { content { includeGroup("com.github.joemasilotti") } }`; `implementation("com.github.joemasilotti:bridge-components:v<version>")`; `compileSdk` 36; `Hotwire.registerBridgeComponents(*Bridgework.coreComponents, …)` |
+| Versions | Its Package.swift and Gradle file name the Hotwire Native versions it takes (0.14.0: iOS 1.2 to 1.3; Android declares 1.2 to 1.3, and runs on 1.4.1) |
+| Top bar | `button`, `form`, `menu` and `share` each set the top bar's right item, and the last one wins: one of them to a screen |
+| Android screens | Its Android halves cast the screen to `HotwireFragment`: a bottom-sheet destination (`HotwireWebBottomSheetFragment`) is not one, and crashes them |
+| Toast, alert, review-prompt | Shown by an action on a click (`data-action="bridge--toast#show"`); to show a server's notice as the page loads, extend the controller and call `show` from `connect` |
+| Theme | Its web half sends `""` for the device's setting, which neither app decodes, so an app set dark stays dark: send `{ theme: null }` from a web half of your own |
+| Theme on Android | A new night mode makes the activity again: save the open tab (`onSaveInstanceState`) and pass it to `HotwireBottomNavigationController.load(tabs, selectedTabIndex)`, or the bar shows one tab over another's page |
+| Toast in a flow | Neither app's toast is where Maestro reads (iOS draws it over the window, Android's system draws it): `takeScreenshot` right after the tap, never `assertVisible` |
+| Search | Dispatches `bridge--search:queried` (`event.detail.query`) on window for each change: filter on the page |
+| Pro | Barcode scanner, location, NFC and others have web halves in the package but native halves only in the paid Pro set, whose licence forbids a public repository |
+
+A component of your own looks like this:
+
 ```ts
 // src/controllers/bridge/button_controller.ts  →  data-controller="bridge--button"
 import { BridgeComponent } from "@hotwired/hotwire-native-bridge";
@@ -92,8 +113,8 @@ export default class extends BridgeComponent<HTMLElement> {
   its components: `Hotwire.registerBridgeComponents([ButtonComponent.self])` on iOS, and
   `Hotwire.registerBridgeComponents(BridgeComponentFactory("button", ::ButtonComponent))` on Android.
 - Put bridge controllers in `controllers/bridge/`. They register as `bridge--name`.
-- In a browser, or in an app without that component, the controller does nothing (`this.enabled` is
-  false), and the element stays as it is: a working link, button or form.
+- In a browser, or in an app without that component, the controller doesn't load (`static get shouldLoad()`
+  asks the bridge), and the element stays as it is: a working link, button or form.
 - Where the app draws the control natively, hide the web one. The bridge marks `<html
   data-bridge-components="button …">`, so:
   `[data-bridge-components~="button"] [data-controller~="bridge--button"] { display: none; }`.
@@ -101,7 +122,7 @@ export default class extends BridgeComponent<HTMLElement> {
   through `this.bridgeElement`. Use `data-controller-optout-ios` and `data-controller-optout-android` to turn
   a component off on one platform.
 - The package ships no TypeScript types. The example declares the parts it uses in
-  `src/hotwire-native-bridge.d.ts`.
+  `src/hotwire-native-bridge.d.ts` (and the library's in `src/bridge-components.d.ts`).
 - A component can answer: the web half's `this.send(event, data, (message) => …)` gets the app's
   `reply(to: event, with: data)` (iOS) or `replyTo(event, data)` (Android). The example's `passkey` component sends
   the WebAuthn options, the app asks the system for the passkey, and replies with it (`12-sign-in.md`).
@@ -127,7 +148,7 @@ copied from the example has them too:
 | `vp run ios` / `vp run android` | With the dev server running: `vp run build:ios HOTWIRE_URL=…` (`generate:ios`, XcodeGen, then `xcodebuild`) or `build:android -Photwire.url=…` (`./gradlew assembleDebug`), cached by Vite Task on the app's files and that argument; then install and open on the mode's device. `HOTWIRE_URL=…` for a deployed server |
 | `… --mode agent` | Any of these but the workspace, for an agent beside the developer: its dev server (`vp dev --mode agent`, port 5174, data in `.void/agent`) and the test devices |
 | `vp run flows:ios [flow] [--watch]` / `vp run flows:android …` | The fast loop: the flows (or one, `send-message`) on the workspace's app, against the dev server; no build. `--watch` runs again on every save (`maestro test --continuous`) |
-| `vp run test:ios` / `vp run test:android` | On the tests' own devices ("Hotwire Test", and `hotwire-test` with no window), started and stopped by the run: the test server (a dev server in test mode) with data of its own, the app built against it, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`). The workspace is never touched |
+| `vp run test:ios` / `vp run test:android` | On the tests' own devices ("Hotwire Test" and `hotwire-test`, each in its own window), started and stopped by the run: the test server (a dev server in test mode) with data of its own, the app built against it, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`). The workspace is never touched |
 
 - https in dev: mkcert's certificate for localhost, 127.0.0.1 and 10.0.2.2, made by vite.config.ts (`devHttps`) for `vp dev`
   and `vp preview`; the simulator trusts its CA through
@@ -185,6 +206,7 @@ copied from the example has them too:
   code that matches URLs. A new rule is a server deploy, not an app release.
 - **The same HTML for both.** Branch on `isNative(c)` only for what the apps draw themselves (the navbar and
   dock, an install banner), never for content.
-- **Light or dark follows the phone.** The native bars do by themselves (iOS; Android with a `DayNight`
-  theme), and the page does through `prefers-color-scheme` (daisyUI's `light` and `dark`). No theme switch in
-  the page: the native bars cannot follow one, and the bars and the page would disagree.
+- **Light or dark is one choice for both.** The native bars follow the phone by themselves (iOS; Android with
+  a `DayNight` theme), and the page does through `prefers-color-scheme` (daisyUI's `light` and `dark`). A switch
+  in the page sets `data-theme` and tells the apps with the `theme` bridge component, so the bars and the page
+  never disagree.

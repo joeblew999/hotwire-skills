@@ -12,6 +12,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // joemasilotti/bridge-components' Kotlin halves, which JitPack builds from its GitHub release; only them.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.joemasilotti") }
+        }
     }
 }
 

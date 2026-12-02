@@ -150,6 +150,10 @@ function form(path: string, fields: Record<string, string>, headers: Record<stri
   return app.request(path, { method: "POST", body: new URLSearchParams(fields), headers }, env);
 }
 
+async function page(path: string, headers: Record<string, string> = {}) {
+  return (await app.request(path, { headers }, env)).text();
+}
+
 beforeEach(() => {
   state.rows.length = 0;
   state.published.length = 0;
@@ -502,6 +506,122 @@ const assetLinks = (fingerprints: Array<string>) => [
     },
   },
 ];
+
+describe("the bridge components (joemasilotti/bridge-components)", () => {
+  it("gives the messages a native New button and search bar, and the web a search field that filters them", async () => {
+    await post({ body: "findable" }, { Accept: TURBO_STREAM });
+    const html = await page("/");
+    expect(html).toContain('data-controller="bridge--button" data-bridge-title="New"');
+    expect(html).toContain('data-controller="message-filter"');
+    expect(html).toContain(
+      'data-action="bridge--search:queried@window-&gt;message-filter#queried"',
+    );
+    expect(html).toMatch(/<label class="input input-sm w-full" data-controller="bridge--search">/);
+    expect(html).toMatch(
+      /<li id="message_[^"]+" class="list-row" data-message-filter-target="item" data-text="findable">/,
+    );
+    expect(html).toContain('data-message-filter-target="empty" hidden=""');
+  });
+
+  it("taps the phone on sending, and sends the form on its own page from the native top bar", async () => {
+    const inline = await page("/");
+    expect(inline).toContain('data-controller="reset-form bridge--haptic"');
+    expect(inline).toContain("turbo:submit-start-&gt;bridge--haptic#vibrate");
+    const standalone = await page("/messages/new");
+    expect(standalone).toContain('data-controller="reset-form bridge--haptic bridge--form"');
+    expect(standalone).toContain("turbo:submit-start-&gt;bridge--form#submitStart");
+    expect(standalone).toContain("turbo:submit-end-&gt;bridge--form#submitEnd");
+    expect(standalone).toContain('data-bridge--form-target="submit"');
+  });
+
+  it("gives the account a native menu whose Sign out asks first", async () => {
+    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
+    const html = await page("/account");
+    expect(html).toContain(
+      '<form action="/account/sign-out" method="post" data-controller="bridge--menu">',
+    );
+    expect(html).toContain('data-bridge--menu-target="item" data-bridge-title="Sign out"');
+    expect(html).toContain('data-controller="bridge--alert" data-action="bridge--alert#show"');
+  });
+
+  it("gives the About page a native share button, and a review prompt that only the apps show", async () => {
+    const html = await page("/about");
+    expect(html).toContain('<div data-controller="bridge--share"></div>');
+    expect(html).toContain(
+      'data-controller="bridge--review-prompt" data-action="bridge--review-prompt#prompt"',
+    );
+  });
+});
+
+describe("the notice after sending", () => {
+  it("comes with the inline form's streams", async () => {
+    const streams = await (await post({ body: "hi" }, { Accept: TURBO_STREAM })).text();
+    expect(streams).toContain(
+      '<turbo-stream action="update" target="notices"><template><div role="status" class="alert alert-success" data-controller="bridge--notice" data-bridge-message="Message sent."',
+    );
+  });
+
+  it("is left in a cookie by the form on its own page, for the page it redirects to", async () => {
+    const browsers: Array<Record<string, string>> = [{}, { "User-Agent": NATIVE }];
+    for (const headers of browsers) {
+      const response = await post({ body: "hi", standalone: "1" }, headers);
+      expect(response.headers.get("Set-Cookie")).toMatch(
+        /^notice=Message%20sent\.; Max-Age=60; Path=\/; HttpOnly/,
+      );
+    }
+  });
+
+  it("shows once, on the next page, and not to a prefetch", async () => {
+    const cookie = { Cookie: "notice=Message%20sent." };
+    const prefetched = await app.request(
+      "/",
+      { headers: { ...cookie, "X-Sec-Purpose": "prefetch" } },
+      env,
+    );
+    expect(await prefetched.text()).not.toContain("bridge--notice");
+    expect(prefetched.headers.get("Set-Cookie") ?? "").not.toContain("notice=");
+    const response = await app.request("/", { headers: cookie }, env);
+    expect(await response.text()).toContain('data-bridge-message="Message sent."');
+    expect(response.headers.get("Set-Cookie")).toMatch(/^notice=; Max-Age=0; Path=\//);
+    expect(await page("/")).not.toContain('data-bridge-message="Message sent."');
+  });
+});
+
+describe("the appearance", () => {
+  it("follows the device until one is chosen, here and in the apps", async () => {
+    const html = await (await app.request("/about", {}, env)).text();
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain(
+      '<meta data-controller="bridge--theme" data-bridge--theme-theme-value=""/>',
+    );
+    expect(html).toContain("Following the device.");
+    expect(html).toMatch(
+      /value="" class="btn btn-sm join-item btn-active" aria-pressed="true">System/,
+    );
+  });
+
+  it("keeps the one chosen in a cookie and goes back to the About page", async () => {
+    const response = await form("/theme", { theme: "dark" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/about");
+    expect(response.headers.get("Set-Cookie")).toMatch(
+      /^theme=dark; Max-Age=34560000; Path=\/; HttpOnly/,
+    );
+    const html = await (
+      await app.request("/about", { headers: { Cookie: "theme=dark" } }, env)
+    ).text();
+    expect(html).toContain('<html lang="en" data-theme="dark">');
+    expect(html).toContain('data-bridge--theme-theme-value="dark"');
+    expect(html).toContain("Dark, chosen here.");
+  });
+
+  it("goes back to the device's for anything but light or dark, and ignores a cookie it did not set", async () => {
+    const response = await form("/theme", { theme: "" });
+    expect(response.headers.get("Set-Cookie")).toMatch(/^theme=; Max-Age=0; Path=\//);
+    const html = await (await app.request("/", { headers: { Cookie: "theme=neon" } }, env)).text();
+    expect(html).toContain('<html lang="en">');
+  });
+});
 
 describe("the files that tie the domain to the phone apps", () => {
   it("lists the iOS app, with its team, for passkeys", async () => {

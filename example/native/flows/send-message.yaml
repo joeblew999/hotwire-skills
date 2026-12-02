@@ -16,7 +16,8 @@ name: Send a message from the native New button
 - tapOn: "New"
 # /messages/new opens as a modal (path configuration: "/new$" → modal).
 - assertVisible: "New message"
-# The form, once the web view has given it to the accessibility tree (Android's can lag behind the page).
+# The form's native Send button in the top bar (bridge component "form"; the web one is hidden), once the page has
+# loaded and the component connected.
 - extendedWaitUntil:
     visible: "Send"
     timeout: 30000
@@ -31,7 +32,10 @@ name: Send a message from the native New button
       - assertVisible: ${output.text}
 - takeScreenshot: send-message-modal
 - tapOn: "Send"
-# The server redirects the app to /refresh_historical_location: the modal closes, the list reloads.
+# The server redirects the app to /refresh_historical_location: the modal closes, the list reloads, and shows the
+# notice the form left for it as a native toast (bridge component "toast"), for three seconds. Seen in the screenshot:
+# neither app puts its toast in the accessibility tree that Maestro reads.
+- takeScreenshot: send-message-toast
 - assertNotVisible: "New message"
 # The list shows the newest first.
 - assertVisible: ${output.text}

@@ -1,7 +1,7 @@
 // The devices. The workspace's are the developer's: an iPhone simulator in Device Hub and the "hotwire" emulator's
 // window, with the apps on their dev server. The others are the "Hotwire Test" simulator and the "hotwire-test"
-// emulator, which has no window: the test runs start them and stop them after, and an agent (`--mode agent`) runs its
-// apps there. So neither touches the developer's apps, and both can work while they do.
+// emulator, each with a window of its own to watch: the test runs start them and stop them after, and an agent
+// (`--mode agent`) runs its apps there. So neither touches the developer's apps, and both can work while they do.
 import { spawn } from "node:child_process";
 import { appId, devCa, mode, output, run, sleep } from "./lib.ts";
 
@@ -98,8 +98,8 @@ export async function runningEmulator(device: Device): Promise<string | undefine
   return undefined;
 }
 
-/** The device's emulator, started if it is not running (the tests' without a window), once it has booted.
- * EMULATOR_FLAGS adds flags, such as CI's "-gpu swiftshader_indirect -no-audio". */
+/** The device's emulator, started if it is not running, once it has booted. EMULATOR_FLAGS adds flags, such as
+ * CI's "-gpu swiftshader_indirect -no-audio -no-window" (a runner has no screen). */
 export async function emulator(device: Device): Promise<string> {
   let serial = await runningEmulator(device);
   if (!serial) {
@@ -112,7 +112,6 @@ export async function emulator(device: Device): Promise<string> {
       String(ports[device]),
       "-no-snapshot-save",
       "-no-boot-anim",
-      ...(device === "test" ? ["-no-window"] : []),
       ...(process.env.EMULATOR_FLAGS ?? "").split(" ").filter(Boolean),
     ];
     spawn("emulator", flags, { detached: true, stdio: "ignore" }).unref();
@@ -120,6 +119,21 @@ export async function emulator(device: Device): Promise<string> {
   await run("adb", ["-s", serial, "wait-for-device"]);
   while ((await output("adb", ["-s", serial, "shell", "getprop", "sys.boot_completed"])) !== "1") {
     await sleep(1000);
+  }
+  if (device === "test") {
+    // A cold boot on a busy machine can leave "System UI isn't responding" over the app, and no flow gets past it:
+    // the tests' emulator shows no error dialogs (a crashed app still fails its flow), and closes any already open.
+    const shell = ["-s", serial, "shell"];
+    await run("adb", [...shell, "settings", "put", "global", "hide_error_dialogs", "1"], {
+      quiet: true,
+    });
+    await run(
+      "adb",
+      [...shell, "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS"],
+      {
+        quiet: true,
+      },
+    );
   }
   return serial;
 }

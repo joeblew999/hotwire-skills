@@ -60,11 +60,13 @@ Vite Task caches the run: run again with nothing changed (the app, its flows, th
 | Flow | Checks |
 |---|---|
 | `turbo-drive.yaml` | Following links reaches each page, About and back |
-| `inline-form.yaml` | The message appears in place and the form empties; an empty message shows its error |
+| `inline-form.yaml` | The message appears in place, with the "Message sent." notice, and the form empties; an empty message shows its error |
 | `live-updates.yaml` | A message from another browser (`send.js`, a plain form post) reaches the open page once, and still does after it followed links away and back; the page that sends shows its own message once |
 | `otp-sign-in.yaml` | The email's code form replaces the email form; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in, and Sign out signs out |
 | `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view |
-| `standalone-form.yaml` | The form on `/messages/new` redirects to the messages, which show the new one, and the footer the D1 bookmark the cookie carried |
+| `standalone-form.yaml` | The form on `/messages/new` redirects to the messages, which show the new one and the notice the form left, and the footer the D1 bookmark the cookie carried |
+| `search-messages.yaml` | The search field filters the messages, one that arrived live included, and says when none match |
+| `about.yaml` | The About page's appearance turns dark and back to the device's; "Rate this app" is not in a browser |
 
 A flow sees the page as a person does: what shows, never the page's JavaScript.
 

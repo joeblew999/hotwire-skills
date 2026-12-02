@@ -21,11 +21,20 @@ class MainActivity : HotwireActivity() {
         findViewById<View>(R.id.root).applyDefaultImeWindowInsets()
 
         bottomNavigationController = HotwireBottomNavigationController(this, findViewById(R.id.bottom_nav))
-        bottomNavigationController.load(tabs)
+        // Android makes the activity again when the theme changes (the bridge component "theme" sets the night mode):
+        // the tab that was open stays open, as the tab bar shows it so.
+        bottomNavigationController.load(tabs, savedInstanceState?.getInt(SELECTED_TAB) ?: 0)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(SELECTED_TAB, tabs.indexOf(bottomNavigationController.currentTab))
     }
 
     override fun navigatorConfigurations() = tabs.navigatorConfigurations
 }
+
+private const val SELECTED_TAB = "selected_tab"
 
 // The web app's top-level pages, as src/views/nav.tsx lists them for the navbar and dock (which the app leaves out).
 private val tabs = listOf(

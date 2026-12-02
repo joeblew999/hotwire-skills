@@ -67,8 +67,9 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
   with the same component.
 - **Broadcasts are Turbo Stream HTML published to a topic,** and every topic is refused in `onSubscribe`
   until it is allowed.
-- **daisyUI first,** colors from the theme, never `dark:`. Light or dark follows the device, with no switch:
-  the phone apps' native bars follow the phone, and a switch in the page would leave them behind.
+- **daisyUI first,** colors from the theme, never `dark:`. Light or dark follows the device; a switch keeps its
+  choice in a cookie, which the server puts on `<html data-theme>` and hands to the phone apps' bars through the
+  "theme" bridge component (`src/theme.ts`, `layout.tsx`): never a switch in CSS alone, which leaves the bars behind.
 - **System fonts only:** Tailwind's default `font-sans`, never a web font. The phone apps' native bars use the
   system's, so the page matches them, and no page waits for a font.
 - **Rows in D1** (`void/db`), read from replicas (`database.readReplication` in `void.config.ts`), and the bookmark
@@ -113,7 +114,8 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 | A part that loads by itself | `<turbo-frame id src loading="lazy">`; its route answers the frame alone when `frameRequest(c) === id` | A test with the `Turbo-Frame` header |
 | Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | A web flow: another browser's post (`tests/send.js`) shows once (`tests/live-updates.yaml`) |
 | Browser behavior | `src/controllers/name_controller.ts` | Survives following a link and coming back |
-| What only the apps do | Path configuration, a bridge component, `isNative(c)` | A test with the apps' user agent |
+| What only the apps do | Path configuration, `isNative(c)`, a bridge component: joemasilotti/bridge-components' first (`src/controllers/index.ts`, `08-hotwire-native.md`), your own only for what it lacks | A test with the apps' user agent; a flow in `native/flows/` |
+| A notice after a form | `leaveNotice(c, text)` before the redirect, `takeNotice(c)` in the page it goes to; in a stream, `<Notice>` into `#notices` | A test of the cookie; the flow asserts the text (a native toast in the apps) |
 | A table | `db/schema.ts`, then `vp exec void db generate`; queries with `db` from `void/db` | A test with `void/db` mocked; the dev server logs "Applied 1 migration(s)" when it starts |
 | A page for signed-in users | `requireAuth(c, { throwRedirect: "/account" })` from `void/auth`; a change to `auth.ts`'s plugins, then `vp exec void db generate` | A test with `void/auth` mocked; `tests/otp-sign-in.yaml` signs in |
 | An email | A function in `src/email.ts` with `sendEmail`; on a dev server it lands in Void's inbox | A flow that reads it there with Void's token (`tests/otp.js`) |

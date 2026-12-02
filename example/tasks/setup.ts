@@ -64,7 +64,7 @@ async function setupAndroid(): Promise<void> {
     "--install",
     "platform-tools",
     "emulator",
-    "platforms;android-35",
+    "platforms;android-36",
     "build-tools;35.0.0",
     image,
   ]);

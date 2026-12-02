@@ -58,7 +58,7 @@ A change is done when every stage it touches is: not only the code.
 | Commit | the hook runs `vp staged` | A plugin's `version`, when its skill changed |
 | CI | `.github/workflows/check.yml`, `native.yml` | The same commands as here, after mise loads the tools |
 | Deploy | `vp run deploy`, only when the developer asks | `void.lock.json` committed in an app; migrations applied by the deploy; `email.from` (`void.config.ts`) on a domain the account sends from |
-| Maintain | `vp update`, `mise upgrade` | `hono` stays at the version `void` requires (one Hono) |
+| Maintain | `vp update`, `mise upgrade` | `hono` stays at the version `void` requires (one Hono); joemasilotti/bridge-components moves in three places at once (`package.json`, `native/ios/project.yml`, `native/android/app/build.gradle.kts`) |
 
 ## Checks
 
