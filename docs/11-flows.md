@@ -13,7 +13,7 @@ a video opens in the browser. Maestro records no web flow yet, so the web app ha
 vp run docs:sync      # every test run, then their screenshots in example/.dev/docs-media/ (needs a Mac)
 vp run docs:videos    # every phone flow recorded there too, rendered by Maestro on the Mac
 vp run docs:publish   # both, then uploaded to the release, replacing the files of the same names
-vp run docs:check     # every file this page links is on the release, and every file there is linked (CI runs it)
+vp run docs:check     # every file this page links is on the release (CI runs it); files nothing links only warn
 ```
 
 A new flow or a changed screen: give the flow a `takeScreenshot` where it checks, link the screenshot, and a phone

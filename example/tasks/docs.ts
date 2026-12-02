@@ -190,18 +190,25 @@ async function check(): Promise<void> {
       `Could not list the ${release} release (${String(error)}): \`vp run docs:publish\` makes it.`,
     ),
   );
-  const problems = [
-    ...[...linked].flatMap((file) =>
-      kept.includes(file)
-        ? []
-        : [`${file} is linked in the guide but not on the release: run \`vp run docs:publish\`.`],
-    ),
-    ...kept.flatMap((file) =>
-      linked.has(file) ? [] : [`${file} is on the release but linked nowhere in the guide.`],
-    ),
-  ];
-  if (problems.length > 0) {
-    fail(problems.join("\n"));
+  // A file on the release that this guide doesn't link is only a warning: there is one release for every branch, so a
+  // pull request's new screenshots are there before its page reaches main, and every other branch sees them unlinked
+  // until then. The next `docs:publish` removes what nothing makes.
+  const unlinked = kept.filter((file) => !linked.has(file));
+  if (unlinked.length > 0) {
+    console.warn(
+      `On the ${release} release but linked nowhere in this guide (another branch's, or left over):\n${unlinked.join("\n")}`,
+    );
+  }
+  const missing = [...linked].filter((file) => !kept.includes(file));
+  if (missing.length > 0) {
+    fail(
+      missing
+        .map(
+          (file) =>
+            `${file} is linked in the guide but not on the release: run \`vp run docs:publish\`.`,
+        )
+        .join("\n"),
+    );
   }
   console.log(`The guide links ${linked.size} files, all on the ${release} release.`);
 }
