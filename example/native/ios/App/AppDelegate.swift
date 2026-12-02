@@ -1,3 +1,4 @@
+import BridgeComponents
 import HotwireNative
 import UIKit
 
@@ -13,8 +14,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             .file(Bundle.main.url(forResource: "ios_v1", withExtension: "json")!),
             .server(rootURL.appending(path: "configurations/ios_v1.json")),
         ])
-        // The native halves of the page's bridge components (src/controllers/bridge/ on the web).
-        Hotwire.registerBridgeComponents([ButtonComponent.self, PasskeyComponent.self])
+        // The native halves of the page's bridge components: joemasilotti/bridge-components' (alert, button, form,
+        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey
+        // (src/controllers/bridge/ and src/controllers/index.ts on the web).
+        Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self])
         Hotwire.config.showDoneButtonOnModals = true
         return true
     }

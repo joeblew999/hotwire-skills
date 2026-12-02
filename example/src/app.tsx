@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { RenderAssetTags } from "void";
 import { getAuth, getSession, getUser, requireAuth } from "void/auth";
 import type { AuthInstance, AuthSession, AuthUser } from "void/auth";
 import { countMessages, createMessage, listMessages } from "./messages.ts";
+import { chosenTheme, themes } from "./theme.ts";
 import {
   acceptsStream,
   broadcast,
@@ -21,7 +23,7 @@ import {
   PasskeyRow,
 } from "./views/account.tsx";
 import { Edge } from "./views/edge.tsx";
-import { Layout } from "./views/layout.tsx";
+import { Layout, Notice } from "./views/layout.tsx";
 import { MessageForm, MessageItem } from "./views/messages.tsx";
 import { About, Home, NewMessage, NotFound, Stats } from "./views/pages.tsx";
 
@@ -50,6 +52,31 @@ app.use("*", async (c, next) => {
   c.set("session", c.env.session ?? getSession()?.session ?? null);
   await next();
 });
+
+// A cookie the browser sends back over the scheme it came by: https in dev and deployed.
+const cookieOptions = (c: Context<Env>) =>
+  ({
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === "https:",
+    sameSite: "Lax",
+    path: "/",
+  }) as const;
+
+// A notice for the next page, after a form that redirects (a flash): the page that shows it takes it, once. A Turbo
+// prefetch of that page doesn't: the visit it may stand in for shows it, or the next one.
+function leaveNotice(c: Context<Env>, text: string) {
+  setCookie(c, "notice", text, { ...cookieOptions(c), maxAge: 60 });
+}
+function takeNotice(c: Context<Env>): string | null {
+  const notice = getCookie(c, "notice");
+  if (!notice || c.req.header("X-Sec-Purpose")?.includes("prefetch")) {
+    return null;
+  }
+  deleteCookie(c, "notice", { path: "/" });
+  return notice;
+}
+
+const sent = "Message sent.";
 
 // Where a form may send the user next: a path on this site, or the fallback. The path is read as a browser reads it, so
 // `//host`, `/\host` or `/<tab>/host`, which a browser takes for another site, are not one.
@@ -102,7 +129,7 @@ function authErrorMessage(error: unknown, fallback: string): string {
 app.get("/", async (c) => {
   const user = c.get("user");
   return c.html(
-    <Layout c={c} title="Messages">
+    <Layout c={c} title="Messages" notice={takeNotice(c)}>
       <Home messages={await listMessages()} userEmail={user?.email ?? null} />
     </Layout>,
   );
@@ -163,9 +190,13 @@ app.post("/messages", async (c) => {
         <Stream action="replace" target="edge">
           <Edge c={c} />
         </Stream>
+        <Stream action="update" target="notices">
+          <Notice text={sent} />
+        </Stream>
       </>,
     );
   }
+  leaveNotice(c, sent);
   return refreshOrRedirect(c, "/");
 });
 
@@ -185,10 +216,22 @@ app.get("/stats", async (c) => {
 app.get("/about", (c) =>
   c.html(
     <Layout c={c} title="About">
-      <About />
+      <About theme={chosenTheme(c)} />
     </Layout>,
   ),
 );
+
+// The About page's appearance: light, dark, or anything else for the device's. Back to the page, which has it now.
+app.post("/theme", async (c) => {
+  const form = await c.req.formData();
+  const theme = themes.find((name) => name === form.get("theme"));
+  if (theme) {
+    setCookie(c, "theme", theme, { ...cookieOptions(c), maxAge: 60 * 60 * 24 * 400 });
+  } else {
+    deleteCookie(c, "theme", { path: "/" });
+  }
+  return c.redirect("/about", 303);
+});
 
 app.get("/login", (c) => {
   if (c.get("user")) {

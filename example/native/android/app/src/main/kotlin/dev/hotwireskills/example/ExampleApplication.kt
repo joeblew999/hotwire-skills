@@ -1,6 +1,7 @@
 package dev.hotwireskills.example
 
 import android.app.Application
+import com.masilotti.bridgecomponents.shared.Bridgework
 import dev.hotwire.core.bridge.BridgeComponentFactory
 import dev.hotwire.core.bridge.KotlinXJsonConverter
 import dev.hotwire.core.config.Hotwire
@@ -16,9 +17,11 @@ class ExampleApplication : Application() {
 
         // The screens the path configuration's uris name: web pages, and web pages in a modal sheet.
         Hotwire.registerFragmentDestinations(HotwireWebFragment::class, HotwireWebBottomSheetFragment::class)
-        // The native halves of the page's bridge components (src/controllers/bridge/ on the web).
+        // The native halves of the page's bridge components: joemasilotti/bridge-components' (alert, button, form,
+        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey
+        // (src/controllers/bridge/ and src/controllers/index.ts on the web).
         Hotwire.registerBridgeComponents(
-            BridgeComponentFactory("button", ::ButtonComponent),
+            *Bridgework.coreComponents,
             BridgeComponentFactory("passkey", ::PasskeyComponent),
         )
         Hotwire.config.jsonConverter = KotlinXJsonConverter()

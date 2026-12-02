@@ -10,7 +10,7 @@ name: An empty message shows its error
     timeout: 60000
 - tapOn: "New"
 - assertVisible: "New message"
-# The form, once the web view has given it to the accessibility tree (Android's can lag behind the page).
+# The form's native Send button in the top bar (bridge component "form").
 - extendedWaitUntil:
     visible: "Send"
     timeout: 30000

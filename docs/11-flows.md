@@ -30,7 +30,7 @@ flow's videos, here (`<shot>-<platform>.png`, `<flow>-<platform>.mp4`), and run 
 ### The inline form
 
 [`inline-form.yaml`](../example/tests/inline-form.yaml): the message appears in place, from the form's Turbo
-Stream answer ([Forms](03-forms.md)).
+Stream answer, with the "Message sent." notice that came with it ([Forms](03-forms.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/inline-form-web.png" width="540" alt="A message added in place above the list">
 
@@ -56,6 +56,21 @@ once ([Live updates](05-live-updates.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/stats-frame-web.png" width="540" alt="The stats frame with its count">
 
+### Searching the messages
+
+[`search-messages.yaml`](../example/tests/search-messages.yaml): the search field filters the list on the page, a
+message that arrived live included ([Hotwire Native](08-hotwire-native.md#bridge-components): in the apps, a native
+search bar does it).
+
+<img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-web.png" width="540" alt="The messages filtered by a search">
+
+### The appearance
+
+[`about.yaml`](../example/tests/about.yaml): the About page's switch turns every page dark, from a cookie the server
+reads ([Styling](07-styling.md#themes)).
+
+<img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/about-dark-web.png" width="540" alt="The About page, dark">
+
 ### Signing in
 
 [`otp-sign-in.yaml`](../example/tests/otp-sign-in.yaml): a wrong code shows Better Auth's error, the code from the
@@ -70,11 +85,12 @@ The same flows on both ([Hotwire Native](08-hotwire-native.md)).
 ### Sending a message
 
 [`send-message.yaml`](../example/native/flows/send-message.yaml): the native New button opens the form as a modal,
-and sending closes it and reloads the list.
+whose Send is native too, and sending closes it, reloads the list and shows "Message sent." as a native toast.
 
 | iOS | Android |
 |---|---|
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-modal-ios.png" width="250" alt="The form in a modal on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-modal-android.png" width="250" alt="The form in a modal on Android"> |
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-toast-ios.png" width="250" alt="Message sent, as a native toast on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-toast-android.png" width="250" alt="Message sent, as a native toast on Android"> |
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-ios.png" width="250" alt="The new message in the list on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-android.png" width="250" alt="The new message in the list on Android"> |
 | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-ios.mp4) | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/send-message-android.mp4) |
 
@@ -99,9 +115,33 @@ and sending closes it and reloads the list.
 ### Signing in
 
 [`otp-sign-in.yaml`](../example/native/flows/otp-sign-in.yaml): on the Account tab, the code from the email in Void's
-inbox signs in, and Sign out signs out.
+inbox signs in, and "Sign out" in the native menu signs out, once a native alert has asked.
 
 | iOS | Android |
 |---|---|
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-ios.png" width="250" alt="The account tab, signed in, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-android.png" width="250" alt="The account tab, signed in, on Android"> |
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/sign-out-alert-ios.png" width="250" alt="The sign-out alert on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/sign-out-alert-android.png" width="250" alt="The sign-out alert on Android"> |
 | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-ios.mp4) | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-android.mp4) |
+
+### Searching the messages
+
+[`search-messages.yaml`](../example/native/flows/search-messages.yaml): the native search bar filters the list on the
+page.
+
+| iOS | Android |
+|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-ios.png" width="250" alt="The messages filtered from the native search bar on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-android.png" width="250" alt="The messages filtered from the native search bar on Android"> |
+| [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-ios.mp4) | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-android.mp4) |
+
+### About: share, rate, appearance
+
+[`about.yaml`](../example/native/flows/about.yaml): the native share button opens the system's share sheet, "Rate
+this app" the App Store's prompt (an app from Google Play only, on Android), and the dark appearance turns the app's
+own bars dark with the page.
+
+| iOS | Android |
+|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/share-ios.png" width="250" alt="The share sheet on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/share-android.png" width="250" alt="The share sheet on Android"> |
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/review-prompt-ios.png" width="250" alt="The review prompt on iOS"> | |
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/theme-dark-ios.png" width="250" alt="The app dark on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/theme-dark-android.png" width="250" alt="The app dark on Android"> |
+| [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/about-ios.mp4) | [Video](https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/about-android.mp4) |

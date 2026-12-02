@@ -30,7 +30,7 @@ registerControllers(application, import.meta.glob("./**/*_controller.ts", { eage
 ```
 
 [stimulus-vite-helpers](https://github.com/ElMassimo/stimulus-vite-helpers) names each controller from its path:
-`reset_form_controller.ts` registers as `reset-form`, and `bridge/button_controller.ts` as `bridge--button`.
+`reset_form_controller.ts` registers as `reset-form`, and `bridge/passkey_controller.ts` as `bridge--passkey`.
 Adding a controller is adding its file. Import `controllers/index.ts` once, from the browser entry
 (`src/main.client.ts`).
 

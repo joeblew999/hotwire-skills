@@ -1,0 +1,17 @@
+# The About page's appearance: light, dark, or the device's, kept in a cookie (POST /theme) so every page has it from
+# the server, as daisyUI's data-theme. The phone apps' own bars take it too, and only they show the share button and
+# "Rate this app" (native/flows/about.yaml).
+url: ${APP_URL}/about
+name: The appearance is chosen on the About page
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 30000
+- assertNotVisible: "Rate this app"
+- tapOn: "Dark"
+- assertVisible: "Dark, chosen here."
+- takeScreenshot: about-dark
+# Back to the device's, for the flows after this one.
+- tapOn: "System"
+- assertVisible: "Following the device."

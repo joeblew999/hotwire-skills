@@ -16,6 +16,8 @@ name: The form on its own page redirects to the messages
     visible: "Messages"
     timeout: 10000
 - assertVisible: ${output.text}
+# The notice the form left in a cookie for the page it redirected to.
+- assertVisible: "Message sent."
 # The page after the redirect shows the message the form saved, from D1 at a bookmark at least as new as that save:
 # the cookie carried it (middleware/01.bookmark.ts). The footer shows it, as hex groups.
 - scrollUntilVisible:

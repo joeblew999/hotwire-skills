@@ -3,7 +3,33 @@
 /* The phone apps' builds hold HTML of their own; they are not the web app's. */
 @source not "../native";
 
-/* In the phone apps, a bridge component the app supports draws the control natively: hide the web one. */
-[data-bridge-components~="button"] [data-controller~="bridge--button"] {
+/* In the phone apps, a bridge component the app supports draws the control natively: hide the web one. The bridge
+   lists the app's components on <html data-bridge-components>; a browser has none, and shows the web ones. */
+[data-bridge-components~="button"] [data-controller~="bridge--button"],
+[data-bridge-components~="menu"] [data-controller~="bridge--menu"],
+[data-bridge-components~="search"] [data-controller~="bridge--search"],
+[data-bridge-components~="toast"] [data-controller~="bridge--notice"],
+[data-bridge-components~="form"]
+  [data-controller~="bridge--form"]
+  [data-bridge--form-target~="submit"] {
   display: none;
+}
+
+/* Only in an app that can ask for a review: a browser has no store to ask. */
+[data-controller~="bridge--review-prompt"] {
+  display: none;
+}
+[data-bridge-components~="review-prompt"] [data-controller~="bridge--review-prompt"] {
+  display: inline-flex;
+}
+
+/* In a browser, a notice leaves after a few seconds. */
+#notices > * {
+  animation: notice-out 0.4s ease-in 4s forwards;
+}
+@keyframes notice-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }

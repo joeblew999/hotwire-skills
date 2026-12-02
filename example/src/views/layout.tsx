@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Env } from "../app.tsx";
+import { chosenTheme } from "../theme.ts";
 import { isNative } from "../turbo.tsx";
 import { Edge } from "./edge.tsx";
 import { Dock, Navbar } from "./nav.tsx";
@@ -10,14 +11,38 @@ import { Dock, Navbar } from "./nav.tsx";
 const tracked = (tags: string) =>
   tags.replaceAll(/<(link|script)\b/g, '<$1 data-turbo-track="reload"');
 
-export function Layout(props: { c: Context<Env>; title: string; children: Child }) {
-  const { c, title, children } = props;
+// A notice from the server ("Message sent."), in the page's toast, or from a stream into it. In the phone apps the
+// "toast" bridge component shows it natively instead (controllers/bridge/notice_controller.ts). Temporary: a page
+// Turbo restores from its cache doesn't show it again.
+export function Notice({ text }: { text: string }) {
+  return (
+    <div
+      role="status"
+      class="alert alert-success"
+      data-controller="bridge--notice"
+      data-bridge-message={text}
+      data-turbo-temporary="true"
+    >
+      {text}
+    </div>
+  );
+}
+
+export function Layout(props: {
+  c: Context<Env>;
+  title: string;
+  notice?: string | null;
+  children: Child;
+}) {
+  const { c, title, notice, children } = props;
   const { tags } = c.env;
   const native = isNative(c);
+  const theme = chosenTheme(c);
   return (
     <>
       {raw("<!doctype html>")}
-      <html lang="en">
+      {/* daisyUI's light or dark theme, as chosen on the About page; without one, the device's. */}
+      <html lang="en" data-theme={theme ?? undefined}>
         <head>
           <meta charset="utf-8" />
           {/* viewport-fit=cover lets a phone's browser put the dock above its home indicator. */}
@@ -33,14 +58,15 @@ export function Layout(props: { c: Context<Env>; title: string; children: Child 
           <meta name="view-transition" content="same-origin" />
           {/* Who the page is for: the live stream opens its connection again when this changes (live-stream-source.ts). */}
           <meta name="live-owner" content={c.get("user") ? `user:${c.get("user")?.id}` : ""} />
+          {/* The phone apps' own bars and screens take the same theme (controllers/bridge/theme_controller.ts). */}
+          <meta data-controller="bridge--theme" data-bridge--theme-theme-value={theme ?? ""} />
           {/* The bundle's tags go in <head>, where Turbo keeps them across visits; module scripts
               wait for the document anyway. */}
           {raw(tracked(tags.css + tags.preloads + tags.body))}
         </head>
         <body class="min-h-screen bg-base-200">
           {/* The phone apps draw their own bars: the top one from the page's <title>, and tabs for the pages the
-              navbar and dock link. No theme switch: light or dark follows the device, here and in the apps, whose
-              native bars could not follow a switch in the page. */}
+              navbar and dock link. */}
           {native ? null : <Navbar path={c.req.path} />}
           {/* Room under the content for the dock, on a phone's browser. */}
           <main
@@ -50,6 +76,9 @@ export function Layout(props: { c: Context<Env>; title: string; children: Child 
             <Edge c={c} />
           </main>
           {native ? null : <Dock path={c.req.path} />}
+          <div id="notices" class="toast toast-top toast-center z-10">
+            {notice ? <Notice text={notice} /> : null}
+          </div>
         </body>
       </html>
     </>

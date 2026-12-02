@@ -12,7 +12,8 @@ val hotwireUrl = providers.gradleProperty("hotwire.url").getOrElse("https://10.0
 
 android {
     namespace = "dev.hotwireskills.example"
-    compileSdk = 35
+    // 36: the AndroidX libraries joemasilotti/bridge-components builds with ask for it.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "dev.hotwireskills.example"
@@ -51,6 +52,9 @@ kotlin {
 dependencies {
     implementation("dev.hotwire:core:1.4.1")
     implementation("dev.hotwire:navigation-fragments:1.4.1")
+    // The native halves of joemasilotti/bridge-components (the web halves: @joemasilotti/bridge-components in
+    // package.json), the same version as the iOS app's (native/ios/project.yml).
+    implementation("com.github.joemasilotti:bridge-components:v0.14.0")
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.material:material:1.12.0")
