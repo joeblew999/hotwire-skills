@@ -10,7 +10,7 @@
       }
     },
     {
-      "patterns": ["/new$"],
+      "patterns": ["/new$", "/login$"],
       "properties": {
         "context": "modal",
         "uri": "hotwire://fragment/web",

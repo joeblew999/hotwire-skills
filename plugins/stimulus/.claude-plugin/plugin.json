@@ -1,6 +1,6 @@
 {
   "name": "stimulus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stimulus (Hotwire) controllers: targets, values, classes, outlets, registering them with Vite, TypeScript, and surviving Turbo visits, the cache and morphing.",
   "author": { "name": "joeblew999" },
   "homepage": "https://github.com/joeblew999/hotwire-skills",

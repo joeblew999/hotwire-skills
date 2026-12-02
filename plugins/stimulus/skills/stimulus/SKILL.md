@@ -23,19 +23,21 @@ This is Stimulus 3.2 (`@hotwired/stimulus`, which ships its own types).
 ```ts
 // src/controllers/index.ts
 import { Application } from "@hotwired/stimulus";
-import type { ControllerConstructor } from "@hotwired/stimulus";
+import { registerControllers } from "stimulus-vite-helpers";
 
 const application = Application.start();
-const modules = import.meta.glob<{ default: ControllerConstructor }>("./**/*_controller.ts", { eager: true });
-for (const [path, module] of Object.entries(modules)) {
-  const name = path.replace(/^\.\//, "").replace(/_controller\.ts$/, "").replaceAll("/", "--").replaceAll("_", "-");
-  application.register(name, module.default);
-}
+registerControllers(application, import.meta.glob("./**/*_controller.ts", { eager: true }));
 ```
 
+[stimulus-vite-helpers](https://github.com/ElMassimo/stimulus-vite-helpers) names each controller from its path:
 `reset_form_controller.ts` registers as `reset-form`, and `bridge/button_controller.ts` as `bridge--button`.
 Adding a controller is adding its file. Import `controllers/index.ts` once, from the browser entry
 (`src/main.client.ts`).
+
+In development, add [vite-plugin-stimulus-hmr](https://github.com/ElMassimo/vite-plugin-stimulus-hmr) to the Vite
+plugins (`stimulusHMR()`): a saved controller is registered again in the open page, its old instances disconnect and
+new ones connect, with no reload. It finds the app by the line `const application = Application.start()`, and
+controllers by the `_controller` file name. Vite prints `hmr update` for the file, not `page reload`.
 
 ## A controller
 

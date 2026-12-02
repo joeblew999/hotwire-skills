@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Where the pages are: -Photwire.url (`mise run android` gives the dev server's, as the emulator reaches it, or
+// Where the pages are: -Photwire.url (`vp run android` gives the dev server's, as the emulator reaches it, or
 // the deployed app's).
 val hotwireUrl = providers.gradleProperty("hotwire.url").getOrElse("https://10.0.2.2:5173")
 
@@ -51,6 +51,8 @@ kotlin {
 dependencies {
     implementation("dev.hotwire:core:1.4.1")
     implementation("dev.hotwire:navigation-fragments:1.4.1")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
 }

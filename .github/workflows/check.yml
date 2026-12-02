@@ -14,18 +14,32 @@ jobs:
         working-directory: example
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # mise loads the tools (mise.toml), and Vite+ does the rest, as on a Mac. Only the tools these steps need: Node
+      # and Vite+, and for the browser flows Java, Maestro (on Java) and mkcert; not the phone apps'.
+      - uses: jdx/mise-action@v5
         with:
-          node-version-file: example/.node-version
-          cache: npm
-          cache-dependency-path: example/package-lock.json
-      - run: npm ci
-      - run: npx vp check
-      - run: npx tsc --noEmit
-      - run: npx vp test --project unit
-      - run: npx vp build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+          working_directory: example
+          install_args: node vp java maestro mkcert gh
+      - run: vp install --frozen-lockfile
+      - run: vp check
+      # Every screenshot and video the guide links is on the docs-media release (`vp run docs:publish`, on a Mac).
+      - run: vp run docs:check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: vp test
+      - run: vp build
+      # The browser flows drive Chromium against the test server (a dev server in test mode) over https, with
+      # mkcert's CA trusted as on a Mac: setup:certs puts it in Chromium's store (NSS, made with certutil) and Java's.
+      - run: sudo apt-get install -y libnss3-tools
+      - run: vp run setup:certs
+      - run: vp run test:browser
+      # The flows' screenshots and logs, to see what the browser showed.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-web
+          path: example/.dev/maestro
+          include-hidden-files: true
 
   plugins:
     name: marketplace and plugins

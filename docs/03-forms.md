@@ -73,6 +73,26 @@ reports success:
 Add `data-turbo-submits-with="Sending…"` to a submit button to relabel it while the request runs, and
 `data-turbo-confirm="Sure?"` to the form to ask first.
 
+## Seeing your own message
+
+The messages are rows in D1, which answers reads from a replica near each request (`database: { readReplication:
+true }` in [`void.config.ts`](../example/void.config.ts)). A replica can be a moment behind the primary, so the page
+a form redirects to could miss the message it just saved. D1's answer is a bookmark: the point in the data a
+request has seen. Given one, D1 answers from a replica only once it has caught up to it.
+
+[`middleware/01.bookmark.ts`](../example/middleware/01.bookmark.ts) carries it in a cookie, as
+[Void's D1 guide](https://void.cloud/guide/database/d1) does: it starts each request's D1 session from the
+cookie's bookmark (`setSession`), and after the request sets the cookie to the new one (`getBookmark`). Turbo sends
+cookies with every visit, frame and form, as the browser does, and the phone apps' web views do too: nothing in the
+browser handles the bookmark.
+
+The footer of every page, [`Edge`](../example/src/views/edge.tsx), shows the Cloudflare data center that answered
+(from `request.cf`) and the bookmark the page was made at. The inline form's stream answer replaces it too
+(`<Stream action="replace" target="edge">`), as the page is not rendered again.
+
+The cookie is one value for all of a browser's tabs: two answers at once can leave the older bookmark in it. Void's
+guide has a header recipe for API clients that need the newest.
+
 ## Check
 
 ```sh
@@ -81,7 +101,7 @@ curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body= l
 ```
 
 The first returns `200` with `Content-Type: text/vnd.turbo-stream.html`, and the second returns `422`.
-`npm test` checks both ([Testing](09-testing.md)).
+`vp test` checks both ([Testing](09-testing.md)).
 
 ## When it does not work
 
@@ -91,3 +111,5 @@ The first returns `200` with `Content-Type: text/vnd.turbo-stream.html`, and the
 | Errors are not shown | The status is `200`; use `422` |
 | A stream answer changes nothing | Wrong `Content-Type`, content not inside `<template>`, or no element with the `target` id |
 | A standalone form shows nothing after success | It got a stream for elements that page does not have; it wants a redirect |
+| A saved message is missing on the next page, deployed | The bookmark cookie was not sent back: the middleware is missing, or another response's `Set-Cookie` replaced it |
+| `no such table: messages` | The dev server started before the migration existed: start it again, which applies it |

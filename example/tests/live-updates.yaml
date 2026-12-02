@@ -1,0 +1,64 @@
+# What is sent reaches every open page once: this page, and still after it followed links away and back. The
+# other browser is send.js, which posts the form as one would.
+url: ${APP_URL}
+name: Live updates reach an open page once
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 30000
+# A broadcast sent before the page has subscribed is not for it: until one arrives, send another.
+- retry:
+    maxRetries: 3
+    commands:
+      - evalScript: ${output.first = 'broadcast ' + Date.now()}
+      - runScript:
+          file: send.js
+          env:
+            TEXT: ${output.first}
+      - extendedWaitUntil:
+          visible: ${output.first}
+          timeout: 5000
+- assertNotVisible:
+    text: ${output.first}
+    index: 1
+- takeScreenshot: live-updates
+# Away and back, with Turbo: the page subscribes again.
+- tapOn: "About"
+- tapOn: "Hotwire on Void"
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - evalScript: ${output.second = 'after navigation ' + Date.now()}
+      - runScript:
+          file: send.js
+          env:
+            TEXT: ${output.second}
+      - extendedWaitUntil:
+          visible: ${output.second}
+          timeout: 5000
+- assertNotVisible:
+    text: ${output.second}
+    index: 1
+# The page that sends gets its message twice, in its form's answer and from the broadcast, and shows it once.
+- evalScript: ${output.own = 'own ' + Date.now()}
+- tapOn:
+    id: "Message"
+- inputText: ${output.own}
+- tapOn: "Send"
+- assertVisible: ${output.own}
+# Broadcasts arrive in order: once the next one shows, this page has had the broadcast of its own message too.
+- evalScript: ${output.next = 'next ' + Date.now()}
+- runScript:
+    file: send.js
+    env:
+      TEXT: ${output.next}
+- extendedWaitUntil:
+    visible: ${output.next}
+    timeout: 5000
+- assertNotVisible:
+    text: ${output.own}
+    index: 1

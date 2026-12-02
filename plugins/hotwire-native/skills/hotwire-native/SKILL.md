@@ -102,24 +102,35 @@ export default class extends BridgeComponent<HTMLElement> {
   a component off on one platform.
 - The package ships no TypeScript types. The example declares the parts it uses in
   `src/hotwire-native-bridge.d.ts`.
+- A component can answer: the web half's `this.send(event, data, (message) => …)` gets the app's
+  `reply(to: event, with: data)` (iOS) or `replyTo(event, data)` (Android). The example's `passkey` component sends
+  the WebAuthn options, the app asks the system for the passkey, and replies with it (`12-sign-in.md`).
+- On iOS a system delegate that must be an `NSObject` (`ASAuthorizationControllerDelegate` and others) can't be the
+  component, which is not one ("cannot declare conformance to 'NSObjectProtocol'"): make it a small `NSObject` the
+  component keeps until it answers, as `PasskeyComponent.swift` does.
+- Native passkeys need the domain tied to the app (iOS Associated Domains `webcredentials:`, Android Digital Asset
+  Links), so they can't work against `localhost` or `10.0.2.2`: sign in with the email code there.
 - Message data crosses to Swift and Kotlin as JSON. Change the web and native halves of a message
   together, because a field that only one side knows is dropped silently.
 
 ## The apps in this repo (a Mac)
 
 [`example/native/`](https://github.com/joeblew999/hotwire-skills/tree/main/example/native) has both apps as text,
-built and run by mise tasks (the app's own `example/mise.toml` pins Node, Java 21, XcodeGen, Maestro and
-Android's command-line tools, so an app copied from the example has them too):
+built and run by Vite+ tasks (`run.tasks` in `vite.config.ts`, `vp run <task>`), with the tools from the app's own
+`example/mise.toml` (Node, Vite+, Java 21, XcodeGen, Maestro, mkcert and Android's command-line tools), so an app
+copied from the example has them too:
 
 | Command | Does |
 |---|---|
-| `mise install`, `mise run setup` | The tools; then npm packages, Chromium, the https certificate (mkcert), the iOS simulator, the Android SDK packages and the `hotwire` emulator |
-| `mise run dev:workspace` | The dev server, the web app's own window, the emulator and the simulator (Device Hub) with the apps, tiled. Builds an app only when its native files changed (a fingerprint per device). A server-code change morphs every open page, apps included (`hotwireRefresh` in vite.config.ts); `mise run reload:apps` after a path configuration change |
-| `mise run ios` / `mise run android` | Start the dev server if needed, build (`xcodegen generate` + `xcodebuild`; `./gradlew installDebug`), install, launch. `HOTWIRE_URL=…` for a deployed server |
-| `mise run flows:ios [flow]` / `mise run flows:android [flow]` | The fast loop: the flows (or one, `send-message`) on the app already running; no build. `flows:watch:ios [flow]` runs again on every save (`maestro test --continuous`) |
-| `mise run test:ios` / `mise run test:android` | The same, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`) |
+| `mise install`, `vp install`, `vp run setup` | The tools; the npm packages; then mkcert's CA trusted (`setup:certs`), an iPhone simulator and the tests' "Hotwire Test", the Android SDK packages and the `hotwire` and `hotwire-test` emulators |
+| `vp run workspace` | The dev server (in that terminal, if it starts it), the web app's own window, the `hotwire` emulator and an iPhone simulator (Device Hub) with the apps, tiled. Run again at any time: builds an app only when its files or address changed (Vite Task's cache). A server-code change morphs every open page, apps included, and a path configuration change opens the apps again (`hotwireRefresh` in vite.config.ts) |
+| `vp run ios` / `vp run android` | With the dev server running: `vp run build:ios HOTWIRE_URL=…` (`generate:ios`, XcodeGen, then `xcodebuild`) or `build:android -Photwire.url=…` (`./gradlew assembleDebug`), cached by Vite Task on the app's files and that argument; then install and open on the mode's device. `HOTWIRE_URL=…` for a deployed server |
+| `… --mode agent` | Any of these but the workspace, for an agent beside the developer: its dev server (`vp dev --mode agent`, port 5174, data in `.void/agent`) and the test devices |
+| `vp run flows:ios [flow] [--watch]` / `vp run flows:android …` | The fast loop: the flows (or one, `send-message`) on the workspace's app, against the dev server; no build. `--watch` runs again on every save (`maestro test --continuous`) |
+| `vp run test:ios` / `vp run test:android` | On the tests' own devices ("Hotwire Test", and `hotwire-test` with no window), started and stopped by the run: the test server (a dev server in test mode) with data of its own, the app built against it, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`). The workspace is never touched |
 
-- https in dev: mkcert's certificate for localhost, 127.0.0.1 and 10.0.2.2; the simulator trusts its CA through
+- https in dev: mkcert's certificate for localhost, 127.0.0.1 and 10.0.2.2, made by vite.config.ts (`devHttps`) for `vp dev`
+  and `vp preview`; the simulator trusts its CA through
   `xcrun simctl keychain <udid> add-root-cert`, Android debug builds through `res/raw/dev_ca.pem` and
   `network_security_config.xml`.
 - iOS: `native/ios/project.yml` (XcodeGen; no Xcode project kept), the address is the `HOTWIRE_URL` build setting
@@ -127,20 +138,37 @@ Android's command-line tools, so an app copied from the example has them too):
   `public/configurations/ios_v1.json` itself (a resource in project.yml).
 - Android: `native/android/` (Gradle, wrapper kept), the address is `-Photwire.url` (a `BuildConfig` field), `Hotwire.registerFragmentDestinations(HotwireWebFragment::class,
   HotwireWebBottomSheetFragment::class)`, and the assets directory is the server's `public/`.
-- Maestro: a step sees only what is on screen, so assert on what the page shows without scrolling (the example
+- Maestro: the MCP server (`inspect_screen`, `take_screenshot`, `run`) to look at an app and write or fix a flow
+  step by step; the tasks (`flows:*`, `test:*`, `vp run docs:publish`) to run flows, at no token cost per step. Each
+  flow ends its check with a `takeScreenshot`; `docs:publish` puts the screenshots and a video of each flow on the
+  `docs-media` release, which `docs/11-flows.md` shows (never in git).
+- Maestro flows: a step sees only what is on screen, so assert on what the page shows without scrolling (the example
   lists the newest message first). A shell variable reaches a flow only through `-e` or a `MAESTRO_` prefix.
   Start each flow with `extendedWaitUntil` on the first screen (a cold CI device is slow), and wait for a
   form's button before using it (Android's web view fills its accessibility tree after the page). Tap the
-  submit button rather than pressing Enter, which Android can deliver to the page under a closing modal.
-  The `--test` runs serve the production build (`vp build` + `vp preview` on 4173), not the dev server.
+  submit button rather than pressing Enter, which Android can deliver to the page under a closing modal. Type
+  in a `retry` that asserts the field holds the text: a new simulator's keyboard drops the first letters while it
+  first opens.
+  The `--test` runs serve the app from a Void dev server in Vite's test mode (port 4173; its own `.void/test`,
+  emptied first, and `VOID_REMOTE=0`; it watches no files, and its inbox holds the email the app sends, which the
+  flows read with `APP_URL` and `INBOX_TOKEN`, as `tests/otp.js` does), not the developer's dev server, on devices of
+  their own: an app on the developer's device left pointed at the stopped test server would fail at
+  their next tap.
+- The tasks are TypeScript in `tasks/` that Node runs as it is (`node tasks/ios.ts`), type-checked by `vp check`
+  through `tasks/tsconfig.json`. What they make is in `.dev/`.
 - The dev server must not watch `native/` (`server.watch.ignored` in vite.config.ts; `@source not "../native"` for
   Tailwind), or every native build reloads the apps' pages.
 
 ## Running the apps against any server
 
-- The apps' start location (`Navigator(configuration: .init(name: "main", startLocation: rootURL))` on iOS,
-  and `NavigatorConfiguration(name = "main", startLocation = …, navigatorHostId = …)` in a `HotwireActivity`
-  on Android) is the deployed URL that `void deploy` prints, or the dev server.
+- The apps' start location (each tab's `url` in `HotwireTab(title:image:url:)` on iOS, and each tab's
+  `NavigatorConfiguration(name, startLocation, navigatorHostId)` on Android) is the deployed URL that `void deploy`
+  prints, or the dev server.
+- Tabs: `HotwireTabBarController().load(tabs)` as the window's root on iOS; on Android
+  `HotwireBottomNavigationController(activity, bottomNavigationView).load(tabs)` and `navigatorConfigurations() =
+  tabs.navigatorConfigurations`, with a navigator host per tab in the layout. Each tab keeps its own stack, and
+  Android hides the bar for a modal. The tabs are the web navbar's pages (`src/views/nav.tsx`), which the layout
+  leaves out for the apps.
 - Local: the iOS simulator reaches the dev server at `https://localhost:5173`, the Android emulator at
   `https://10.0.2.2:5173` (the Mac's 127.0.0.1: the dev server listens there, not only on `::1`). A phone on the
   network needs `vp dev --host` and the computer's address. Android 1.4 opens only the start location's
@@ -155,5 +183,8 @@ Android's command-line tools, so an app copied from the example has them too):
   default.
 - **The server decides navigation.** Path rules and historical-location redirects drive it, never app
   code that matches URLs. A new rule is a server deploy, not an app release.
-- **The same HTML for both.** Branch on `isNative(c)` only for what the apps draw themselves (the navbar,
-  an install banner), never for content.
+- **The same HTML for both.** Branch on `isNative(c)` only for what the apps draw themselves (the navbar and
+  dock, an install banner), never for content.
+- **Light or dark follows the phone.** The native bars do by themselves (iOS; Android with a `DayNight`
+  theme), and the page does through `prefers-color-scheme` (daisyUI's `light` and `dark`). No theme switch in
+  the page: the native bars cannot follow one, and the bars and the page would disagree.

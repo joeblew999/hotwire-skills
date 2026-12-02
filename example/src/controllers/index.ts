@@ -1,18 +1,9 @@
 import { Application } from "@hotwired/stimulus";
-import type { ControllerConstructor } from "@hotwired/stimulus";
+import { registerControllers } from "stimulus-vite-helpers";
 
 const application = Application.start();
 
-// controllers/reset_form_controller.ts registers as "reset-form", controllers/bridge/button_controller.ts
-// as "bridge--button": a controller is added by adding its file.
-const modules = import.meta.glob<{ default: ControllerConstructor }>("./**/*_controller.ts", {
-  eager: true,
-});
-for (const [path, module] of Object.entries(modules)) {
-  const name = path
-    .replace(/^\.\//, "")
-    .replace(/_controller\.ts$/, "")
-    .replaceAll("/", "--")
-    .replaceAll("_", "-");
-  application.register(name, module.default);
-}
+// controllers/reset_form_controller.ts registers as "reset-form", controllers/bridge/button_controller.ts as
+// "bridge--button": a controller is added by adding its file. In development, a saved controller replaces the
+// running one without reloading the page (vite-plugin-stimulus-hmr, vite.config.ts).
+registerControllers(application, import.meta.glob("./**/*_controller.ts", { eager: true }));

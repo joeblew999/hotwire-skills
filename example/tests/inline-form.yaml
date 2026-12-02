@@ -1,0 +1,22 @@
+# The form above the messages: the message appears in place and the form empties; an empty message shows its
+# error. The server's answers are tested in src/app.test.tsx.
+url: ${APP_URL}
+name: The inline form adds a message in place
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 30000
+- evalScript: ${output.text = 'in place ' + Date.now()}
+# On the web, a field's aria-label is its id, and its text is what is typed in it, or its placeholder.
+- tapOn:
+    id: "Message"
+- inputText: ${output.text}
+- tapOn: "Send"
+- assertVisible: ${output.text}
+- takeScreenshot: inline-form
+- assertVisible:
+    id: "Message"
+    text: "Say something"
+- tapOn: "Send"
+- assertVisible: "Write something first."

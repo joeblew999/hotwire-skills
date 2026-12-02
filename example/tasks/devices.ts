@@ -1,0 +1,163 @@
+// The devices. The workspace's are the developer's: an iPhone simulator in Device Hub and the "hotwire" emulator's
+// window, with the apps on their dev server. The others are the "Hotwire Test" simulator and the "hotwire-test"
+// emulator, which has no window: the test runs start them and stop them after, and an agent (`--mode agent`) runs its
+// apps there. So neither touches the developer's apps, and both can work while they do.
+import { spawn } from "node:child_process";
+import { appId, devCa, mode, output, run, sleep } from "./lib.ts";
+
+export type Device = "workspace" | "test";
+/** This mode's devices: the developer's are the workspace's, the agent's the tests'. */
+export const modeDevices: Device = mode === "development" ? "workspace" : "test";
+
+const testSimulator = "Hotwire Test";
+/** The emulators' AVDs, which `vp run setup:android` creates, and the ports they take (their serials). */
+export const avds: Record<Device, string> = { workspace: "hotwire", test: "hotwire-test" };
+const ports: Record<Device, number> = { workspace: 5554, test: 5556 };
+
+type Simulator = { name: string; udid: string; state: string; deviceTypeIdentifier: string };
+type SimulatorList = { devices: Record<string, Array<Simulator>> };
+
+function isSimulatorList(value: unknown): value is SimulatorList {
+  return typeof value === "object" && value !== null && "devices" in value;
+}
+
+async function iPhones(): Promise<Array<Simulator>> {
+  const list: unknown = JSON.parse(
+    (await output("xcrun", ["simctl", "list", "devices", "available", "--json"])) || "{}",
+  );
+  if (!isSimulatorList(list)) {
+    return [];
+  }
+  return Object.entries(list.devices)
+    .filter(([runtime]) => runtime.includes("iOS"))
+    .flatMap(([, list]) => list)
+    .filter((sim) => sim.name.startsWith("iPhone") || sim.name === testSimulator);
+}
+
+/** The device's simulator if it is running: the workspace's is any booted iPhone but the tests' own. */
+export async function bootedSimulator(device: Device): Promise<string | undefined> {
+  return (await iPhones()).find((sim) => sim.state === "Booted" && isDevice(sim, device))?.udid;
+}
+
+/** The device's simulator, booted and trusting mkcert's CA. The workspace's is a booted iPhone, else the first. */
+export async function simulator(device: Device): Promise<string> {
+  const matches = (await iPhones()).filter((sim) => isDevice(sim, device));
+  const found = matches.find((sim) => sim.state === "Booted") ?? matches[0];
+  if (!found) {
+    throw new Error(
+      `No ${device === "test" ? `"${testSimulator}"` : "iPhone"} simulator: run \`vp run setup:ios\`.`,
+    );
+  }
+  if (found.state !== "Booted") {
+    await run("xcrun", ["simctl", "boot", found.udid]);
+  }
+  await run("xcrun", ["simctl", "keychain", found.udid, "add-root-cert", await devCa()]);
+  return found.udid;
+}
+
+function isDevice(sim: Simulator, device: Device): boolean {
+  return (sim.name === testSimulator) === (device === "test");
+}
+
+/** The tests' simulator, made once from the first iPhone's model and the newest iOS. */
+export async function createTestSimulator(): Promise<void> {
+  const sims = await iPhones();
+  if (sims.some((sim) => sim.name === testSimulator)) {
+    return;
+  }
+  const model = sims.find((sim) => sim.name.startsWith("iPhone"));
+  if (!model) {
+    throw new Error("No iPhone simulator to copy: install one in Xcode → Settings → Components.");
+  }
+  await run("xcrun", ["simctl", "create", testSimulator, model.deviceTypeIdentifier]);
+}
+
+/** The simulator's window, to watch: Device Hub (Xcode 27), or Simulator before it. */
+export async function showSimulator(): Promise<void> {
+  await run("open", ["-b", "com.apple.dt.Devices"], { quiet: true }).catch(() =>
+    run("open", ["-b", "com.apple.iphonesimulator"], { quiet: true }).catch(() => {}),
+  );
+}
+
+export async function shutdownSimulator(udid: string): Promise<void> {
+  await run("xcrun", ["simctl", "shutdown", udid], { quiet: true }).catch(() => {});
+}
+
+/** The device's emulator if it is running, found by its AVD's name. */
+export async function runningEmulator(device: Device): Promise<string | undefined> {
+  const serials = (await output("adb", ["devices"]))
+    .split("\n")
+    .map((line) => line.split("\t")[0])
+    .filter((serial) => serial.startsWith("emulator-"));
+  for (const serial of serials) {
+    const name = (await output("adb", ["-s", serial, "emu", "avd", "name"])).split("\n")[0].trim();
+    if (name === avds[device]) {
+      return serial;
+    }
+  }
+  return undefined;
+}
+
+/** The device's emulator, started if it is not running (the tests' without a window), once it has booted.
+ * EMULATOR_FLAGS adds flags, such as CI's "-gpu swiftshader_indirect -no-audio". */
+export async function emulator(device: Device): Promise<string> {
+  let serial = await runningEmulator(device);
+  if (!serial) {
+    console.log(`Starting the emulator ${avds[device]}`);
+    serial = `emulator-${ports[device]}`;
+    const flags = [
+      "-avd",
+      avds[device],
+      "-port",
+      String(ports[device]),
+      "-no-snapshot-save",
+      "-no-boot-anim",
+      ...(device === "test" ? ["-no-window"] : []),
+      ...(process.env.EMULATOR_FLAGS ?? "").split(" ").filter(Boolean),
+    ];
+    spawn("emulator", flags, { detached: true, stdio: "ignore" }).unref();
+  }
+  await run("adb", ["-s", serial, "wait-for-device"]);
+  while ((await output("adb", ["-s", serial, "shell", "getprop", "sys.boot_completed"])) !== "1") {
+    await sleep(1000);
+  }
+  return serial;
+}
+
+export async function stopEmulator(serial: string): Promise<void> {
+  await run("adb", ["-s", serial, "emu", "kill"], { quiet: true }).catch(() => {});
+}
+
+/** Opens the app again on a simulator: closed first, so it starts over and reads the path configuration. */
+export async function launchOnSimulator(udid: string): Promise<void> {
+  await run("xcrun", ["simctl", "terminate", udid, appId], { quiet: true }).catch(() => {});
+  await run("xcrun", ["simctl", "launch", udid, appId], { quiet: true });
+}
+
+export async function launchOnEmulator(serial: string): Promise<void> {
+  await run("adb", ["-s", serial, "shell", "am", "force-stop", appId]);
+  await run("adb", ["-s", serial, "shell", "am", "start", "-n", `${appId}/.MainActivity`], {
+    quiet: true,
+  });
+}
+
+/** The apps opened again on a mode's devices that are running: its dev server does this when a path configuration
+ * changes (vite.config.ts), as the apps read it only at launch. */
+export async function relaunchApps(on: Device): Promise<Array<string>> {
+  const relaunched: Array<string> = [];
+  const udid = await bootedSimulator(on);
+  if (udid) {
+    await launchOnSimulator(udid).then(
+      () => relaunched.push("iOS"),
+      () => {},
+    );
+  }
+  const serial = await runningEmulator(on);
+  if (serial) {
+    await launchOnEmulator(serial).then(
+      () => relaunched.push("Android"),
+      () => {},
+    );
+  }
+  return relaunched;
+}

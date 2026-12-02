@@ -14,13 +14,14 @@ This repository has three things:
 
 ## Start an app
 
-You need Node.js 24.22+ or 26.12+.
+You need [mise](https://mise.jdx.dev). It loads the tools, and Vite+ (`vp`) does everything else.
 
 ```sh
 npx degit joeblew999/hotwire-skills/example my-app
 cd my-app
-npm install
-npm run dev        # http://localhost:5173
+mise install       # the tools in mise.toml: Node, Vite+, mkcert, and the phone apps' tools
+vp install         # the npm packages
+vp dev             # https://localhost:5173
 ```
 
 The app has pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, live updates
@@ -29,22 +30,22 @@ bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Runs the app locally on Cloudflare's runtime |
-| `npm test` | Tests what the server answers to Turbo and the phone apps |
-| `npm run test:browser` | Tests Turbo, Stimulus and live updates in Chromium (`npx playwright install chromium` once) |
-| `npx vp check` | Formatting and lint |
-| `npx tsc --noEmit` | Types |
-| `npm run build` | Production build |
-| `npx void deploy --platform cloudflare` | Deploys to your Cloudflare account |
+| `vp dev` | Runs the app locally on Cloudflare's runtime, over https |
+| `vp check` | Formatting, lint and types |
+| `vp test` | Tests what the server answers to Turbo and the phone apps |
+| `vp run test:browser` | Tests Turbo, Stimulus and live updates in Chromium, with Maestro flows |
+| `vp build` | Production build |
+| `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account |
+| `vp run` | Lists the other tasks (`vite.config.ts`) |
 
 ## The phone apps
 
 On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`my-app`, or `example/` here):
 
 ```sh
-mise install && mise run setup    # once: the tools, the https certificate, the iOS simulator, the Android emulator
-mise run dev:workspace            # the dev server, the web app and both apps, side by side; leave it open
-mise run test                     # every test: web, then both apps with Maestro
+mise install && vp install && vp run setup   # once: the tools, the packages, the CA, the simulators, the emulators
+vp run workspace                             # the dev server, the web app and both apps, side by side; leave it open
+vp run test:all                              # every test: the server, the browser, then both apps with Maestro
 ```
 
 A change to a page shows in the browser and both apps by itself; only Swift or Kotlin needs a build. See
@@ -62,6 +63,8 @@ A change to a page shows in the browser and both apps by itself; only Swift or K
 8. [Hotwire Native](docs/08-hotwire-native.md)
 9. [Testing](docs/09-testing.md)
 10. [Deploying](docs/10-deploying.md)
+11. [What the flows show](docs/11-flows.md)
+12. [Signing in](docs/12-sign-in.md)
 
 ## With Claude Code
 

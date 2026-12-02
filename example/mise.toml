@@ -1,8 +1,11 @@
-# Everything a developer (or CI) needs for this app, on a Mac: `mise install`, then `mise run setup`.
-# Then `mise run dev`, `mise run ios`, `mise run android`, and `mise run test` for every test.
+# The tools this app needs, on a Mac: `mise install`. mise only loads tools; Vite+ (vp) does everything else:
+# `vp install` for the npm packages, `vp run setup` once, then `vp dev`, `vp check`, `vp test`, and the tasks in
+# vite.config.ts (`vp run` lists them).
 
 [tools]
 node = "26.12.1"
+# Vite+: the same version as package.json's vite-plus, which it hands over to inside the project.
+vp = "1.8.0"
 # Maestro and Gradle run on Java.
 java = "temurin-21"
 xcodegen = "2.49.0"
@@ -11,85 +14,6 @@ maestro = "cli-2.13.0"
 android-sdk = "22.0"
 # The dev server's certificate and its local CA.
 mkcert = "1.4.4"
+# GitHub's CLI: the guide's screenshots and videos go on a release (vp run docs:publish).
+gh = "2.106.0"
 
-[env]
-# The phone apps' identifier, the same on iOS and Android (the Maestro flows launch it by this).
-APP_ID = "dev.hotwireskills.example"
-# The Android emulator `mise run setup:android` creates.
-ANDROID_AVD = "hotwire"
-
-[tasks."setup"]
-description = "Install the example's packages, the browser for its tests, the iOS simulator and the Android emulator"
-depends = ["setup:web", "setup:certs", "setup:ios", "setup:android"]
-
-[tasks."setup:web"]
-description = "The example's npm packages, and Chromium for its browser tests"
-run = ["npm ci", "npx playwright install chromium"]
-
-[tasks."setup:certs"]
-description = "The dev server's https certificate, and its CA trusted by this Mac's browsers (asks for your password once)"
-run = ["mkcert -install", "native/scripts/certs.sh"]
-
-[tasks."setup:ios"]
-description = "Check Xcode, and download the iOS simulator if it is missing"
-run = "native/scripts/setup-ios.sh"
-
-[tasks."setup:android"]
-description = "The Android SDK packages and an emulator (a few GB, once)"
-run = "native/scripts/setup-android.sh"
-
-[tasks.dev]
-description = "Run the web app at https://localhost:5173"
-run = ["native/scripts/certs.sh", "npm run dev"]
-
-[tasks.ios]
-description = "Build the iOS app and run it in the simulator, against the dev server (or HOTWIRE_URL)"
-run = "native/scripts/ios.sh"
-
-[tasks.android]
-description = "Build the Android app and run it in the emulator, against the dev server (or HOTWIRE_URL)"
-run = "native/scripts/android.sh"
-
-[tasks."test:web"]
-description = "The server tests and the browser tests"
-run = ["npm test", "npm run test:browser"]
-
-[tasks."test:ios"]
-description = "Run the iOS app and its Maestro flows"
-run = "native/scripts/ios.sh --test"
-
-[tasks."test:android"]
-description = "Run the Android app and its Maestro flows"
-run = "native/scripts/android.sh --test"
-
-[tasks."dev:workspace"]
-description = "Everything running side by side: the dev server, the web app, Android and iOS, tiled; leave it open"
-run = "native/scripts/workspace.sh"
-
-[tasks."dev:tile"]
-description = "Tile the web app, the Android emulator and the iOS simulator across the screen"
-run = "native/scripts/tile.sh"
-
-[tasks."reload:apps"]
-description = "Open both apps again, without building (after a path configuration change)"
-run = "native/scripts/reload.sh"
-
-[tasks."flows:watch:ios"]
-description = "Run the flows (or one) on the iOS app every time a flow file is saved"
-run = "FLOWS_WATCH=1 native/scripts/flows.sh ios"
-
-[tasks."flows:watch:android"]
-description = "Run the flows (or one) on the Android app every time a flow file is saved"
-run = "FLOWS_WATCH=1 native/scripts/flows.sh android"
-
-[tasks."flows:ios"]
-description = "The Maestro flows on the iOS app already running (mise run flows:ios send-message for one)"
-run = "native/scripts/flows.sh ios"
-
-[tasks."flows:android"]
-description = "The Maestro flows on the Android app already running (mise run flows:android send-message for one)"
-run = "native/scripts/flows.sh android"
-
-[tasks.test]
-description = "Every test: web, iOS, Android"
-run = [{ task = "test:web" }, { task = "test:ios" }, { task = "test:android" }]

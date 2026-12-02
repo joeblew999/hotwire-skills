@@ -7,26 +7,28 @@
     "build": "vp build",
     "preview": "vp preview",
     "check": "vp check",
-    "test": "vp test --project unit",
-    "test:browser": "vp test --project browser",
+    "test": "vp test",
     "deploy": "void deploy",
     "postinstall": "void prepare"
   },
   "dependencies": {
+    "@better-auth/passkey": "^1.7.29",
     "@hotwired/hotwire-native-bridge": "^1.2.2",
     "@hotwired/stimulus": "^3.2.2",
     "@hotwired/turbo": "^8.0.23",
-    "hono": "^4.13.23"
+    "better-auth": "^1.7.29",
+    "hono": "4.13.19",
+    "stimulus-vite-helpers": "^3.1.0"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/hotwired__turbo": "^8.0.17",
     "daisyui": "^5.8.3",
-    "playwright": "^1.65.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plugin-stimulus-hmr": "^3.0.0",
     "vite-plus": "1.8.0",
     "void": "1.12.2"
   },

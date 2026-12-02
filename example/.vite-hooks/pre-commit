@@ -1,0 +1,2 @@
+# Before each commit: `vp staged` (the staged block in vite.config.ts), run in example/, where its config is.
+cd "$(dirname "$0")/.." && vp staged

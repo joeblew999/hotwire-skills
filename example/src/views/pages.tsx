@@ -1,7 +1,13 @@
 import type { Message } from "../messages.ts";
 import { MessageForm, MessageList } from "./messages.tsx";
 
-export function Home({ messages }: { messages: Array<Message> }) {
+export function Home({
+  messages,
+  userEmail,
+}: {
+  messages: Array<Message>;
+  userEmail?: string | null;
+}) {
   return (
     <>
       {/* What the server broadcasts to "messages" arrives here and Turbo applies it. */}
@@ -20,8 +26,23 @@ export function Home({ messages }: { messages: Array<Message> }) {
               New message
             </a>
           </div>
-          <MessageList messages={messages} />
+          <p class="text-base-content/60 text-xs">
+            {userEmail ? (
+              <>
+                Posting as <strong>{userEmail}</strong> ·{" "}
+                <a href="/account" class="link">
+                  Account
+                </a>
+              </>
+            ) : (
+              <a href="/login" class="link">
+                Sign in with Passkey or Email OTP
+              </a>
+            )}
+          </p>
+          {/* Above the list, which is newest first: a message appears just under the form that sent it. */}
           <MessageForm />
+          <MessageList messages={messages} />
         </div>
       </section>
       {/* Loads when it scrolls into view, from /stats, which answers with this frame. */}
@@ -67,7 +88,7 @@ export function About() {
       <h1 class="text-2xl font-bold">About</h1>
       <p>
         Pages are HTML from the server. Turbo Drive turned the link you followed into a fetch, so
-        the theme toggle and the script stayed.
+        the script stayed loaded.
       </p>
       <p>
         <a href="/" class="link">

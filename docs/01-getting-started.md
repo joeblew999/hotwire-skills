@@ -1,6 +1,7 @@
 # Getting started
 
-You need Node.js 24.22+ or 26.12+ (the example pins `26.12.1` in `.node-version`).
+You need [mise](https://mise.jdx.dev). It loads the tools, and Vite+ (`vp`) does everything else: install, dev
+server, checks, tests, builds, and the app's other tasks.
 
 ## Create an app
 
@@ -9,12 +10,16 @@ Copy the example into a new directory and install it:
 ```sh
 npx degit joeblew999/hotwire-skills/example my-app
 cd my-app
-npm install
-npm run dev
+mise install    # the tools in mise.toml: Node, Vite+, mkcert, and the phone apps' tools
+vp install      # the npm packages
+vp dev
 ```
 
-Open http://localhost:5173 (https://localhost:5173 once `mise run setup` has made the dev certificate). The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and
-Durable Objects, so what works here works when deployed. Change a file and the page reloads.
+Open https://localhost:5173. The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and Durable
+Objects, so what works here works when deployed. It serves https with a certificate from
+[mkcert](https://github.com/FiloSottile/mkcert)'s local CA, which `vite.config.ts` makes the first time; `vp run
+setup:certs` makes your browsers trust that CA (it asks for your password once). Change a file and the page updates
+by itself.
 
 Rename the app in `package.json` (`"name"`). That name becomes the Worker's name on Cloudflare.
 
@@ -22,21 +27,23 @@ Rename the app in `package.json` (`"name"`). That name becomes the Worker's name
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Runs the app locally |
-| `npm test` | Tests the server's answers, in a second ([Testing](09-testing.md)) |
-| `npm run test:browser` | Tests Turbo, Stimulus and live updates in Chromium (`npx playwright install chromium` once) |
-| `npx vp check` | Checks formatting and lint (`npx vp check --fix` formats) |
-| `npx tsc --noEmit` | Checks types |
-| `npm run build` | Builds for production |
-| `npm run preview` | Serves the production build locally |
-| `npx void deploy --platform cloudflare` | Deploys to your Cloudflare account ([Deploying](10-deploying.md)) |
+| `vp dev` | Runs the app locally |
+| `vp check` | Checks formatting, lint and types (`vp check --fix` formats) |
+| `vp test` | Tests the server's answers, in a second ([Testing](09-testing.md)) |
+| `vp build` | Builds for production |
+| `vp preview` | Serves the production build locally, with `BETTER_AUTH_SECRET` in `.env` for sign-in ([Signing in](12-sign-in.md)) |
+| `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account ([Deploying](10-deploying.md)) |
 
-`vp` is Vite+'s command and is installed in the project, so run it through `npx vp` or the `npm run`
-scripts.
+mise puts `vp` on your PATH, the version in `mise.toml`, and it hands over to the project's own `vite-plus`.
 
-The phone apps have commands of their own, run with [mise](https://mise.jdx.dev) from the app's `mise.toml`:
-`mise run dev:workspace` runs the dev server, the web app and both apps side by side, and a change to a page shows in
-all three by itself; `mise run test` runs every test ([Hotwire Native](08-hotwire-native.md)).
+The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp run` lists them: `vp run test:browser`
+runs the Maestro flows for Turbo, Stimulus and live updates in Chromium ([Testing](09-testing.md)); `vp run
+workspace` runs the dev server, the web app and both apps side by side, and a change to a page shows in all three by
+itself; `vp run test:all` runs every test ([Hotwire Native](08-hotwire-native.md)); `vp run docs:publish` runs them,
+records them, and puts their screenshots and videos on the repository's `docs-media` release, which the guide
+shows ([What the flows show](11-flows.md)). `vp run setup` turns on a git hook that
+checks the staged files (`vp staged`) before each commit. The tasks' code is TypeScript in
+`tasks/`, and what they make is in `.dev/`, which git ignores.
 
 ## What is where
 
@@ -51,15 +58,23 @@ src/
   controllers/         Stimulus controllers, one file each
   live.ts              the live stream that broadcasts go through
   live-stream-source.ts  the element that hands broadcasts to Turbo
-  messages.ts          the example's data (Workers KV)
+  messages.ts          the example's data: messages, rows in D1
+  email.ts             the email the app sends (the sign-in code), with Void's email
+  auth-client.ts       Better Auth in the browser, for passkeys
   app.test.tsx         the server tests
-tests/                 the browser tests, and the dev server they run against
-native/                the iOS and Android apps, their Maestro flows, and the scripts that run them
-mise.toml              the tools (Node, Java, XcodeGen, Maestro, Android's) and the commands for the apps
+tests/                 the browser tests: Maestro flows, in Chromium
+native/                the iOS and Android apps and their Maestro flows
+tasks/                 the code of the tasks in vite.config.ts (vp run), in TypeScript
+mise.toml              the tools (Node, Vite+, mkcert, Java, XcodeGen, Maestro, Android's), and nothing else
 routes/live.ts         the live stream's endpoint
+routes/.well-known/    the files that tie the domain to the phone apps, for their passkeys
+auth.ts                sign-in: Better Auth's email codes and passkeys (Signing in)
+env.ts                 the environment variables the app reads
+middleware/            what runs before every request: the D1 bookmark cookie
+db/                    the tables (schema.ts) and their migrations
 public/                static files, served as they are (path configurations, favicon)
-vite.config.ts         Vite+ and Void configuration
-void.config.ts         Worker settings
+vite.config.ts         Vite+ and Void: the plugins, the checks, the tests, and the tasks (`vp run`)
+void.config.ts         Worker settings, and the sender of the app's email
 ```
 
 ## How a request goes through the app
@@ -67,10 +82,23 @@ void.config.ts         Worker settings
 1. Void looks for a file in `routes/` for the path (`routes/live.ts` answers `/live`), then for a file in
    `public/` (`public/favicon.svg` answers `/favicon.svg`).
 2. Everything else, whatever its method (GET, POST or any other), goes to `src/main.ssr.tsx`. That file hands
-   the request to the router in `src/app.tsx`, along with the HTML tags for the browser's bundle:
+   the request to the router in `src/app.tsx`, along with the HTML tags for the browser's bundle and Void's auth
+   state (Better Auth, and who is signed in), which `void/auth`'s `getAuth(c)` and `c.get("user")` read there:
 
    ```tsx
-   export default defineRender((c, tags) => app.fetch(c.req.raw, { ...c.env, tags }, c.executionCtx));
+   export default defineRender((c, tags) =>
+     app.fetch(
+       c.req.raw,
+       {
+         ...c.env,
+         tags,
+         __voidAuth: c.get("__voidAuth"),
+         user: c.get("user") ?? null,
+         session: c.get("session") ?? null,
+       },
+       c.executionCtx,
+     ),
+   );
    ```
 
 3. The router renders a page, answers a form, or answers a frame, always with HTML.
@@ -81,9 +109,9 @@ Read [Pages](02-pages.md) next.
 
 ## Adding Hotwire to an existing Void app
 
-1. `npm install @hotwired/turbo @hotwired/stimulus hono` and
-   `npm install -D tailwindcss @tailwindcss/vite daisyui @types/hotwired__turbo`.
+1. `vp add @hotwired/turbo @hotwired/stimulus stimulus-vite-helpers hono` and
+   `vp add -D tailwindcss @tailwindcss/vite daisyui @types/hotwired__turbo vite-plugin-stimulus-hmr`.
 2. In `vite.config.ts`, add `oxc: { jsx: { runtime: "automatic", importSource: "hono/jsx" } }` and the
-   `tailwindcss()` plugin. In `tsconfig.json`, set `"jsx": "react-jsx"` and `"jsxImportSource": "hono/jsx"`.
+   `tailwindcss()` and `stimulusHMR()` (from `vite-plugin-stimulus-hmr`) plugins. In `tsconfig.json`, set `"jsx": "react-jsx"` and `"jsxImportSource": "hono/jsx"`.
 3. Copy `src/main.ssr.tsx`, `src/main.client.ts`, `src/app.tsx`, `src/views/layout.tsx` and `src/turbo.tsx`
    from the example. Void needs both `main.ssr` and `main.client`, or neither.

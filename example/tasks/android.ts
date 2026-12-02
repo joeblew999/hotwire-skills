@@ -1,0 +1,70 @@
+// The Android app (native/android/). `vp run android`: built (`vp run build:android`, cached by Vite Task: only a
+// change to the app's files or its address builds it again), installed and opened on this mode's emulator, against
+// this mode's dev server (or HOTWIRE_URL), which the emulator reaches at 10.0.2.2. `vp run test:android`: the same on
+// the tests' emulator, against the test server, then the Maestro flows.
+import { copyFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { emulator, launchOnEmulator, modeDevices, stopEmulator } from "./devices.ts";
+import {
+  answers,
+  devCa,
+  devPort,
+  devUrl,
+  fail,
+  maestroOutput,
+  nativeDir,
+  phoneTest,
+  run,
+  startDev,
+  startTestServer,
+} from "./lib.ts";
+
+const androidDir = join(nativeDir, "android");
+const apk = join(androidDir, "app/build/outputs/apk/debug/app-debug.apk");
+
+/** The emulator's address for this Mac's port. */
+export const emulatorUrl = (port: number) => `https://10.0.2.2:${port}`;
+
+/** Builds the app with its address (from Vite Task's cache when nothing changed) and installs it on that emulator.
+ * Debug builds trust mkcert's CA, as a raw resource that network_security_config.xml names. */
+export async function installAndroid(serial: string, url: string): Promise<void> {
+  mkdirSync(join(androidDir, "app/src/debug/res/raw"), { recursive: true });
+  copyFileSync(await devCa(), join(androidDir, "app/src/debug/res/raw/dev_ca.pem"));
+  await run("vp", ["run", "build:android", `-Photwire.url=${url}`]);
+  await run("adb", ["-s", serial, "install", "-r", apk], { quiet: true });
+}
+
+/** This mode's app: on its dev server (or HOTWIRE_URL), on its emulator. */
+export async function runAndroid(): Promise<void> {
+  const url = process.env.HOTWIRE_URL ?? emulatorUrl(devPort);
+  const serial = await emulator(modeDevices);
+  await installAndroid(serial, url);
+  await launchOnEmulator(serial);
+  console.log(`The Android app is running in the emulator, against ${url}`);
+}
+
+if (import.meta.main) {
+  if (process.argv.includes("--test")) {
+    const server = await startTestServer();
+    const serial = await emulator("test");
+    let passed = false;
+    try {
+      await installAndroid(serial, emulatorUrl(server.port));
+      // Again in CI, after the flows that failed: the emulator started again if it went, with the app.
+      const ready = async () => {
+        const again = await emulator("test");
+        await installAndroid(again, emulatorUrl(server.port));
+        return again;
+      };
+      passed = await phoneTest(serial, server.url, maestroOutput("android"), ready);
+    } finally {
+      await server.close();
+      await stopEmulator(serial);
+    }
+    process.exit(passed ? 0 : 1);
+  }
+  if (!process.env.HOTWIRE_URL && !(await answers(devUrl))) {
+    fail(`The dev server is not running at ${devUrl}: start it with ${startDev}.`);
+  }
+  await runAndroid();
+}

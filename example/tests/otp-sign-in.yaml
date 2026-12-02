@@ -1,0 +1,68 @@
+# Signing in with an email code (src/views/account.tsx): the code's form replaces the email's in place, a wrong code
+# shows Better Auth's error, and the right one signs in, from the email in Void's inbox (otp.js). Signed in, the
+# messages still arrive live, on the connection the page opened again for the user (src/live-stream-source.ts). A
+# passkey needs an authenticator, which Maestro can't give a browser: the passkey routes are tested in src/app.test.tsx.
+url: ${APP_URL}
+name: Sign in with an email code
+---
+- launchApp
+# The messages page opens the live connection, signed out.
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 30000
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Sign in with Passkey"
+    timeout: 30000
+- tapOn:
+    id: "Email"
+- inputText: "web@example.com"
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "A 6-digit code is on its way."
+    timeout: 15000
+# Six digits send the form by themselves (otp_input_controller.ts).
+- tapOn:
+    id: "Code"
+- inputText: "000000"
+- extendedWaitUntil:
+    visible: "Invalid OTP"
+    timeout: 15000
+# Better Auth sends the email just after answering: until it is in the inbox, look again.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: "Code"
+      - runScript:
+          file: otp.js
+          env:
+            EMAIL: web@example.com
+- inputText: ${output.otp}
+- extendedWaitUntil:
+    visible: "Sign out"
+    timeout: 15000
+- assertVisible: "web@example.com"
+- assertVisible: "No passkeys yet.*"
+- takeScreenshot: otp-sign-in
+# Signed in, a message from another browser still reaches the messages page.
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Posting as.*"
+    timeout: 15000
+- retry:
+    maxRetries: 3
+    commands:
+      - evalScript: ${output.text = 'signed in ' + Date.now()}
+      - runScript:
+          file: send.js
+          env:
+            TEXT: ${output.text}
+      - extendedWaitUntil:
+          visible: ${output.text}
+          timeout: 5000
+- tapOn: "Account"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 15000

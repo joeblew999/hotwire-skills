@@ -17,6 +17,8 @@ concurrency:
 env:
   MAESTRO_CLI_NO_ANALYTICS: "1"
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+  # A slow macOS runner starts Maestro's iOS driver late ("iOS driver not ready in time"): five minutes, in ms.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
 
 jobs:
   ios:
@@ -26,23 +28,31 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java xcodegen maestro mkcert
-      - run: npm ci
+          install_args: node vp java xcodegen maestro mkcert
+      - run: vp install --frozen-lockfile
         working-directory: example
-      - run: mise run setup:ios
+      - run: vp run setup:ios
         working-directory: example
-      - run: mise run test:ios
+      # mkcert's CA in Java's store, for Maestro: the sign-in flow's script reads the code from Void's inbox over
+      # https (tests/otp.js). The simulator trusts the CA by itself, and the system's store asks for a password, which
+      # a runner can't give.
+      - run: vp run setup:certs
+        working-directory: example
+        env:
+          TRUST_STORES: java
+      - run: vp run test:ios
         working-directory: example
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: maestro-ios
-          path: example/native/.maestro
+          path: example/.dev/maestro
+          include-hidden-files: true
 
   android:
     runs-on: ubuntu-latest
     env:
-      EMULATOR_FLAGS: -no-window -gpu swiftshader_indirect -no-audio
+      EMULATOR_FLAGS: -gpu swiftshader_indirect -no-audio
     steps:
       - uses: actions/checkout@v7
       - name: Let the emulator use KVM
@@ -53,15 +63,21 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: example
-          install_args: node java maestro android-sdk mkcert
-      - run: npm ci
+          install_args: node vp java maestro android-sdk mkcert
+      - run: vp install --frozen-lockfile
         working-directory: example
-      - run: mise run setup:android
+      - run: vp run setup:android
         working-directory: example
-      - run: mise run test:android
+      # mkcert's CA in Java's store, for Maestro, as on iOS; the app trusts it by itself (network_security_config).
+      - run: vp run setup:certs
+        working-directory: example
+        env:
+          TRUST_STORES: java
+      - run: vp run test:android
         working-directory: example
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: maestro-android
-          path: example/native/.maestro
+          path: example/.dev/maestro
+          include-hidden-files: true

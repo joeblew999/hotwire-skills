@@ -1,0 +1,17 @@
+# The stats frame, loading="lazy", loads from /stats once it is in view: its link is in the frame /stats answers,
+# not in the spinner the page starts with.
+url: ${APP_URL}
+name: The stats frame loads when it comes into view
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 30000
+# The frame is under the messages (the newest 50).
+- scrollUntilVisible:
+    element: "Reload in the frame"
+    speed: 100
+    timeout: 30000
+# The count, a number and nothing else.
+- assertVisible: "[0-9]+"
+- takeScreenshot: stats-frame

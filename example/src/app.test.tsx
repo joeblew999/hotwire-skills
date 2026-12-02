@@ -1,29 +1,113 @@
+import { Hono } from "hono";
+import type { CloudEnv, TypedHandler } from "void";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // What the server owes Turbo and the phone apps, asked of the app's own router. Tests run in Node
-// (Void's testing guide): KV and the live stream are replaced by in-memory fakes.
+// (Void's testing guide): D1, the live stream and Better Auth are replaced by in-memory fakes, with just the
+// queries src/messages.ts makes, a D1 bookmark that each write moves on, and the auth calls src/app.tsx makes.
+
+type Row = { id: string; body: string; at: number };
+
+type Passkey = { id: string; name: string; deviceType: string; backedUp: boolean };
+type User = { id: string; email: string; name: string };
 
 const state = vi.hoisted(() => ({
-  values: new Map<string, unknown>(),
+  rows: [] as Array<Row>,
   published: [] as Array<{ topic: string; payload: unknown }>,
+  user: null as User | null,
+  passkeys: [] as Array<Passkey>,
+  codesSent: [] as Array<unknown>,
+  limited: false,
+  signedOut: 0,
+  env: { APPLE_TEAM_ID: "TEAM123456", ANDROID_SHA256_FINGERPRINT: undefined as string | undefined },
 }));
 
-vi.mock("void/kv", () => ({
-  kv: {
-    map: (prefix: string) => ({
-      get: async (key: string) => state.values.get(`${prefix}:${key}`) ?? null,
-      put: async (key: string, value: unknown) => {
-        state.values.set(`${prefix}:${key}`, value);
-      },
-      list: async () => ({
-        keys: [...state.values.keys()].flatMap((key) =>
-          key.startsWith(`${prefix}:`) ? [{ name: key.slice(prefix.length + 1) }] : [],
-        ),
-        list_complete: true,
+vi.mock("void/db", () => ({
+  db: {
+    select: () => ({
+      from: () => ({
+        orderBy: () => ({
+          limit: async (n: number) => [...state.rows].sort((a, b) => b.at - a.at).slice(0, n),
+        }),
       }),
     }),
+    $count: async () => state.rows.length,
+    insert: () => ({
+      values: async (row: Row) => {
+        state.rows.push(row);
+      },
+    }),
   },
+  desc: () => undefined,
+  getBookmark: () => `bookmark-${state.rows.length}`,
 }));
+
+// Better Auth as src/app.tsx calls it: the code through its routes under /api/auth, where its rate limit is
+// (`state.limited` answers as the limit does), and the rest through its API. Its routes take JSON only. The right code
+// is 123456 and sets the session cookie; a wrong one fails with Better Auth's message.
+vi.mock("void/auth", () => {
+  const send = "/api/auth/email-otp/send-verification-otp";
+  const signIn = "/api/auth/sign-in/email-otp";
+  const handler = async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if ((path !== send && path !== signIn) || request.method !== "POST") {
+      return new Response("Not Found", { status: 404 });
+    }
+    if (request.headers.get("Content-Type") !== "application/json") {
+      return new Response("Unsupported Media Type", { status: 415 });
+    }
+    if (state.limited) {
+      return Response.json(
+        { message: "Too many requests. Please try again later." },
+        { status: 429 },
+      );
+    }
+    const body: unknown = await request.json();
+    if (path === send) {
+      state.codesSent.push(body);
+      return Response.json({ success: true });
+    }
+    return typeof body === "object" && body !== null && "otp" in body && body.otp === "123456"
+      ? Response.json(
+          { token: "t1" },
+          { headers: { "Set-Cookie": "better-auth.session_token=t1; Path=/; HttpOnly" } },
+        )
+      : Response.json({ message: "Invalid OTP", code: "INVALID_OTP" }, { status: 400 });
+  };
+  const api = {
+    signOut: async () => {
+      state.signedOut += 1;
+    },
+    listPasskeys: async () => state.passkeys,
+    updatePasskey: async ({ body }: { body: { id: string; name: string } }) => {
+      const passkey = state.passkeys.find((item) => item.id === body.id);
+      if (!passkey) {
+        throw new Error("no passkey");
+      }
+      passkey.name = body.name;
+      return { passkey };
+    },
+    deletePasskey: async ({ body }: { body: { id: string } }) => {
+      if (!state.passkeys.some((item) => item.id === body.id)) {
+        throw new Error("no passkey");
+      }
+      state.passkeys = state.passkeys.filter((item) => item.id !== body.id);
+    },
+  };
+  return {
+    getAuth: () => ({ api, handler }),
+    getUser: () => state.user,
+    getSession: () => (state.user ? { session: { id: "s1", userId: state.user.id } } : null),
+    requireAuth: () => {
+      if (!state.user) {
+        throw new Error("signed out");
+      }
+      return state.user;
+    },
+  };
+});
+
+vi.mock("void/env", () => ({ env: state.env }));
 
 vi.mock("void/live", () => ({
   defineLiveStream: () => ({
@@ -34,6 +118,21 @@ vi.mock("void/live", () => ({
 }));
 
 const { app } = await import("./app.tsx");
+// Void's own routes (routes/), which answer before the app: a module's GET, with Void's context, on the path Void
+// gives it. A handler answers with a Response, or with data that Void sends as JSON.
+const isResponse = (value: unknown): value is Response =>
+  typeof value === "object" && value !== null && "status" in value && "headers" in value;
+async function voidRoute(path: string, handler: TypedHandler): Promise<Response> {
+  const routes = new Hono<CloudEnv>().get(path, async (c) => {
+    const answer = await handler(c);
+    return isResponse(answer) ? answer : Response.json(answer);
+  });
+  return routes.request(path);
+}
+const wellKnown = {
+  aasa: (await import("../routes/.well-known/apple-app-site-association.ts")).GET,
+  assetlinks: (await import("../routes/.well-known/assetlinks.json.ts")).GET,
+};
 
 const env = { tags: { css: "<link rel=stylesheet href=/app.css>", preloads: "", body: "" } };
 const TURBO_STREAM = "text/vnd.turbo-stream.html";
@@ -47,9 +146,19 @@ function post(fields: Record<string, string>, headers: Record<string, string> = 
   );
 }
 
+function form(path: string, fields: Record<string, string>, headers: Record<string, string> = {}) {
+  return app.request(path, { method: "POST", body: new URLSearchParams(fields), headers }, env);
+}
+
 beforeEach(() => {
-  state.values.clear();
+  state.rows.length = 0;
   state.published.length = 0;
+  state.user = null;
+  state.passkeys = [];
+  state.codesSent.length = 0;
+  state.limited = false;
+  state.signedOut = 0;
+  state.env.ANDROID_SHA256_FINGERPRINT = undefined;
 });
 
 describe("pages", () => {
@@ -60,6 +169,14 @@ describe("pages", () => {
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<link data-turbo-track="reload" rel=stylesheet href=/app.css></head>');
     expect(html).toContain('<meta name="turbo-refresh-method" content="morph"/>');
+  });
+
+  it("says in its footer where it was served from and at which D1 bookmark", async () => {
+    await post({ body: "one" }, { Accept: TURBO_STREAM });
+    const html = await (await app.request("/", {}, env)).text();
+    expect(html).toContain('<footer id="edge"');
+    expect(html).toMatch(/<span class="badge badge-ghost badge-sm">local<\/span>/);
+    expect(html).toContain("<code>bookmark-1</code>");
   });
 
   it("follows the messages topic and lazy-loads the stats frame", async () => {
@@ -75,6 +192,15 @@ describe("pages", () => {
     ).text();
     expect(web).toContain("<nav");
     expect(native).not.toContain("<nav");
+  });
+
+  it("marks the page it is on in the navbar and the dock", async () => {
+    const about = await (await app.request("/about", {}, env)).text();
+    // Twice: the navbar's link and the dock's. The messages' links are not marked.
+    expect(about.match(/<a href="\/about"[^>]*aria-current="page"/g)).toHaveLength(2);
+    expect(about).not.toMatch(/<a href="\/"[^>]*aria-current/);
+    const form = await (await app.request("/messages/new", {}, env)).text();
+    expect(form.match(/<a href="\/"[^>]*aria-current="page"/g)).toHaveLength(2);
   });
 
   it("answers an unknown path with 404 in the layout", async () => {
@@ -94,10 +220,25 @@ describe("the inline form (Turbo Streams)", () => {
       /^<turbo-stream action="prepend" target="messages"><template><li id="message_/,
     );
     expect(streams).toContain('<turbo-stream action="replace" target="message_form">');
+    // The edge footer, with the bookmark after the write.
+    expect(streams).toMatch(
+      /<turbo-stream action="replace" target="edge"><template><footer id="edge"[^]*bookmark-1/,
+    );
 
     expect(state.published).toHaveLength(1);
     expect(state.published[0].topic).toBe("messages");
     expect(String(state.published[0].payload)).toContain('<turbo-stream action="prepend"');
+  });
+
+  it("shows a signed-in author's name, and never their email address, which a code sign-in leaves alone", async () => {
+    state.user = { id: "u1", email: "ada@example.com", name: "" };
+    const unnamed = await (await post({ body: "one" }, { Accept: TURBO_STREAM })).text();
+    expect(unnamed).not.toContain("ada@example.com");
+    expect(unnamed).not.toContain("badge-xs");
+    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
+    const named = await (await post({ body: "two" }, { Accept: TURBO_STREAM })).text();
+    expect(named).toContain('<span class="badge badge-ghost badge-xs">Ada</span>');
+    expect(String(state.published.at(-1)?.payload)).not.toContain("ada@example.com");
   });
 
   it("answers an empty message with 422 and the form with its error", async () => {
@@ -154,5 +295,228 @@ describe("the stats frame", () => {
     const html = await (await app.request("/stats", {}, env)).text();
     expect(html).toContain("<!doctype html>");
     expect(html).toContain('<turbo-frame id="stats">');
+  });
+});
+
+describe("signing in with an email code", () => {
+  it("offers a passkey and the email form to a signed-out visitor", async () => {
+    const html = await (await app.request("/account", {}, env)).text();
+    expect(html).toContain('id="auth_panel"');
+    expect(html).toContain('data-controller="bridge--passkey"');
+    // Passkey autofill: the browser offers saved passkeys in the email field.
+    expect(html).toContain('autocomplete="username webauthn"');
+    expect(html).toContain('action="/account/otp/send"');
+  });
+
+  it("has a sign-in page of its own, which sends the apps back to refresh the screen under its modal", async () => {
+    const browser = await (await app.request("/login", {}, env)).text();
+    expect(browser).toContain('<input type="hidden" name="standalone" value="1"/>');
+    expect(browser).toContain('<input type="hidden" name="redirect" value="/"/>');
+    const native = await (
+      await app.request("/login", { headers: { "User-Agent": NATIVE } }, env)
+    ).text();
+    expect(native).toContain('value="/refresh_historical_location"');
+  });
+
+  it("sends a signed-in visitor from the sign-in page to the account", async () => {
+    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
+    const response = await app.request("/login", {}, env);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/account");
+  });
+
+  it("answers a bad address with 422 and the panel with its error, as a stream", async () => {
+    const response = await form("/account/otp/send", { email: "nope" }, { Accept: TURBO_STREAM });
+    expect(response.status).toBe(422);
+    expect(response.headers.get("Content-Type")).toContain(TURBO_STREAM);
+    const body = await response.text();
+    expect(body).toContain('<turbo-stream action="replace" target="auth_panel">');
+    expect(body).toContain("Enter a valid email address.");
+    expect(state.codesSent).toEqual([]);
+  });
+
+  it("sends a sign-in code and replaces the panel with the code's form", async () => {
+    const response = await form(
+      "/account/otp/send",
+      { email: " Ada@Example.com " },
+      { Accept: TURBO_STREAM },
+    );
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(state.codesSent).toEqual([{ email: "ada@example.com", type: "sign-in" }]);
+    expect(body).toContain('autocomplete="one-time-code"');
+    expect(body).toContain('data-controller="otp-input"');
+    expect(body).toContain('<input type="hidden" name="email" value="ada@example.com"/>');
+  });
+
+  it("answers a wrong code with 422 and Better Auth's message", async () => {
+    const response = await form(
+      "/account/otp/verify",
+      { email: "ada@example.com", otp: "000000" },
+      { Accept: TURBO_STREAM },
+    );
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain("Invalid OTP");
+  });
+
+  it("signs in with the right code, with Better Auth's session cookie, and redirects where the form said", async () => {
+    const signedIn = await form("/account/otp/verify", {
+      email: "ada@example.com",
+      otp: "123 456",
+      redirect: "/account?tab=keys",
+    });
+    expect(signedIn.status).toBe(303);
+    expect(signedIn.headers.get("Location")).toBe("/account?tab=keys");
+    expect(signedIn.headers.get("Set-Cookie")).toContain("better-auth.session_token=t1");
+  });
+
+  it("redirects only on this site, as a browser reads the path", async () => {
+    for (const redirect of [
+      "//evil.example",
+      String.raw`/\evil.example`,
+      "/\t/evil.example",
+      "https://evil.example",
+    ]) {
+      const response = await form("/account/otp/verify", {
+        email: "ada@example.com",
+        otp: "123456",
+        redirect,
+      });
+      expect(response.headers.get("Location"), redirect).toBe("/account");
+    }
+  });
+
+  it("answers Better Auth's rate limit with its message, when a client asks for codes too often", async () => {
+    state.limited = true;
+    const response = await form(
+      "/account/otp/send",
+      { email: "ada@example.com" },
+      { Accept: TURBO_STREAM },
+    );
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain("Too many requests. Please try again later.");
+    expect(state.codesSent).toEqual([]);
+  });
+
+  it("signs out and goes back to the account page", async () => {
+    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
+    const response = await form("/account/sign-out", {});
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/account");
+    expect(state.signedOut).toBe(1);
+  });
+});
+
+describe("the account's passkeys", () => {
+  beforeEach(() => {
+    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
+    state.passkeys = [{ id: "pk1", name: "Laptop", deviceType: "multiDevice", backedUp: true }];
+  });
+
+  it("lists them, and follows the user's own topic for changes from other devices", async () => {
+    const html = await (await app.request("/account", {}, env)).text();
+    expect(html).toContain("Signed in as <strong>ada@example.com</strong>");
+    expect(html).toContain('<turbo-live-stream-source topic="user:u1">');
+    expect(html).toContain('<li id="passkey_pk1"');
+    expect(html).not.toContain('id="auth_panel"');
+  });
+
+  it("renames one in place and tells the user's other pages", async () => {
+    const response = await form(
+      "/account/passkeys/pk1",
+      { name: "Phone" },
+      { Accept: TURBO_STREAM },
+    );
+    const body = await response.text();
+    expect(body).toContain('<turbo-stream action="replace" target="passkey_pk1">');
+    expect(body).toContain("Phone");
+    expect(state.published.map(({ topic }) => topic)).toEqual(["user:u1"]);
+  });
+
+  it("answers an empty name with 422 and the rename form with its error", async () => {
+    const response = await form("/account/passkeys/pk1", { name: " " }, { Accept: TURBO_STREAM });
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain("Write a name first.");
+  });
+
+  it("removes the last one and shows the empty list", async () => {
+    const response = await form("/account/passkeys/pk1/delete", {}, { Accept: TURBO_STREAM });
+    const body = await response.text();
+    expect(body).toContain('<turbo-stream action="replace" target="passkeys">');
+    expect(body).toContain("No passkeys yet.");
+    expect(state.passkeys).toEqual([]);
+  });
+
+  it("answers the list's frame with the frame alone, and a plain visit with the account page", async () => {
+    const frame = await (
+      await app.request("/account/passkeys", { headers: { "Turbo-Frame": "passkeys" } }, env)
+    ).text();
+    expect(frame).toMatch(/^<turbo-frame id="passkeys">/);
+    expect(frame).toContain('<li id="passkey_pk1"');
+    const page = await (await app.request("/account/passkeys", {}, env)).text();
+    expect(page).toContain("<!doctype html>");
+    expect(page).toContain('<turbo-frame id="passkeys">');
+  });
+
+  it("answers the rename frame with its form alone, a plain visit with the page, and an unknown one with 404", async () => {
+    const frame = await (
+      await app.request(
+        "/account/passkeys/pk1/edit",
+        { headers: { "Turbo-Frame": "passkey_pk1_frame" } },
+        env,
+      )
+    ).text();
+    expect(frame).toMatch(/^<turbo-frame id="passkey_pk1_frame"/);
+    expect(frame).toContain('value="Laptop"');
+    const page = await (await app.request("/account/passkeys/pk1/edit", {}, env)).text();
+    expect(page).toContain("<!doctype html>");
+    const unknown = await app.request("/account/passkeys/nope/edit", {}, env);
+    expect(unknown.status).toBe(404);
+  });
+
+  it("drops a passkey another device removed, when this page renames or removes it", async () => {
+    state.passkeys = [{ id: "pk2", name: "Phone", deviceType: "singleDevice", backedUp: false }];
+    const renamed = await form("/account/passkeys/pk1", { name: "Desk" }, { Accept: TURBO_STREAM });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.text()).toBe(
+      '<turbo-stream action="remove" target="passkey_pk1"></turbo-stream>',
+    );
+    state.passkeys = [];
+    const removed = await form("/account/passkeys/pk1/delete", {}, { Accept: TURBO_STREAM });
+    expect(removed.status).toBe(200);
+    expect(await removed.text()).toContain("No passkeys yet.");
+  });
+});
+
+// The Digital Asset Links file for the Android app, signed with these certificates.
+const assetLinks = (fingerprints: Array<string>) => [
+  {
+    relation: [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds",
+    ],
+    target: {
+      namespace: "android_app",
+      package_name: "dev.hotwireskills.example",
+      sha256_cert_fingerprints: fingerprints,
+    },
+  },
+];
+
+describe("the files that tie the domain to the phone apps", () => {
+  it("lists the iOS app, with its team, for passkeys", async () => {
+    const response = await voidRoute("/.well-known/apple-app-site-association", wellKnown.aasa);
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      webcredentials: { apps: ["TEAM123456.dev.hotwireskills.example"] },
+    });
+  });
+
+  it("lists the Android app with its signing certificate, when there is one", async () => {
+    const none = await voidRoute("/.well-known/assetlinks.json", wellKnown.assetlinks);
+    expect(await none.json()).toEqual(assetLinks([]));
+    state.env.ANDROID_SHA256_FINGERPRINT = "AB:CD";
+    const set = await voidRoute("/.well-known/assetlinks.json", wellKnown.assetlinks);
+    expect(await set.json()).toEqual(assetLinks(["AB:CD"]));
   });
 });
