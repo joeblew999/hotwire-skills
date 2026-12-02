@@ -32,7 +32,7 @@ Declare environment variables in `env.ts`, put local values in `.env`, and set p
 
 ## Email and passkeys
 
-The sign-in code goes out by email ([Signing in](12-sign-in.md)). On your own Cloudflare account it is sent from
+The sign-in code goes out by email ([Signing in](sign-in.md)). On your own Cloudflare account it is sent from
 `email.from` in `void.config.ts`, which must be an address on a domain the account can send from: the example's
 `mail.example.com` stands for yours, so change it first. The first deploy shows the email setup it would make for that
 domain and asks; declined, the app deploys without email, and every code fails to send (the Worker's log says so).
@@ -40,7 +40,7 @@ See [Void's email domains guide](https://void.cloud/guide/email/domains).
 
 Deployed, Void limits auth requests per client IP with Better Auth's defaults, such as 3 email codes and 3 tries
 a minute ([Void's auth guide](https://void.cloud/guide/auth)). Only Better Auth's routes under `/api/auth` count, so
-the example's sign-in forms call those ([Signing in](12-sign-in.md#the-email-code)). Each Worker instance keeps its
+the example's sign-in forms call those ([Signing in](sign-in.md#the-email-code)). Each Worker instance keeps its
 own count.
 
 Passkeys in a browser work on the deployed address as they do on localhost. In the phone apps they need the domain
@@ -63,5 +63,5 @@ Deleting the Worker also deletes the Durable Objects it defines, and with them t
 
 The example lets anyone post without signing in, and every message is a D1 write. D1's free-tier write
 limit is shared by the whole Cloudflare account, so an open form can use it up for your other apps too. Ask for
-sign-in before the form takes a message (`requireAuth`, [Signing in](12-sign-in.md)), or add a rate limit, before
+sign-in before the form takes a message (`requireAuth`, [Signing in](sign-in.md)), or add a rate limit, before
 you deploy a form for real.

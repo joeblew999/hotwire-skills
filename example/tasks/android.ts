@@ -13,7 +13,7 @@ import {
   fail,
   maestroOutput,
   nativeDir,
-  phoneTest,
+  phoneFlows,
   run,
   startDev,
   startTestServer,
@@ -50,13 +50,7 @@ if (import.meta.main) {
     let passed = false;
     try {
       await installAndroid(serial, emulatorUrl(server.port));
-      // Again in CI, after the flows that failed: the emulator started again if it went, with the app.
-      const ready = async () => {
-        const again = await emulator("test");
-        await installAndroid(again, emulatorUrl(server.port));
-        return again;
-      };
-      passed = await phoneTest(serial, server.url, maestroOutput("android"), ready);
+      passed = await phoneFlows(serial, server.url, maestroOutput("android"));
     } finally {
       await server.close();
       await stopEmulator(serial);

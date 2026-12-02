@@ -37,7 +37,7 @@ vp run test:browser
 
 starts a Void dev server in Vite's test mode (port 4173), and runs the
 [Maestro](https://maestro.dev) flows in [`tests/`](../example/tests) in Chromium against it: the same server, and the
-same kind of flows, as the phone apps' ([Hotwire Native](08-hotwire-native.md)). Maestro checks the certificate as
+same kind of flows, as the phone apps' ([Hotwire Native](hotwire-native.md)). Maestro checks the certificate as
 any browser does, so mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On Linux, Chromium
 trusts it through `~/.pki/nssdb`, which exists only once Chrome has run: `setup:certs` makes it first, with `certutil`
 (`libnss3-tools`), or mkcert says "no Firefox and/or Chrome/Chromium security databases found" and every flow stops
@@ -47,11 +47,12 @@ Test mode is how the test server gets data of its own: `vite.config.ts` gives Vo
 `.void/test` in that mode, which the run empties first, and sets `VOID_REMOTE=0`, Void's switch that keeps the data
 local even in a project that turns remote mode on. Your own data, in `.void/`, stays as it was. A dev server is what
 Void gives the most: it applies the migrations when it starts, has a session secret of its own, and catches the email
-the app sends in its inbox, where the sign-in flows read their code ([Signing in](12-sign-in.md)). It watches no
+the app sends in its inbox, where the sign-in flows read their code ([Signing in](sign-in.md)). It watches no
 files, so a page never reloads while a flow runs. The production build is checked by `vp build`.
 
 One test run at a time: they all serve on port 4173 and keep their data in `.void/test`, so a second one stops with
-"Another test run is running". `vp run test:all` runs them one after another.
+"Another test run is running". `vp run test:all` runs them one after another: what CI runs (`vp run ci`), then the
+phone apps' flows ([Hotwire Native](hotwire-native.md#testing-the-apps)).
 
 Vite Task caches the run: run again with nothing changed (the app, its flows, the tasks, the config, the packages:
 `cache.input` in `vite.config.ts`), it replays the last pass instead of running it. A failed run is never kept.
@@ -97,11 +98,12 @@ When a flow fails, its screenshots for each step are in `.dev/maestro/`.
 
 ## Looking at the app from Claude Code
 
-The repo's [`.mcp.json`](../.mcp.json) starts Maestro's MCP server, with the Maestro in `mise.toml`. Claude Code asks
-to allow it when it starts in the repository. Then Claude lists the devices, takes screenshots, reads the screen and
-runs a step at a time on the web app (the `chromium` device), the iOS simulator and the Android emulator: to find a
-selector, or write or fix a flow. To run whole flows, and to make the guide's screenshots and videos, it runs the
-tasks (`vp run flows:*`, `vp run docs:publish`), which cost it nothing per step.
+The app's [`.mcp.json`](../example/.mcp.json) starts Maestro's MCP server, with the Maestro in `mise.toml`. Claude
+Code asks to allow it when it starts in the app's directory. Then Claude lists the devices, takes screenshots, reads
+the screen and runs a step at a time on the web app (the `chromium` device), the iOS simulator and the Android
+emulator: to find a selector, or write or fix a flow. To run whole flows it runs the tasks (`vp run flows:*`, `vp run
+test:*`), which cost it nothing per step. The app's [`AGENTS.md`](../example/AGENTS.md) holds these rules for any
+agent.
 
 Claude works on the same code as you, in your checkout, so its changes show in your workspace as it saves them.
 When it runs the app, it runs its own, in Vite's `agent` mode, with data of its own:
@@ -123,13 +125,13 @@ the next port, where the apps would not find it. Void's local database commands 
 
 ## In CI
 
-[`.github/workflows/check.yml`](../.github/workflows/check.yml) runs the same commands as a Mac on every pull request:
-mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro and mkcert), then `vp install
---frozen-lockfile`, `vp check`, `vp test`, `vp build`, `vp run setup:certs` and `vp run test:browser`. It also validates
-the Claude Code plugins. The phone apps' flows run in `native.yml`, on a macOS runner for iOS and a Linux one for
-Android: `vp run setup:ios` or `setup:android`, `vp run setup:certs` with `TRUST_STORES=java` (Maestro's Java reads
-the inbox over https; the apps trust the CA by themselves, and a runner can't give the password the Mac's system store
-asks for), then `vp run test:ios` or `test:android`. GitHub's runners vary: one can be several times slower than the
-last, start Maestro's iOS driver late (`MAESTRO_DRIVER_STARTUP_TIMEOUT` gives it five minutes) or lose the emulator. So
-in CI the phone flows that failed run once more, after the emulator is started again if it went; on a Mac nothing
-runs twice, so a flow that fails now and then shows. Run `vp run test:all` before a pull request that changes them.
+[`.github/workflows/check.yml`](../example/.github/workflows/check.yml) runs on every pull request and on main, on a
+Linux runner, in about two minutes. mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro
+and mkcert), then it runs what you run: `vp install --frozen-lockfile`, `vp run setup:certs`, and `vp run ci`, which
+is `vp check`, `vp test`, `vp build` and `vp run test:browser`. When a flow fails, the run keeps `.dev/maestro/` as an
+artifact.
+
+The phone apps' flows are not in CI. They need a Mac: `vp run test:all` runs them after everything CI runs, so run it
+before a pull request that changes the app, and say in the pull request what passed. A hosted runner cannot carry
+them: a macOS one has 3 cores and 7 GB for the simulator, the build, the dev server and Maestro at once, and a Linux
+one loses the emulator mid-run. A check that fails by itself teaches everyone to ignore it.

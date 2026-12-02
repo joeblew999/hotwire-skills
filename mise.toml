@@ -1,0 +1,9 @@
+# The repository's own tools, for the guide and the plugins: `mise install`, then `vp run check` and the other tasks
+# in vite.config.ts. The app's tools are example/mise.toml, which adds to these inside example/. Node and Vite+ are
+# the same versions there.
+
+[tools]
+node = "26.12.1"
+vp = "1.8.0"
+# GitHub's CLI: the guide's screenshots and videos go on a release (vp run docs:publish).
+gh = "2.106.0"

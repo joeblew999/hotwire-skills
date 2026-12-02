@@ -1,0 +1,51 @@
+# The app's rules for agents
+
+A Hotwire app on Void: the server renders HTML with Hono JSX, Turbo and Stimulus run in the browser, the same pages run
+in the Hotwire Native phone apps (`native/`), and it deploys to Cloudflare Workers. How each part works is
+[the guide](https://github.com/joeblew999/hotwire-skills/tree/main/docs); the `hotwire` Claude Code plugin from that
+repository has the same pages and the rules for where each part goes.
+
+- **One stack.** Hotwire (Turbo, Stimulus, Hotwire Native) on Void and Vite+ on Cloudflare Workers, styled with
+  daisyUI, with server HTML from Hono JSX. Before adding a second way to do something, don't: make the one way better.
+- **mise loads the tools, Vite+ does the rest.** `mise.toml` holds the tools, nothing else. Installing, the dev
+  server, checks, tests, builds and every other command are Vite+: `vp` commands, and tasks in `vite.config.ts`
+  (`run.tasks`) whose code is TypeScript in `tasks/`, never shell scripts. A task is cached by Vite Task where files
+  alone decide the result (the phone apps' builds, the browser's flows) and uncached where devices or a running
+  server do. What Vite Task can do (caching on inputs and arguments, `dependsOn`), a task does not do again. What the
+  tasks make goes in `.dev/`. Use a maintained Vite plugin before writing one, and when none fits, say in the config
+  why.
+- **Use the developer's commands.** An agent runs what a developer runs: `vp` and `vp run <task>`, never the steps
+  inside a task by hand (`xcrun`, `adb`, `maestro`, `curl`, a browser of its own). When a task can't do what is
+  needed, change the task, so the developer gets it too.
+- **Maestro: the MCP server to look, the tasks to run.** To look at the web app (the `chromium` device), the iOS
+  simulator or the Android emulator, find a selector, or write and fix a flow step by step, use the Maestro MCP
+  server (`.mcp.json`: `list_devices`, `inspect_screen`, `take_screenshot`, `run`). To run flows, use the tasks:
+  `flows:*` and `test:*`. They cost no tokens per step and run the same every time; never step through a whole flow
+  with MCP.
+- **Same code, separate data.** An agent works in the developer's checkout: one code, and a change shows in both
+  their dev servers. Running, each has its own Vite mode, and so its own data (Void's `persistTo`), Vite cache
+  (`cacheDir`), port and devices: the developer `development` (`vp dev`, `vp run workspace`; port 5173, `.void/`,
+  the workspace's simulator and emulator), the agent `agent` (`vp dev --mode agent`, and `--mode agent` after any
+  task; port 5174, `.void/agent`, the test devices), the test runs `test` (port 4173, `.void/test`, emptied each
+  run). So an agent adds `--mode agent` to `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the
+  agent's and the tests' modes are always local (`VOID_REMOTE=0`, set by `vite.config.ts`).
+- **A change comes with its proof.** What the server answers gets a test in `src/app.test.tsx`; what the browser does
+  gets a Maestro flow in `tests/`; what the phone apps do gets one in `native/flows/`.
+- **Verify as a developer does, once.** While working: the dev server's hot refresh and `flows:*` against it. Before
+  a pull request: `vp run test:all`, one test run at a time. Never run again what passed, and never push to see
+  whether CI passes.
+
+## The lifecycle
+
+A change is done when every stage it touches is: not only the code.
+
+| Stage                | Commands                                                                                                                                   | Keep in step                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Set up               | `mise install`, `vp install`, `vp run setup` (the commit hook, mkcert, the devices)                                                        |                                                                                                                                                                                                        |
+| Develop              | the developer `vp run workspace`; an agent `vp dev --mode agent`                                                                           | A table: `db/schema.ts`, then `vp exec void db generate`, committed                                                                                                                                    |
+| Look and write flows | the Maestro MCP server                                                                                                                     | A `takeScreenshot` where each flow checks                                                                                                                                                              |
+| Test                 | `vp test`, `vp run flows:* --mode agent`, then `vp run test:all` (everything: what CI runs, then the phone apps' flows)                    | A test for each route, a flow for each behavior                                                                                                                                                        |
+| Commit               | the hook runs `vp staged`                                                                                                                  |                                                                                                                                                                                                        |
+| CI                   | `.github/workflows/check.yml` runs `vp run ci` on every pull request and on main: `vp check`, `vp test`, `vp build`, `vp run test:browser` | The phone apps' flows are a Mac's, never CI's: `vp run test:all` before a pull request, with what passed in its description                                                                            |
+| Deploy               | `vp run deploy`, only when the developer asks                                                                                              | `void.lock.json` committed; migrations applied by the deploy; `email.from` (`void.config.ts`) on a domain the account sends from                                                                       |
+| Maintain             | `vp update`, `mise upgrade`                                                                                                                | `hono` stays at the version `void` requires (one Hono); joemasilotti/bridge-components moves in three places at once (`package.json`, `native/ios/project.yml`, `native/android/app/build.gradle.kts`) |

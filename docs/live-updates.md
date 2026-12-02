@@ -73,7 +73,7 @@ ids and no templates. The cost is one request per open page.
 
 ## Check
 
-`vp run test:browser` checks this (`tests/live-updates.yaml`, [Testing](09-testing.md)). By hand: open the app in two browser windows that
+`vp run test:browser` checks this (`tests/live-updates.yaml`, [Testing](testing.md)). By hand: open the app in two browser windows that
 don't share cookies (one of them private), post a message in one, and it appears in the other, once.
 
 ## When it does not work

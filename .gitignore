@@ -3,3 +3,7 @@
 example/void.lock.json
 .playwright-mcp/
 .DS_Store
+
+# What the repository's tasks make (the guide's media, before they go on the release).
+.dev/
+node_modules/

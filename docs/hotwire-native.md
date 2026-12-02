@@ -42,7 +42,7 @@ https://native.hotwired.dev/reference/navigation
 ## Tabs
 
 The web app's top-level pages are in one list, [`src/views/nav.tsx`](../example/src/views/nav.tsx), which the navbar
-and dock are drawn from ([Pages](02-pages.md)). The apps show the same pages as native tabs, each with a navigation
+and dock are drawn from ([Pages](pages.md)). The apps show the same pages as native tabs, each with a navigation
 stack of its own, so going back in one tab never leaves it:
 
 | | iOS | Android |
@@ -106,7 +106,7 @@ whose licence forbids a public repository: not in this one. Its version 0.14.0 t
 and declares Android 1.2 and 1.3; the example's Android app has 1.4.1, which Gradle takes and the flows check. Its
 Android library needs `compileSdk` 36.
 
-A component can also answer. The `passkey` component ([Signing in](12-sign-in.md)) sends the passkey options it
+A component can also answer. The `passkey` component ([Signing in](sign-in.md)) sends the passkey options it
 fetched from the server, the app asks the system for the passkey, and replies with it, which the web half posts back.
 In a browser the same controller uses WebAuthn itself. Neither the bridge nor the library has TypeScript types, so
 the example declares what it uses in `src/hotwire-native-bridge.d.ts` and `src/bridge-components.d.ts`.
@@ -179,11 +179,11 @@ emulator.
 ```sh
 vp run test:ios
 vp run test:android
-vp run test:all          # the server, the browser, iOS and Android
+vp run test:all          # everything: what CI runs, then iOS and Android
 ```
 
 build the web app in Vite's test mode and serve it, with data of its own (the browser flows' server,
-[Testing](09-testing.md#tests-in-a-real-browser)),
+[Testing](testing.md#tests-in-a-real-browser)),
 install each app pointed at it, and run the [Maestro](https://maestro.dev) flows in
 [`native/flows/`](../example/native/flows) on it, one set of flows for both. They open the app, check that the native
 top bar shows the page's title and the web navbar is gone, switch tabs, tap the native "New" button, send a message
@@ -197,9 +197,9 @@ prompt, which shows only in an app installed from it, and the toast's text, whic
 (iOS draws it over the window, Android's system draws it): the flow takes its screenshot at once, while it shows.
 
 The tests have devices of their own, which `vp run setup` makes: the "Hotwire Test" simulator and the "hotwire-test"
-emulator, each in a window of its own, to watch (CI's runs the emulator without one: `EMULATOR_FLAGS` in
-`.github/workflows/native.yml`). A test run starts them, and stops them when it ends. Your workspace's apps, devices
-and data are never touched, so the tests can run while you work. The tests' emulator shows no error dialogs: a cold
+emulator, each in a window of its own, to watch. A test run starts them, and stops them when it ends. Your workspace's
+apps, devices and data are never touched, so the tests can run while you work. They run on a Mac, never in CI
+([Testing](testing.md#in-ci)). The tests' emulator shows no error dialogs: a cold
 boot on a busy Mac can leave "System UI isn't responding" over the app, which no flow gets past.
 
 While you work on a flow, skip the build: with the workspace running, run the flows on its apps as they are, against
@@ -214,8 +214,7 @@ vp run flows:ios send-message --watch    # again whenever the flow file is saved
 A new device shows what a well-used one hides: its keyboard drops the first letters typed while it first opens,
 so `send-message.yaml` types inside a `retry` that checks the field holds the whole text.
 
-When a flow fails, its screenshots and the screen's elements for each step are in `.dev/maestro/` (CI keeps
-them as an artifact).
+When a flow fails, its screenshots and the screen's elements for each step are in `.dev/maestro/`.
 `maestro studio` shows the running app's elements, to write a step against.
 
 ## Check, without the apps
@@ -227,4 +226,4 @@ curl -i -A 'Hotwire Native iOS;' -X POST --data-urlencode body=hi -d standalone=
 curl localhost:5173/configurations/ios_v1.json
 ```
 
-`vp test` checks the first two ([Testing](09-testing.md)).
+`vp test` checks the first two ([Testing](testing.md)).

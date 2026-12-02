@@ -26,7 +26,7 @@ function answering(answer: string, command: string, args: Array<string>): Promis
 /** On Linux, Chromium reads trusted CAs from the NSS database in ~/.pki/nssdb, which only exists once Chrome has run,
  * and mkcert skips the browsers without it ("no Firefox and/or Chrome/Chromium security databases found"). So it is
  * made first, with certutil (libnss3-tools). A Mac's browsers read the system's store. TRUST_STORES, mkcert's own
- * setting, limits the stores (system, java, nss; all it finds by default): the phone apps' CI jobs need only Java's. */
+ * setting, limits the stores (system, java, nss; all it finds by default). */
 async function setupCerts(): Promise<void> {
   const nssdb = join(homedir(), ".pki", "nssdb");
   const stores = process.env.TRUST_STORES?.split(",");

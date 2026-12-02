@@ -1,5 +1,5 @@
 # Turbo Drive follows the links, to About and back to the messages. That it swapped the page rather than
-# reloading it shows nowhere on the page: check that by hand (docs/02-pages.md).
+# reloading it shows nowhere on the page: check that by hand (docs/pages.md).
 url: ${APP_URL}
 name: Following links shows each page
 ---

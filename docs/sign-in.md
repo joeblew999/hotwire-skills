@@ -2,13 +2,13 @@
 
 No passwords: a code by email, or a passkey. Both come from [Better Auth](https://www.better-auth.com), which Void
 sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, the session cookie), and which
-[`auth.ts`](../example/auth.ts) configures. The pages are Turbo forms, like any other ([Forms](03-forms.md)).
+[`auth.ts`](../example/auth.ts) configures. The pages are Turbo forms, like any other ([Forms](forms.md)).
 
 | Part | Where |
 |---|---|
 | Email codes and passkeys on, passwords off | [`auth.ts`](../example/auth.ts): Better Auth's `emailOTP` and `passkey` plugins |
 | Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
-| The forms and the passkey list | [`src/app.tsx`](../example/src/app.tsx) (`/account…`, `/login`), [`src/views/account.tsx`](../example/src/views/account.tsx) |
+| The forms and the passkey list | [`src/account.tsx`](../example/src/account.tsx) (`/account…`, `/login`), a router of its own that `src/app.tsx` mounts, [`src/views/account.tsx`](../example/src/views/account.tsx) |
 | Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
 | Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
 | The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
@@ -21,7 +21,7 @@ a wrong one answers `422` and Better Auth's message ("Invalid OTP", then "Too ma
 one redirects where the form said. The database keeps a hash of the code, never the code.
 
 Both forms call Better Auth's own routes, `/api/auth/email-otp/send-verification-otp` and `/api/auth/sign-in/email-otp`,
-through `getAuth(c).handler` (`authRoute` in `src/app.tsx`), and pass on the session cookie the sign-in sets. Deployed,
+through `getAuth(c).handler` (`authRoute` in `src/account.tsx`), and pass on the session cookie the sign-in sets. Deployed,
 those routes limit each client IP, to 3 codes and 3 tries a minute (the `emailOTP` plugin's); a call to `getAuth(c).api`
 skips the limit, and anyone could have the app send codes to any address without end.
 
@@ -48,7 +48,7 @@ The code goes out through `sendEmail` from `void/email`, in [`src/email.ts`](../
   (`Email inbox: http://localhost:5173/__void/inbox?token=…`). Open it with `https://`, which the example's dev
   server speaks, to read the code. The sender is `email.from` from `void.config.ts`.
 - **Deployed** to your own Cloudflare account, it is sent from that address, which must be on a domain the account
-  can send from ([Deploying](10-deploying.md#email-and-passkeys)).
+  can send from ([Deploying](deploying.md#email-and-passkeys)).
 
 Void turns email on because a file it scans imports `void/email`: `src/`, `routes/`, `middleware/` and a few others,
 but not `auth.ts`, at the root. So the sending lives in `src/email.ts`, and `auth.ts` loads it inside the hook with
@@ -69,7 +69,7 @@ Auth in the web view, where the session cookie is; the native half asks the syst
 The account's passkeys can be renamed in place (a Turbo Frame) and removed. One that another device removed first is
 dropped from the page, as that device's broadcast would have done, instead of failing. Each change is also broadcast
 to the user's own live topic, `user:<id>`, which [`src/live.ts`](../example/src/live.ts) lets only that user follow, so
-their other open pages and apps update ([Live updates](05-live-updates.md)).
+their other open pages and apps update ([Live updates](live-updates.md)).
 
 Void ties a live connection to whoever opened it, and only they can change what it follows. A page keeps its one
 connection across Turbo visits, so one opened signed out can't follow `user:<id>` after signing in. The layout says
@@ -89,7 +89,7 @@ signs out; [`native/flows/otp-sign-in.yaml`](../example/native/flows/otp-sign-in
 Account tab of both apps. Both read the code where you would, in Void's inbox:
 [`tests/otp.js`](../example/tests/otp.js) gets the inbox with Void's token (`.void/dev-trigger-token`, which the
 tasks pass to Maestro), and takes the newest code sent to the address. The test runs' server is a dev server for
-this reason ([Testing](09-testing.md)).
+this reason ([Testing](testing.md)).
 
 What the flows can't check: a passkey. Maestro can't give a browser an authenticator, and a passkey needs a domain
 the simulator and the emulator can tie to the app. Try a passkey in a browser by hand. In the apps it needs a
