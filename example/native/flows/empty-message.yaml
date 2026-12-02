@@ -1,0 +1,10 @@
+# An empty message gets its error in the modal (the server answers 422 with the form).
+appId: ${APP_ID}
+name: An empty message shows its error
+---
+- launchApp:
+    clearState: true
+- tapOn: "New"
+- assertVisible: "New message"
+- tapOn: "Send"
+- assertVisible: "Write something first."

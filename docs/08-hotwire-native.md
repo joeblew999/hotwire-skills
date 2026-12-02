@@ -32,7 +32,8 @@ builds use them. Changing the server's copy changes installed apps, with no rele
 An app is redirected to `/refresh_historical_location` instead: it closes the modal and reloads the screen
 under it, without ever showing that page. That is `refreshOrRedirect(c, "/")`. The apps also understand
 `/recede_historical_location` (go back) and `/resume_historical_location` (close the modal and do nothing
-else). The router answers all three with an empty page.
+else). The router answers all three with a few words of HTML: Turbo follows a form's redirect only to an HTML
+page, so an empty or plain-text answer leaves the modal open.
 
 Reference: https://native.hotwired.dev/reference/path-configuration and
 https://native.hotwired.dev/reference/navigation
@@ -60,21 +61,52 @@ The native halves are written in the apps
 The bridge library has no TypeScript types, so the example declares what it uses in
 `src/hotwire-native-bridge.d.ts`.
 
-## Building the apps
+## Running the apps
 
-Follow the getting-started guides for [iOS](https://native.hotwired.dev/ios/getting-started) (Xcode, the
-`hotwire-native-ios` Swift package) and [Android](https://native.hotwired.dev/android/getting-started) (Android
-Studio, `dev.hotwire:core` and `dev.hotwire:navigation-fragments`). Set the start location to your server:
+Both apps are in [`example/native/`](../example/native), and one command builds and runs each, on a Mac. Run
+these in the app's directory, where its `mise.toml` is.
 
-| Server | URL |
-|---|---|
-| Deployed | The `*.workers.dev` URL from `void deploy`, or your domain |
-| Dev server, iOS simulator | `http://localhost:5173` |
-| Dev server, Android emulator | `http://10.0.2.2:5173` (allow cleartext HTTP in the debug build) |
-| Dev server, a phone on your network | `npm run dev -- --host`, then your computer's address |
+```sh
+mise install            # once: Node, Java, XcodeGen, Maestro, Android's command-line tools (from mise.toml)
+mise run setup          # once: npm packages, Chromium, the iOS simulator, the Android SDK and emulator (a few GB)
+mise run ios            # build the iOS app and run it in the simulator, against the dev server
+mise run android        # build the Android app and run it in the emulator, against the dev server
+```
 
-Load the path configuration from both a file bundled in the app and the server
-(`/configurations/ios_v1.json`), so the app starts offline and still takes changes from the server.
+You need [mise](https://mise.jdx.dev) and Xcode (from the App Store, opened once). Everything else is installed by
+those two commands. `mise run setup:android` accepts the Android SDK licenses for the packages it installs.
+
+`mise run ios` and `mise run android` start the dev server if it is not running. To run the apps against a deployed
+app instead, give its address: `HOTWIRE_URL=https://my-app.example.workers.dev mise run ios`.
+
+| | iOS | Android |
+|---|---|---|
+| The project | `native/ios/project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes the Xcode project from it, so none is kept | `native/android/`: a Gradle project, with its wrapper |
+| The app | `App/AppDelegate.swift`, `App/SceneDelegate.swift` | `ExampleApplication.kt`, `MainActivity.kt` |
+| The bridge component | `App/ButtonComponent.swift` | `ButtonComponent.kt` |
+| The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
+| The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |
+| The dev server, from the device | `http://localhost:5173` | `http://10.0.2.2:5173` (debug builds allow plain http) |
+
+Both apps have the same identifier, `dev.hotwireskills.example`. Neither needs signing to run in the simulator or the
+emulator.
+
+## Testing the apps
+
+```sh
+mise run test:ios
+mise run test:android
+mise run test            # web, iOS and Android
+```
+
+run the [Maestro](https://maestro.dev) flows in [`native/flows/`](../example/native/flows) on each app, one set of
+flows for both. They open the app, check that the native top bar shows the page's title and the web navbar is gone,
+tap the native "New" button that the bridge component asked for, send a message from the modal the path
+configuration opens, and check that the modal closes and the message is listed. Another flow checks that an empty
+message gets its error.
+
+When a flow fails, Maestro keeps the screenshots and the screen's elements for each step in `~/.maestro/tests/`.
+`maestro studio` shows the running app's elements, to write a step against.
 
 ## Check, without the apps
 

@@ -34,6 +34,9 @@ Rename the app in `package.json` (`"name"`). That name becomes the Worker's name
 `vp` is Vite+'s command and is installed in the project, so run it through `npx vp` or the `npm run`
 scripts.
 
+The phone apps have commands of their own, run with [mise](https://mise.jdx.dev) from the app's `mise.toml`:
+`mise run ios`, `mise run android`, and `mise run test` for every test ([Hotwire Native](08-hotwire-native.md)).
+
 ## What is where
 
 ```
@@ -50,6 +53,8 @@ src/
   messages.ts          the example's data (Workers KV)
   app.test.tsx         the server tests
 tests/                 the browser tests, and the dev server they run against
+native/                the iOS and Android apps, their Maestro flows, and the scripts that run them
+mise.toml              the tools (Node, Java, XcodeGen, Maestro, Android's) and the commands for the apps
 routes/live.ts         the live stream's endpoint
 public/                static files, served as they are (path configurations, favicon)
 vite.config.ts         Vite+ and Void configuration

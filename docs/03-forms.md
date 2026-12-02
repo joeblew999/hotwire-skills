@@ -29,7 +29,7 @@ app.post("/messages", async (c) => {
 
   const message = await createMessage(body);
   // … broadcast it (see Live updates), then:
-  if (inline) return streamResponse(c, <>{append}{newForm}</>);
+  if (inline) return streamResponse(c, <>{prepend}{newForm}</>);
   return refreshOrRedirect(c, "/");
 });
 ```
@@ -44,7 +44,7 @@ When Turbo submits a form, its `Accept` header includes `text/vnd.turbo-stream.h
 content type, Turbo applies each `<turbo-stream>` element in the answer instead of navigating:
 
 ```html
-<turbo-stream action="append" target="messages">
+<turbo-stream action="prepend" target="messages">
   <template><li id="message_42">…</li></template>
 </turbo-stream>
 <turbo-stream action="replace" target="message_form">

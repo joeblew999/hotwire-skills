@@ -85,19 +85,19 @@ describe("pages", () => {
 });
 
 describe("the inline form (Turbo Streams)", () => {
-  it("appends the message, replaces the form, and broadcasts the append", async () => {
+  it("prepends the message, replaces the form, and broadcasts the prepend", async () => {
     const response = await post({ body: "hello" }, { Accept: `${TURBO_STREAM}, text/html` });
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain(TURBO_STREAM);
     const streams = await response.text();
     expect(streams).toMatch(
-      /^<turbo-stream action="append" target="messages"><template><li id="message_/,
+      /^<turbo-stream action="prepend" target="messages"><template><li id="message_/,
     );
     expect(streams).toContain('<turbo-stream action="replace" target="message_form">');
 
     expect(state.published).toHaveLength(1);
     expect(state.published[0].topic).toBe("messages");
-    expect(String(state.published[0].payload)).toContain('<turbo-stream action="append"');
+    expect(String(state.published[0].payload)).toContain('<turbo-stream action="prepend"');
   });
 
   it("answers an empty message with 422 and the form with its error", async () => {
@@ -130,11 +130,12 @@ describe("the form on its own page (redirects)", () => {
     expect(html).toContain("Write something first.");
   });
 
-  it("answers the historical locations with an empty 200", async () => {
+  it("answers the historical locations with HTML, which Turbo needs to follow the redirect", async () => {
     for (const action of ["recede", "resume", "refresh"]) {
       const response = await app.request(`/${action}_historical_location`, {}, env);
       expect(response.status).toBe(200);
-      expect(await response.text()).toBe("");
+      expect(response.headers.get("Content-Type")).toContain("text/html");
+      expect(await response.text()).not.toBe("");
     }
   });
 });

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @plugin "daisyui";
+/* The phone apps' builds hold HTML of their own; they are not the web app's. */
+@source not "../native";
 
 /* In the phone apps, a bridge component the app supports draws the control natively: hide the web one. */
 [data-bridge-components~="button"] [data-controller~="bridge--button"] {

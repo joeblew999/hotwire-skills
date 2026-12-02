@@ -1,6 +1,6 @@
 {
   "name": "hotwire-native",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hotwire Native iOS and Android apps around a Turbo web app: path configuration, native-aware redirects, bridge components (Stimulus web half, Swift and Kotlin halves), running the apps against the server.",
   "author": { "name": "joeblew999" },
   "homepage": "https://github.com/joeblew999/hotwire-skills",

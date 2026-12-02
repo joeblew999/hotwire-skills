@@ -8,8 +8,8 @@ runs [`src/app.test.tsx`](../example/src/app.test.tsx) with Vitest (through `vp 
 own router what the server owes Turbo and the phone apps:
 
 - Pages render the document, with the bundle's tags tracked in `<head>`, and leave out the navbar in the apps.
-- The inline form answers with `text/vnd.turbo-stream.html`, appends the message, replaces the form, and
-  broadcasts the append. An empty message gets `422`.
+- The inline form answers with `text/vnd.turbo-stream.html`, puts the message first, replaces the form, and
+  broadcasts it. An empty message gets `422`.
 - The standalone form redirects with `303`, to `/` in a browser and to `/refresh_historical_location` in the
   apps. An empty message renders the page with `422`.
 - A frame request gets the frame alone, and a plain visit gets the whole page.

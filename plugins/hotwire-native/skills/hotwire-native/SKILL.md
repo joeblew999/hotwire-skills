@@ -30,7 +30,7 @@ for the web.
 | Telling the apps apart | Their user agent contains `Hotwire Native` (legacy apps: `Turbo Native`), then `iOS` or `Android`, then `bridge-components: [button form …]` | `isNative(c)`: `/(Turbo\|Hotwire) Native/` |
 | The top bar | The apps title each screen with the page's `<title>` and draw their own back button. Leave out the web navbar when `isNative(c)` | `Layout` renders no `<nav>` for the apps |
 | Navigation rules | Path configuration JSON at a versioned URL per platform: `/configurations/ios_v1.json`, `/configurations/android_v1.json`. Keep old versions served for old app builds; a breaking change is a new `_v2` file | `public/configurations/*.json` |
-| Closing a modal or going back after a form | Redirect to `/recede_historical_location` (pop the screen or dismiss the modal), `/refresh_historical_location` (pop or dismiss, then reload the screen below) or `/resume_historical_location` (dismiss and do nothing more). The apps (1.2+) act on the redirect and never show the page. A browser gets the ordinary redirect | `refreshOrRedirect(c, "/")`, and the three paths answer an empty `200` |
+| Closing a modal or going back after a form | Redirect to `/recede_historical_location` (pop the screen or dismiss the modal), `/refresh_historical_location` (pop or dismiss, then reload the screen below) or `/resume_historical_location` (dismiss and do nothing more). The apps (1.2+) act on the redirect and never show the page. A browser gets the ordinary redirect. **The three paths answer with a few words of HTML** (turbo-rails: "Going back…"): Turbo follows a form's redirect only to HTML, so an empty or `text/plain` answer leaves the modal open | `refreshOrRedirect(c, "/")`, and the three paths answer `c.html("Refreshing…")` and so on |
 | Forms that open as a modal | A page of its own (`/messages/new`), with the path rule `"/new$"` set to `"context": "modal"`. After it, redirect (never stream) | `NewMessage`, the `standalone` field |
 
 ## Path configuration
@@ -103,7 +103,30 @@ export default class extends BridgeComponent<HTMLElement> {
 - Message data crosses to Swift and Kotlin as JSON. Change the web and native halves of a message
   together, because a field that only one side knows is dropped silently.
 
-## Running the apps against the server
+## The apps in this repo (a Mac)
+
+[`example/native/`](https://github.com/joeblew999/hotwire-skills/tree/main/example/native) has both apps as text,
+built and run by mise tasks (the app's own `example/mise.toml` pins Node, Java 21, XcodeGen, Maestro and
+Android's command-line tools, so an app copied from the example has them too):
+
+| Command | Does |
+|---|---|
+| `mise install`, `mise run setup` | The tools; then npm packages, Chromium, the iOS simulator, the Android SDK packages and the `hotwire` emulator |
+| `mise run ios` / `mise run android` | Start the dev server if needed, build (`xcodegen generate` + `xcodebuild`; `./gradlew installDebug`), install, launch. `HOTWIRE_URL=…` for a deployed server |
+| `mise run test:ios` / `mise run test:android` | The same, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`) |
+
+- iOS: `native/ios/project.yml` (XcodeGen; no Xcode project kept), the address is the `HOTWIRE_URL` build setting
+  read from Info.plist, `NSAllowsLocalNetworking` for the dev server, and the bundled path configuration is
+  `public/configurations/ios_v1.json` itself (a resource in project.yml).
+- Android: `native/android/` (Gradle, wrapper kept), the address is `-Photwire.url` (a `BuildConfig` field), debug
+  builds allow cleartext http, `Hotwire.registerFragmentDestinations(HotwireWebFragment::class,
+  HotwireWebBottomSheetFragment::class)`, and the assets directory is the server's `public/`.
+- Maestro: a step sees only what is on screen, so assert on what the page shows without scrolling (the example
+  lists the newest message first). A shell variable reaches a flow only through `-e` or a `MAESTRO_` prefix.
+- The dev server must not watch `native/` (`server.watch.ignored` in vite.config.ts; `@source not "../native"` for
+  Tailwind), or every native build reloads the apps' pages.
+
+## Running the apps against any server
 
 - The apps' start location (`Navigator(configuration: .init(name: "main", startLocation: rootURL))` on iOS,
   and `NavigatorConfiguration(name = "main", startLocation = …, navigatorHostId = …)` in a `HotwireActivity`
