@@ -8,6 +8,3 @@ dist
 .env.*
 *.tsbuildinfo
 .DS_Store
-# Void records the deployer's account and resource ids here. Commit it in your own app; this example is
-# copied by others, whose deploys must make their own.
-void.lock.json

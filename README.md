@@ -1,16 +1,57 @@
 # hotwire-skills
 
-Claude Code plugins for building with [Hotwire](https://hotwired.dev): [Turbo](https://turbo.hotwired.dev),
-[Stimulus](https://stimulus.hotwired.dev) and [Hotwire Native](https://native.hotwired.dev), on
+Build web apps, and their iOS and Android apps, with [Hotwire](https://hotwired.dev) on
 [Void](https://void.cloud) and [Vite+](https://viteplus.dev) on Cloudflare Workers, styled with
-[daisyUI](https://daisyui.com).
+[daisyUI](https://daisyui.com). The server renders HTML; [Turbo](https://turbo.hotwired.dev) and
+[Stimulus](https://stimulus.hotwired.dev) make it feel like an app; [Hotwire Native](https://native.hotwired.dev)
+puts the same pages in the phone apps.
 
-This repository is a plugin marketplace. It has four plugins of its own, and it lists the plugins of what the
-stack is built with from their owners' repositories, so they stay current.
+This repository has three things:
 
-## Install
+- **[A guide](docs/README.md)** that explains each part, from the first page to deploying.
+- **[An example app](example)** to start from, with tests and CI.
+- **Claude Code plugins** that hold the same rules for Claude, so you and Claude work from one guide.
 
-In Claude Code:
+## Start an app
+
+You need Node.js 24.22+ or 26.12+.
+
+```sh
+npx degit joeblew999/hotwire-skills/example my-app
+cd my-app
+npm install
+npm run dev        # http://localhost:5173
+```
+
+The app has pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, live updates
+to every open page, Stimulus controllers, daisyUI themes, and the Hotwire Native path configurations and a
+bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Runs the app locally on Cloudflare's runtime |
+| `npm test` | Tests what the server answers to Turbo and the phone apps |
+| `npx vp check` | Formatting and lint |
+| `npx tsc --noEmit` | Types |
+| `npm run build` | Production build |
+| `npx void deploy --platform cloudflare` | Deploys to your Cloudflare account |
+
+## The guide
+
+1. [Getting started](docs/01-getting-started.md)
+2. [Pages](docs/02-pages.md)
+3. [Forms](docs/03-forms.md)
+4. [Frames](docs/04-frames.md)
+5. [Live updates](docs/05-live-updates.md)
+6. [Stimulus](docs/06-stimulus.md)
+7. [Styling](docs/07-styling.md)
+8. [Hotwire Native](docs/08-hotwire-native.md)
+9. [Testing](docs/09-testing.md)
+10. [Deploying](docs/10-deploying.md)
+
+## With Claude Code
+
+This repository is also a Claude Code plugin marketplace:
 
 ```
 /plugin marketplace add joeblew999/hotwire-skills
@@ -18,48 +59,32 @@ In Claude Code:
 ```
 
 `hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps.
-From a shell, use `claude plugin marketplace add joeblew999/hotwire-skills` and
-`claude plugin install hotwire@hotwire-skills`.
-
-## The plugins
+The skills hold the rules and point to the guide above.
 
 | Plugin | What it knows | From |
 |---|---|---|
-| `hotwire` | A Hotwire app on Void: where each page, form, frame, stream, broadcast and controller goes, and the commands | here |
+| `hotwire` | Where each page, form, frame, stream, broadcast, controller and test goes in a Void app | here |
 | `turbo` | What the server owes Turbo Drive, forms, Frames, Streams and page refreshes, and why each breaks. Any backend | here |
 | `stimulus` | Controllers that survive Turbo, registered with Vite, written in TypeScript | here |
 | `hotwire-native` | iOS and Android apps: path configuration, native-aware redirects, bridge components | here |
-| `void` | Void's CLI, routes, D1, KV, live streams, auth and deploy, with the docs for its version | [`void` on npm](https://www.npmjs.com/package/void) (voidzero-dev) |
+| `void` | Void's CLI, routes, D1, KV, live streams, auth and deploy, with the docs for its version | [`void` on npm](https://www.npmjs.com/package/void) |
 | `daisyui` | daisyUI's components, colors and themes | [saadeghi/daisyui](https://github.com/saadeghi/daisyui) |
-| `cloudflare` | The Workers platform under Void, plus Cloudflare's MCP server | [cloudflare/skills](https://github.com/cloudflare/skills) |
+| `cloudflare` | The Workers platform under Void, and Cloudflare's MCP server | [cloudflare/skills](https://github.com/cloudflare/skills) |
 | `hotwire-club-skills` | Community: Hotwire Club's patterns | [TheHotwireClub/hotwire_club-skills](https://github.com/TheHotwireClub/hotwire_club-skills) |
 | `better-stimulus` | Community: betterstimulus.com's practices | [maquina-app/rails-claude-code](https://github.com/maquina-app/rails-claude-code/tree/main/better-stimulus) |
 
-Vite+ publishes no Claude plugin, so the `hotwire` skill points to its docs for agents,
-https://viteplus.dev/llms-full.txt. If you already installed daisyUI's plugin
-from its own marketplace, skip `daisyui@hotwire-skills` so its skill does not load twice.
+The plugins of what the stack is built with come from their owners, so they stay current. If you already have
+daisyUI's or Cloudflare's plugin from their own marketplaces, skip ours so their skills don't load twice.
 
-## The example
-
-[`example/`](example) is the smallest complete app, and every rule in the skills has been run there. It has
-pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, a live broadcast to every
-open page through `void/live`, Stimulus controllers, daisyUI themes, and the Hotwire Native path
-configurations and a bridge component. It has been deployed to Cloudflare and checked there, broadcasts
-included, then taken down.
-
-```sh
-cd example
-npm install
-npm run dev        # http://localhost:5173
-npx vp check       # format, lint
-npm run build
-npx void deploy --platform cloudflare   # to your Cloudflare account
-```
-
-## Layout
+## Contributing
 
 ```
-.claude-plugin/marketplace.json   the marketplace: this repo's plugins and the owners' ones
+docs/                             the guide
+example/                          the app the guide and the skills describe
 plugins/<name>/                   a plugin: .claude-plugin/plugin.json and skills/<name>/SKILL.md
-example/                          the app the skills describe
+.claude-plugin/marketplace.json   the marketplace
+.github/workflows/check.yml       CI: the example's checks, tests and build; plugin validation
 ```
+
+A change to how something works changes the example, its test, the guide page and the skill together. See
+[AGENTS.md](AGENTS.md) for the rules and the checks.

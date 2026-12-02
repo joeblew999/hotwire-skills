@@ -98,7 +98,8 @@ In a Void app: `acceptsStream(c)`, `streamResponse(c, streams, 200 | 422)`, `fra
 ## Page refreshes
 
 `<meta name="turbo-refresh-method" content="morph">` and `<meta name="turbo-refresh-scroll"
-content="preserve">` make a refresh keep scroll position, focus and form state. Exclude an element from
+content="preserve">` make a refresh change only what changed and keep the scroll position. Only the
+focused field keeps what was typed in it; every other field goes back to the server's HTML. Exclude an element from
 morphing with `data-turbo-permanent`, or decide per element in `turbo:before-morph-element`. A Stimulus
 controller whose element is morphed stays connected, so react to changed values in `…ValueChanged`
 callbacks (stimulus skill).

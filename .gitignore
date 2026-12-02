@@ -1,0 +1,5 @@
+# Void records the deployer's account and resource ids in void.lock.json. An app commits it; this
+# example is copied by others, whose deploys make their own.
+example/void.lock.json
+.playwright-mcp/
+.DS_Store

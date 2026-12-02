@@ -1,0 +1,38 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  example:
+    name: example app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: example
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: example/.node-version
+          cache: npm
+          cache-dependency-path: example/package-lock.json
+      - run: npm ci
+      - run: npx vp check
+      - run: npx tsc --noEmit
+      - run: npx vp test
+      - run: npx vp build
+
+  plugins:
+    name: marketplace and plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: example/.node-version
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate .
+      - run: for plugin in plugins/*; do claude plugin validate "$plugin" || exit 1; done
