@@ -31,6 +31,13 @@ jobs:
         working-directory: example
       - run: vp run setup:ios
         working-directory: example
+      # mkcert's CA in Java's store, for Maestro: the sign-in flow's script reads the code from Void's inbox over
+      # https (tests/otp.js). The simulator trusts the CA by itself, and the system's store asks for a password, which
+      # a runner can't give.
+      - run: vp run setup:certs
+        working-directory: example
+        env:
+          TRUST_STORES: java
       - run: vp run test:ios
         working-directory: example
       - uses: actions/upload-artifact@v7
@@ -59,6 +66,11 @@ jobs:
         working-directory: example
       - run: vp run setup:android
         working-directory: example
+      # mkcert's CA in Java's store, for Maestro, as on iOS; the app trusts it by itself (network_security_config).
+      - run: vp run setup:certs
+        working-directory: example
+        env:
+          TRUST_STORES: java
       - run: vp run test:android
         working-directory: example
       - uses: actions/upload-artifact@v7

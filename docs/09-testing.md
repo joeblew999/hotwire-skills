@@ -124,5 +124,7 @@ the next port, where the apps would not find it. Void's local database commands 
 [`.github/workflows/check.yml`](../.github/workflows/check.yml) runs the same commands as a Mac on every pull request:
 mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro and mkcert), then `vp install
 --frozen-lockfile`, `vp check`, `vp test`, `vp build`, `vp run setup:certs` and `vp run test:browser`. It also validates
-the Claude Code plugins. The phone apps' flows run in `native.yml`, on a macOS runner for iOS; run `vp run test:all`
-before a pull request that changes them.
+the Claude Code plugins. The phone apps' flows run in `native.yml`, on a macOS runner for iOS and a Linux one for
+Android: `vp run setup:ios` or `setup:android`, `vp run setup:certs` with `TRUST_STORES=java` (Maestro's Java reads
+the inbox over https; the apps trust the CA by themselves, and a runner can't give the password the Mac's system store
+asks for), then `vp run test:ios` or `test:android`. Run `vp run test:all` before a pull request that changes them.
