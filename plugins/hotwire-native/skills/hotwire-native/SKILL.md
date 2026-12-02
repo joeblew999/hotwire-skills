@@ -50,9 +50,11 @@ for the web.
 - `context` is `default` or `modal`. `presentation` is `default`, `push`, `pop`, `replace`, `replace_root`,
   `clear_all`, `refresh` or `none`. The navigation reference has a table of what each combination does in
   each state.
-- **Android needs `uri` on every rule**: `"hotwire://fragment/web"` for web screens and
-  `"hotwire://fragment/web/modal/sheet"` for a modal sheet, or the `uri` of a native destination
-  (`@HotwireDestinationDeepLink`). iOS has `view_controller` (native screens), and `modal_style`
+- **Android needs `uri` on every rule**: `"hotwire://fragment/web"` for web screens (with `"context":
+  "modal"`, a full-screen modal, as on iOS), `"hotwire://fragment/web/modal/sheet"` for a bottom sheet, or
+  the `uri` of a native destination (`@HotwireDestinationDeepLink`). A bottom sheet leaves the page behind it
+  on screen and in the accessibility tree, so its fields need labels of their own, and UI tests can reach
+  the page behind. iOS has `view_controller` (native screens), and `modal_style`
   (`large`, `medium`, `full`, `page_sheet`, `form_sheet`).
 - `settings` is free-form app configuration, such as feature flags, that the apps read.
 - The apps bundle a copy of the file and load the server's copy after it:
@@ -123,6 +125,10 @@ Android's command-line tools, so an app copied from the example has them too):
   HotwireWebBottomSheetFragment::class)`, and the assets directory is the server's `public/`.
 - Maestro: a step sees only what is on screen, so assert on what the page shows without scrolling (the example
   lists the newest message first). A shell variable reaches a flow only through `-e` or a `MAESTRO_` prefix.
+  Start each flow with `extendedWaitUntil` on the first screen (a cold CI device is slow), and wait for a
+  form's button before using it (Android's web view fills its accessibility tree after the page). Tap the
+  submit button rather than pressing Enter, which Android can deliver to the page under a closing modal.
+  The `--test` runs serve the production build (`vp build` + `vp preview` on 4173), not the dev server.
 - The dev server must not watch `native/` (`server.watch.ignored` in vite.config.ts; `@source not "../native"` for
   Tailwind), or every native build reloads the apps' pages.
 

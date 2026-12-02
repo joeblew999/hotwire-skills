@@ -16,8 +16,12 @@ name: Send a message from the native New button
 - tapOn: "New"
 # /messages/new opens as a modal (path configuration: "/new$" → modal).
 - assertVisible: "New message"
+# The form, once the web view has given it to the accessibility tree (Android's can lag behind the page).
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000
 - evalScript: ${output.text = 'From the app ' + Date.now()}
-- tapOn: "Message"
+- tapOn: "Message text"
 - inputText: ${output.text}
 - tapOn: "Send"
 # The server redirects the app to /refresh_historical_location: the modal closes, the list reloads.

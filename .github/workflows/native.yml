@@ -28,6 +28,11 @@ jobs:
         working-directory: example
       - run: mise run test:ios
         working-directory: example
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-ios
+          path: example/native/.maestro
 
   android:
     runs-on: ubuntu-latest
@@ -50,3 +55,8 @@ jobs:
         working-directory: example
       - run: mise run test:android
         working-directory: example
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-android
+          path: example/native/.maestro

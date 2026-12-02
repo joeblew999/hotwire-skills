@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Builds the Android app, and runs it in the emulator ($ANDROID_AVD) against HOTWIRE_URL (the dev server by
-# default, which the emulator reaches at 10.0.2.2). With --test, runs the Maestro flows (native/flows) on it.
+# default, which the emulator reaches at 10.0.2.2). With --test, runs the Maestro flows (native/flows) on it
+# instead, against the production build.
 source "$(dirname "$0")/lib.sh"
 TEST="${1:-}"
 
-if [[ -z "${HOTWIRE_URL:-}" ]]; then
-  ensure_dev_server "$([[ "$TEST" == "--test" ]] && echo stop_after)"
+if [[ -n "${HOTWIRE_URL:-}" ]]; then
+  URL="$HOTWIRE_URL"
+elif [[ "$TEST" == "--test" ]]; then
+  start_test_server
+  URL="http://10.0.2.2:$TEST_PORT"
+else
+  ensure_dev_server
+  URL="http://10.0.2.2:5173"
 fi
-URL="${HOTWIRE_URL:-http://10.0.2.2:5173}"
 
 # The emulator: the one running, or $ANDROID_AVD started now.
 if ! adb devices | awk '/^emulator-/{f=1} END{exit !f}'; then
@@ -22,9 +28,11 @@ SERIAL="$(adb devices | awk '/^emulator-/ && !found { print $1; found = 1 }')"
 
 cd "$NATIVE_DIR/android"
 ./gradlew --quiet installDebug -Photwire.url="$URL"
-adb -s "$SERIAL" shell am start -n "$APP_ID/.MainActivity" >/dev/null
-echo "The Android app is running in the emulator, against $URL"
 
 if [[ "$TEST" == "--test" ]]; then
-  maestro test -e APP_ID="$APP_ID" --device "$SERIAL" "$NATIVE_DIR/flows"
+  # Each flow launches the app itself, from a clean state.
+  run_flows "$SERIAL"
+else
+  adb -s "$SERIAL" shell am start -n "$APP_ID/.MainActivity" >/dev/null
+  echo "The Android app is running in the emulator, against $URL"
 fi

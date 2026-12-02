@@ -24,8 +24,9 @@ how to open them. The example serves them as static files from `public/configura
 ```
 
 So `/messages/new` opens as a modal. Later rules override earlier ones. Android also needs a `uri` on each rule
-(`hotwire://fragment/web`, or `hotwire://fragment/web/modal/sheet` for a modal sheet); see the example's
-`android_v1.json`. Keep the file names versioned (`ios_v1.json`), and serve old versions for as long as old app
+(`hotwire://fragment/web`, which a `modal` context opens full screen, as on iOS; or
+`hotwire://fragment/web/modal/sheet` for a bottom sheet, which leaves the page behind it reachable); see the
+example's `android_v1.json`. Keep the file names versioned (`ios_v1.json`), and serve old versions for as long as old app
 builds use them. Changing the server's copy changes installed apps, with no release needed.
 
 **It closes modals after forms.** After the form on `/messages/new` succeeds, a browser is redirected to `/`.
@@ -99,13 +100,15 @@ mise run test:android
 mise run test            # web, iOS and Android
 ```
 
-run the [Maestro](https://maestro.dev) flows in [`native/flows/`](../example/native/flows) on each app, one set of
-flows for both. They open the app, check that the native top bar shows the page's title and the web navbar is gone,
+build the web app and serve the build (`vp preview`, port 4173), install each app pointed at it, and run the
+[Maestro](https://maestro.dev) flows in [`native/flows/`](../example/native/flows) on it, one set of flows for
+both. They open the app, check that the native top bar shows the page's title and the web navbar is gone,
 tap the native "New" button that the bridge component asked for, send a message from the modal the path
 configuration opens, and check that the modal closes and the message is listed. Another flow checks that an empty
 message gets its error.
 
-When a flow fails, Maestro keeps the screenshots and the screen's elements for each step in `~/.maestro/tests/`.
+When a flow fails, its screenshots and the screen's elements for each step are in `native/.maestro/` (CI keeps
+them as an artifact).
 `maestro studio` shows the running app's elements, to write a step against.
 
 ## Check, without the apps
