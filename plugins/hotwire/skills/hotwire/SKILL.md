@@ -83,14 +83,16 @@ file in `routes/`. Do not render a page from `routes/`, because it has no asset 
 | `npx tsc --noEmit` | Types |
 | `npm run build` (`vp build`) | The Worker and the hashed browser bundle in `.cloudflare/output/` |
 | `npm run preview` (`vp preview`) | Serves the production build locally |
-| `npx void deploy` | Builds, provisions the bindings the code uses (KV, D1, the live stream's Durable Object), applies migrations, deploys |
+| `npx void deploy --platform cloudflare` | The first deploy to your own account: builds, provisions the bindings the code uses (KV, D1, the live stream's Durable Object), applies migrations, deploys, and prints the `*.workers.dev` URL. Later deploys are `npx void deploy`. It writes `void.lock.json` (the resource ids): commit it |
+| `npx cf workers delete <name> --force`, `npx cf kv namespaces delete <id> --force` | Take a deployment down. Void has no command for it; `cf`, Cloudflare's CLI, comes with Void. The ids are in `void.lock.json` |
 
 Vite+ (`vp`) has no skill of its own. Its documentation for agents is https://viteplus.dev/llms-full.txt.
 
 ## A new app
 
 Copy `example/` (`git clone --depth 1 https://github.com/joeblew999/hotwire-skills && cp -r
-hotwire-skills/example my-app`), rename it in `package.json`, then `npm install`. To add Hotwire to an existing
+hotwire-skills/example my-app`), rename it in `package.json`, delete the `void.lock.json` line from its
+`.gitignore` (the example keeps it out because others copy it), then `npm install`. To add Hotwire to an existing
 Void app instead:
 
 1. Add the packages: `npm install @hotwired/turbo @hotwired/stimulus hono` and

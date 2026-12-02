@@ -20,6 +20,7 @@ export function Layout(props: { c: Context<Env>; title: string; children: Child 
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>{title}</title>
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
           {/* A page refresh (a redirect to the same page, a broadcast refresh) morphs, keeping scroll. */}
           <meta name="turbo-refresh-method" content="morph" />
           <meta name="turbo-refresh-scroll" content="preserve" />

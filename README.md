@@ -44,7 +44,8 @@ from its own marketplace, skip `daisyui@hotwire-skills` so its skill does not lo
 [`example/`](example) is the smallest complete app, and every rule in the skills has been run there. It has
 pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, a live broadcast to every
 open page through `void/live`, Stimulus controllers, daisyUI themes, and the Hotwire Native path
-configurations and a bridge component.
+configurations and a bridge component. It has been deployed to Cloudflare and checked there, broadcasts
+included, then taken down.
 
 ```sh
 cd example
@@ -52,7 +53,7 @@ npm install
 npm run dev        # http://localhost:5173
 npx vp check       # format, lint
 npm run build
-npx void deploy    # to your Cloudflare account
+npx void deploy --platform cloudflare   # to your Cloudflare account
 ```
 
 ## Layout
