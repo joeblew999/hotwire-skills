@@ -166,6 +166,9 @@ export default defineConfig(({ mode }) => {
       // reload its pages.
       watch: { ignored: ["**/native/**", "**/.dev/**"] },
     },
+    // The browser bundle's entry, which no index.html names (Void renders the pages): the dev server looks through it
+    // for the dependencies to bundle (Turbo, Stimulus, the bridge) as it starts, not when the first page asks for them.
+    environments: { client: { optimizeDeps: { entries: ["src/main.client.ts"] } } },
     // vp test: the router's answers, in Node, with Cloudflare's bindings mocked. What the browser does is checked by
     // the Maestro flows in tests/ (vp run test:browser).
     test: { include: ["src/**/*.test.{ts,tsx}"] },

@@ -6,6 +6,7 @@ import { get } from "node:https";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import type { ViteDevServer } from "vite-plus";
 
 export { sleep };
 
@@ -146,6 +147,7 @@ export async function startTestServer(): Promise<{
   const port = devPortOf("test");
   const url = `https://localhost:${port}`;
   await waitFor(url);
+  await buildClient(server);
   console.log(`Serving the app in test mode at ${url}`);
   return {
     port,
@@ -155,6 +157,29 @@ export async function startTestServer(): Promise<{
       rmSync(testLock, { force: true });
     },
   };
+}
+
+/** The browser's bundle, built before the flows open a page. A dev server builds each module the first time a browser
+ * asks for it, so the first flow would wait for all of them: on a slow CI runner, longer than it waits for its first
+ * screen (iOS showed a spinner, then "New" not visible). Every module the entry imports, down to the last, is built
+ * here first. A stylesheet's own imports are already in it: the files the module graph lists under app.css are the ones
+ * Tailwind scans for class names, server code among them, so the walk follows scripts' imports only. */
+async function buildClient(server: ViteDevServer): Promise<void> {
+  const client = server.environments.client;
+  const built = new Set<string>();
+  const build = async (url: string): Promise<void> => {
+    if (built.has(url)) {
+      return;
+    }
+    built.add(url);
+    await client.warmupRequest(url);
+    const module = await client.moduleGraph.getModuleByUrl(url);
+    if (module && !/\.css($|\?)/.test(module.url)) {
+      await Promise.all([...module.importedModules].map((imported) => build(imported.url)));
+    }
+  };
+  await build("/src/main.client.ts");
+  console.log(`Built the browser's ${built.size} modules`);
 }
 
 /** One test run at a time: they all serve on port 4173 and keep their data in .void/test. A second one stops here
