@@ -81,7 +81,7 @@ in `#notices` at the end of every page), which fades after a few seconds. The in
 short-lived cookie for the page it goes to (`leaveNotice` in [`src/app.tsx`](../example/src/app.tsx)), which takes it
 (`takeNotice`): shown once, and not to a Turbo prefetch of that page. It is `data-turbo-temporary`, so a page Turbo
 restores from its cache doesn't show it again. In the phone apps it is a native toast instead
-([Hotwire Native](08-hotwire-native.md#bridge-components)).
+([Hotwire Native](hotwire-native.md#bridge-components)).
 
 ## Seeing your own message
 
@@ -111,7 +111,7 @@ curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body= l
 ```
 
 The first returns `200` with `Content-Type: text/vnd.turbo-stream.html`, and the second returns `422`.
-`vp test` checks both ([Testing](09-testing.md)).
+`vp test` checks both ([Testing](testing.md)).
 
 ## When it does not work
 

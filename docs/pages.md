@@ -32,8 +32,8 @@ three things that Turbo depends on:
   tracked tag changes, which is what happens when you deploy a new version.
 - It sets `<meta name="turbo-refresh-method" content="morph">` and `<meta name="turbo-refresh-scroll"
   content="preserve">`, so that reloading the same page changes only what changed and keeps the scroll
-  position (see [Live updates](05-live-updates.md)).
-- It leaves out the web navbar and dock in the phone apps, which draw their own ([Hotwire Native](08-hotwire-native.md)).
+  position (see [Live updates](live-updates.md)).
+- It leaves out the web navbar and dock in the phone apps, which draw their own ([Hotwire Native](hotwire-native.md)).
 
 ## Navigation
 
@@ -43,7 +43,7 @@ The top-level pages are one list, in [`src/views/nav.tsx`](../example/src/views/
 |---|---|---|
 | A browser, wide | daisyUI's `navbar`, the pages in a `menu menu-horizontal` | `Navbar`, hidden below the `sm` breakpoint |
 | A browser, phone-sized | daisyUI's `dock`, a bar fixed to the bottom, an icon and a label each | `Dock`, shown only below `sm`; the viewport has `viewport-fit=cover` so it clears the iPhone's home bar |
-| The phone apps | Native tabs, each with its own stack | `SceneDelegate.swift` and `MainActivity.kt` ([Hotwire Native](08-hotwire-native.md#tabs)) |
+| The phone apps | Native tabs, each with its own stack | `SceneDelegate.swift` and `MainActivity.kt` ([Hotwire Native](hotwire-native.md#tabs)) |
 
 They are plain links, so Turbo Drive follows them like any other. The server marks the page the request is for:
 `menu-active` or `dock-active` shows it, and `aria-current="page"` says it. The bars are not
@@ -76,7 +76,7 @@ you:
 - **Scripts** belong in the bundle (`src/main.client.ts`), never inline in `<body>`, because a script in
   the body runs again on every page.
 - **Behavior** belongs in Stimulus controllers, which connect and disconnect as elements come and go. Code
-  in a `DOMContentLoaded` handler runs only once ([Stimulus](06-stimulus.md)).
+  in a `DOMContentLoaded` handler runs only once ([Stimulus](stimulus.md)).
 - **A link that must load normally** (a download, another site) gets `data-turbo="false"`.
 
 See the Turbo handbook: https://turbo.hotwired.dev/handbook/drive

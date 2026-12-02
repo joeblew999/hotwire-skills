@@ -264,30 +264,20 @@ export default defineConfig(({ mode }) => {
               "void.config.ts",
               "package-lock.json",
             ],
-            // Its screenshots, which a cache hit puts back for `vp run docs:sync`.
+            // Its screenshots, which a cache hit puts back.
             output: [".dev/maestro/web/**"],
           },
         },
         "test:ios": task("node tasks/ios.ts --test"),
         "test:android": task("node tasks/android.ts --test"),
-        // The guide's screenshots and videos (docs/11-flows.md), kept on the repository's "docs-media" release
-        // (tasks/docs.ts): every test, one run after another as they share the test build and its data, then their
-        // screenshots in .dev/docs-media/; each flow recorded; all of it uploaded; and every file the guide links on
-        // the release (CI runs docs:check).
-        "docs:sync": task("vp run test:all", "node tasks/docs.ts sync"),
-        "docs:videos": task("node tasks/docs.ts videos"),
-        "docs:publish": task(
-          "vp run docs:sync",
-          "vp run docs:videos",
-          "node tasks/docs.ts publish",
-        ),
-        "docs:check": task("node tasks/docs.ts check"),
-        "test:all": task(
-          "vp test run",
-          "vp run test:browser",
-          "vp run test:ios",
-          "vp run test:android",
-        ),
+        // A video of each phone flow (or the one named after it), in .dev/videos/ (tasks/record.ts).
+        record: task("node tasks/record.ts"),
+        // What CI runs (.github/workflows/check.yml), and the same here: the static check, the router's tests, the
+        // production build, and the browser's flows.
+        ci: task("vp check", "vp test run", "vp build", "vp run test:browser"),
+        // Everything, before a pull request: what CI runs, then the phone apps' flows, which only a Mac runs. One
+        // after another, as the test runs share the test server and its data.
+        "test:all": task("vp run ci", "vp run test:ios", "vp run test:android"),
       },
     },
   };

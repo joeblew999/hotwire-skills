@@ -1,5 +1,5 @@
 # Signing in with an email code in the apps, on the Account tab: the code comes from the email in Void's inbox
-# (tests/otp.js), as on the web. A passkey needs a real domain the app is tied to (docs/12-sign-in.md).
+# (tests/otp.js), as on the web. A passkey needs a real domain the app is tied to (docs/sign-in.md).
 appId: ${APP_ID}
 name: Sign in with an email code in the app
 ---

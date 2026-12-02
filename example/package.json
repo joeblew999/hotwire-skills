@@ -3,11 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
-    "preview": "vp preview",
-    "check": "vp check",
-    "test": "vp test",
     "deploy": "void deploy",
     "postinstall": "void prepare"
   },

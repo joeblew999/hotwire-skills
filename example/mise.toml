@@ -14,6 +14,4 @@ maestro = "cli-2.13.0"
 android-sdk = "22.0"
 # The dev server's certificate and its local CA.
 mkcert = "1.4.4"
-# GitHub's CLI: the guide's screenshots and videos go on a release (vp run docs:publish).
-gh = "2.106.0"
 

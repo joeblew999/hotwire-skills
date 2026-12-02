@@ -23,27 +23,36 @@ by itself.
 
 Rename the app in `package.json` (`"name"`). That name becomes the Worker's name on Cloudflare.
 
+The copy is a whole project. It brings its tests, its CI (`.github/workflows/check.yml`, which GitHub runs once the
+app is a repository of its own), and the rules an AI agent works by in it (`AGENTS.md`, and `.mcp.json` for
+[looking at the app](testing.md#looking-at-the-app-from-claude-code)).
+
 ## The commands
 
 | Command | Does |
 |---|---|
 | `vp dev` | Runs the app locally |
 | `vp check` | Checks formatting, lint and types (`vp check --fix` formats) |
-| `vp test` | Tests the server's answers, in a second ([Testing](09-testing.md)) |
+| `vp test` | Tests the server's answers, in a second ([Testing](testing.md)) |
 | `vp build` | Builds for production |
-| `vp preview` | Serves the production build locally, with `BETTER_AUTH_SECRET` in `.env` for sign-in ([Signing in](12-sign-in.md)) |
-| `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account ([Deploying](10-deploying.md)) |
+| `vp preview` | Serves the production build locally, with `BETTER_AUTH_SECRET` in `.env` for sign-in ([Signing in](sign-in.md)) |
+| `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account ([Deploying](deploying.md)) |
 
 mise puts `vp` on your PATH, the version in `mise.toml`, and it hands over to the project's own `vite-plus`.
 
-The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp run` lists them: `vp run test:browser`
-runs the Maestro flows for Turbo, Stimulus and live updates in Chromium ([Testing](09-testing.md)); `vp run
-workspace` runs the dev server, the web app and both apps side by side, and a change to a page shows in all three by
-itself; `vp run test:all` runs every test ([Hotwire Native](08-hotwire-native.md)); `vp run docs:publish` runs them,
-records them, and puts their screenshots and videos on the repository's `docs-media` release, which the guide
-shows ([What the flows show](11-flows.md)). `vp run setup` turns on a git hook that
-checks the staged files (`vp staged`) before each commit. The tasks' code is TypeScript in
-`tasks/`, and what they make is in `.dev/`, which git ignores.
+The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp run` lists them:
+
+| Task | Does |
+|---|---|
+| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators |
+| `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
+| `vp run test:browser` | The Maestro flows for Turbo, Stimulus and live updates, in Chromium ([Testing](testing.md)) |
+| `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:browser` |
+| `vp run test:all` | Everything, on a Mac, before a pull request: what CI runs, then both phone apps' flows |
+| `vp run flows:web`, `flows:ios`, `flows:android` | The flows against the dev server you keep running, with no build |
+| `vp run record` | A video of each phone flow, in `.dev/videos/` |
+
+The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, which git ignores.
 
 ## What is where
 
@@ -51,6 +60,7 @@ checks the staged files (`vp staged`) before each commit. The tasks' code is Typ
 src/
   main.ssr.tsx         every request Void does not answer itself comes here
   app.tsx              the router: every page, form and frame
+  account.tsx          the sign-in and account routes, a router of their own that app.tsx mounts
   views/               HTML, as Hono JSX components
   turbo.tsx            what Turbo needs from the server, written once
   main.client.ts       the browser's bundle: Turbo, Stimulus, the CSS
@@ -76,6 +86,9 @@ db/                    the tables (schema.ts) and their migrations
 public/                static files, served as they are (path configurations, favicon)
 vite.config.ts         Vite+ and Void: the plugins, the checks, the tests, and the tasks (`vp run`)
 void.config.ts         Worker settings, and the sender of the app's email
+AGENTS.md              the rules an AI agent works by in the app: its commands, and what a change must keep in step
+.mcp.json              Maestro's MCP server, for an agent to look at the running app
+.github/workflows/     CI: check.yml runs `vp run ci` on every pull request
 ```
 
 ## How a request goes through the app
@@ -106,7 +119,7 @@ void.config.ts         Worker settings, and the sender of the app's email
 4. In the browser, Turbo takes over links and forms. It fetches the next page and swaps the body instead of
    reloading, applies stream answers, and loads frames.
 
-Read [Pages](02-pages.md) next.
+Read [Pages](pages.md) next.
 
 ## Adding Hotwire to an existing Void app
 

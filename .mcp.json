@@ -2,7 +2,10 @@
   "mcpServers": {
     "maestro": {
       "command": "sh",
-      "args": ["-c", "cd \"$(git rev-parse --show-toplevel)/example\" && exec mise exec -- maestro mcp"]
+      "args": [
+        "-c",
+        "cd \"$(git rev-parse --show-toplevel)/example\" && exec mise exec -- maestro mcp"
+      ]
     }
   }
 }

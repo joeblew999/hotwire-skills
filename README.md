@@ -6,11 +6,13 @@ Build web apps, and their iOS and Android apps, with [Hotwire](https://hotwired.
 [Stimulus](https://stimulus.hotwired.dev) make it feel like an app; [Hotwire Native](https://native.hotwired.dev)
 puts the same pages in the phone apps.
 
-This repository has three things:
+This repository is three things that are one:
 
 - **[A guide](docs/README.md)** that explains each part, from the first page to deploying.
-- **[An example app](example)** to start from, with tests and CI.
-- **Claude Code plugins** that hold the same rules for Claude, so you and Claude work from one guide.
+- **[An example app](example)**, the one the guide describes: a whole project to start from, with its tests, its CI
+  and its rules for AI agents.
+- **Claude Code plugins.** The guide is itself the `hotwire` plugin: its skill holds the rules and reads the same
+  pages you do, so you and Claude work from one guide.
 
 ## Start an app
 
@@ -25,8 +27,8 @@ vp dev             # https://localhost:5173
 ```
 
 The app has pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, live updates
-to every open page, Stimulus controllers, daisyUI themes, and the Hotwire Native path configurations and a
-bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
+to every open page, Stimulus controllers, daisyUI themes, sign-in with email codes and passkeys, and the Hotwire
+Native path configurations and bridge components. Read [Getting started](docs/getting-started.md) for a tour.
 
 | Command | Does |
 |---|---|
@@ -35,6 +37,7 @@ bridge component. Read [Getting started](docs/01-getting-started.md) for a tour.
 | `vp test` | Tests what the server answers to Turbo and the phone apps |
 | `vp run test:browser` | Tests Turbo, Stimulus and live updates in Chromium, with Maestro flows |
 | `vp build` | Production build |
+| `vp run ci` | All four of those: what the app's CI runs on every pull request |
 | `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account |
 | `vp run` | Lists the other tasks (`vite.config.ts`) |
 
@@ -45,26 +48,26 @@ On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`m
 ```sh
 mise install && vp install && vp run setup   # once: the tools, the packages, the CA, the simulators, the emulators
 vp run workspace                             # the dev server, the web app and both apps, side by side; leave it open
-vp run test:all                              # every test: the server, the browser, then both apps with Maestro
+vp run test:all                              # everything: what CI runs, then both apps' flows with Maestro
 ```
 
-A change to a page shows in the browser and both apps by itself; only Swift or Kotlin needs a build. See
-[Hotwire Native](docs/08-hotwire-native.md).
+A change to a page shows in the browser and both apps by itself; only Swift or Kotlin needs a build. The phone apps'
+flows run on a Mac, before a pull request, and never in CI. See [Hotwire Native](docs/hotwire-native.md).
 
 ## The guide
 
-1. [Getting started](docs/01-getting-started.md)
-2. [Pages](docs/02-pages.md)
-3. [Forms](docs/03-forms.md)
-4. [Frames](docs/04-frames.md)
-5. [Live updates](docs/05-live-updates.md)
-6. [Stimulus](docs/06-stimulus.md)
-7. [Styling](docs/07-styling.md)
-8. [Hotwire Native](docs/08-hotwire-native.md)
-9. [Testing](docs/09-testing.md)
-10. [Deploying](docs/10-deploying.md)
-11. [What the flows show](docs/11-flows.md)
-12. [Signing in](docs/12-sign-in.md)
+1. [Getting started](docs/getting-started.md)
+2. [Pages](docs/pages.md)
+3. [Forms](docs/forms.md)
+4. [Frames](docs/frames.md)
+5. [Live updates](docs/live-updates.md)
+6. [Stimulus](docs/stimulus.md)
+7. [Styling](docs/styling.md)
+8. [Signing in](docs/sign-in.md)
+9. [Hotwire Native](docs/hotwire-native.md)
+10. [Testing](docs/testing.md)
+11. [Deploying](docs/deploying.md)
+12. [What the flows show](docs/flows.md)
 
 ## With Claude Code
 
@@ -75,12 +78,13 @@ This repository is also a Claude Code plugin marketplace:
 /plugin install hotwire@hotwire-skills
 ```
 
-`hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps.
-The skills hold the rules and point to the guide above.
+`hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps. Our
+plugins carry no version number: each follows the commits of its folder, so `/plugin marketplace update
+hotwire-skills` brings the guide as it is now.
 
 | Plugin | What it knows | From |
 |---|---|---|
-| `hotwire` | Where each page, form, frame, stream, broadcast, controller and test goes in a Void app | here |
+| `hotwire` | The guide above, and where each page, form, frame, stream, broadcast, controller and test goes in a Void app | here ([`docs/`](docs)) |
 | `turbo` | What the server owes Turbo Drive, forms, Frames, Streams and page refreshes, and why each breaks. Any backend | here |
 | `stimulus` | Controllers that survive Turbo, registered with Vite, written in TypeScript | here |
 | `hotwire-native` | iOS and Android apps: path configuration, native-aware redirects, bridge components | here |
@@ -96,12 +100,14 @@ daisyUI's or Cloudflare's plugin from their own marketplaces, skip ours so their
 ## Contributing
 
 ```
-docs/                             the guide
-example/                          the app the guide and the skills describe
-plugins/<name>/                   a plugin: .claude-plugin/plugin.json and skills/<name>/SKILL.md
+docs/                             the guide, which is the hotwire plugin: its pages, and skills/hotwire/SKILL.md
+example/                          the app the guide describes: a whole project, with its own CI and AGENTS.md
+plugins/<name>/                   the turbo, stimulus and hotwire-native plugins
 .claude-plugin/marketplace.json   the marketplace
-.github/workflows/check.yml       CI: the example's checks, tests and build; plugin validation
+vite.config.ts, tasks/, mise.toml the repository's own tasks: vp run check, vp run docs:publish
+.github/workflows/check.yml       CI: the app's `vp run ci`, then the root's `vp run check`
 ```
 
-A change to how something works changes the example, its test, the guide page and the skill together. See
-[AGENTS.md](AGENTS.md) for the rules and the checks.
+A change to how something works changes the example, its test, the guide page and the skill together. Before a pull
+request, on a Mac: `vp run test:all` in `example/`, and `vp run check` at the root. See [AGENTS.md](AGENTS.md) for the
+rules.

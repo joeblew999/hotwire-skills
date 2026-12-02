@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "hotwire",
-      "source": "./plugins/hotwire",
-      "description": "Hotwire apps on Void (Vite+ on Cloudflare Workers) with daisyUI: where each part goes. Installs turbo, stimulus, void and daisyui with it",
+      "source": "./docs",
+      "description": "Hotwire apps on Void (Vite+ on Cloudflare Workers) with daisyUI: the guide, and a skill with its rules that reads the same pages. Installs turbo, stimulus, void and daisyui with it",
       "category": "framework",
       "tags": ["hotwire", "void", "vite-plus", "cloudflare", "daisyui"]
     },

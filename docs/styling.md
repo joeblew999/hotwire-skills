@@ -32,7 +32,7 @@ Light or dark follows the device, everywhere, with nothing to write:
 The About page also has a switch: System, Light or Dark. `POST /theme` keeps the choice in a cookie
 ([`src/theme.ts`](../example/src/theme.ts)), and the layout puts it on `<html data-theme>`, which daisyUI reads, so each
 page has it from the server, with no flash of the other theme. The layout also hands it to the phone apps
-(`<meta data-controller="bridge--theme">`, the "theme" bridge component, [Hotwire Native](08-hotwire-native.md#bridge-components)),
+(`<meta data-controller="bridge--theme">`, the "theme" bridge component, [Hotwire Native](hotwire-native.md#bridge-components)),
 whose bars and screens take it, so bars and page still match. A switch in CSS alone would leave the apps' bars behind.
 
 Check it on the About page, or by switching the device with "System" chosen: System Settings → Appearance on the
@@ -53,4 +53,4 @@ Check: `grep -rn font-face src` finds nothing, and neither phone app bundles a f
 ## CSS of your own
 
 Add to `src/app.css` only what classes cannot say. The example's only rule hides a web control when a phone
-app draws it natively ([Hotwire Native](08-hotwire-native.md)).
+app draws it natively ([Hotwire Native](hotwire-native.md)).

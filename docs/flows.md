@@ -1,6 +1,6 @@
 # What the flows show
 
-Each Maestro flow ([Testing](09-testing.md)) takes a screenshot at the moment it checks, with a `takeScreenshot`
+Each Maestro flow ([Testing](testing.md)) takes a screenshot at the moment it checks, with a `takeScreenshot`
 step, and each phone flow is recorded as a video. These are those, from the test runs: the test server with empty
 data, in Chromium, on the "Hotwire Test" iPhone simulator and on the `hotwire-test` Android emulator.
 
@@ -9,12 +9,17 @@ They are not in git: they are files of the repository's
 replaces, and this page links them there. GitHub shows the screenshots in the page; it plays no video in a page, so
 a video opens in the browser. Maestro records no web flow yet, so the web app has screenshots only.
 
+They are this repository's, not the app's, so their tasks are at the repository's root (`vite.config.ts` there, with
+`gh` from its `mise.toml`):
+
 ```sh
-vp run docs:sync      # every test run, then their screenshots in example/.dev/docs-media/ (needs a Mac)
-vp run docs:videos    # every phone flow recorded there too, rendered by Maestro on the Mac
-vp run docs:publish   # both, then uploaded to the release, replacing the files of the same names
-vp run docs:check     # every file this page links is on the release (CI runs it); files nothing links only warn
+vp run docs:publish   # on a Mac: every test of the example and a video of each phone flow, made again, then uploaded
+vp run docs:upload    # only the upload, of what the example's last runs left in example/.dev/
+vp run check          # with the plugins' check: every file this page links is on the release (CI runs it)
 ```
+
+An upload replaces the files of the same names, and deletes the release's files that are no longer made. A file on the
+release that no page links only warns: one release serves every branch.
 
 A new flow or a changed screen: give the flow a `takeScreenshot` where it checks, link the screenshot, and a phone
 flow's videos, here (`<shot>-<platform>.png`, `<flow>-<platform>.mp4`), and run `vp run docs:publish`.
@@ -23,21 +28,21 @@ flow's videos, here (`<shot>-<platform>.png`, `<flow>-<platform>.mp4`), and run 
 
 ### Following links
 
-[`turbo-drive.yaml`](../example/tests/turbo-drive.yaml): Turbo Drive follows the links ([Pages](02-pages.md)).
+[`turbo-drive.yaml`](../example/tests/turbo-drive.yaml): Turbo Drive follows the links ([Pages](pages.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/turbo-drive-web.png" width="540" alt="The About page in Chromium">
 
 ### The inline form
 
 [`inline-form.yaml`](../example/tests/inline-form.yaml): the message appears in place, from the form's Turbo
-Stream answer, with the "Message sent." notice that came with it ([Forms](03-forms.md)).
+Stream answer, with the "Message sent." notice that came with it ([Forms](forms.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/inline-form-web.png" width="540" alt="A message added in place above the list">
 
 ### The form on its own page
 
 [`standalone-form.yaml`](../example/tests/standalone-form.yaml): the form redirects to the messages, and the footer
-shows the D1 bookmark the page was read at ([Forms](03-forms.md#seeing-your-own-message)). The test runs' data
+shows the D1 bookmark the page was read at ([Forms](forms.md#seeing-your-own-message)). The test runs' data
 center is Cloudflare's local placeholder, DFW.
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/standalone-form-web.png" width="540" alt="The footer with the data center and the D1 bookmark">
@@ -45,21 +50,21 @@ center is Cloudflare's local placeholder, DFW.
 ### Live updates
 
 [`live-updates.yaml`](../example/tests/live-updates.yaml): a message from another browser reaches the open page,
-once ([Live updates](05-live-updates.md)).
+once ([Live updates](live-updates.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/live-updates-web.png" width="540" alt="A broadcast message at the top of the list">
 
 ### The stats frame
 
 [`stats-frame.yaml`](../example/tests/stats-frame.yaml): the lazy frame loads when it comes into view
-([Frames](04-frames.md)).
+([Frames](frames.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/stats-frame-web.png" width="540" alt="The stats frame with its count">
 
 ### Searching the messages
 
 [`search-messages.yaml`](../example/tests/search-messages.yaml): the search field filters the list on the page, a
-message that arrived live included ([Hotwire Native](08-hotwire-native.md#bridge-components): in the apps, a native
+message that arrived live included ([Hotwire Native](hotwire-native.md#bridge-components): in the apps, a native
 search bar does it).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/search-messages-web.png" width="540" alt="The messages filtered by a search">
@@ -67,20 +72,20 @@ search bar does it).
 ### The appearance
 
 [`about.yaml`](../example/tests/about.yaml): the About page's switch turns every page dark, from a cookie the server
-reads ([Styling](07-styling.md#themes)).
+reads ([Styling](styling.md#themes)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/about-dark-web.png" width="540" alt="The About page, dark">
 
 ### Signing in
 
 [`otp-sign-in.yaml`](../example/tests/otp-sign-in.yaml): a wrong code shows Better Auth's error, the code from the
-email in Void's inbox signs in, and the messages still arrive live, signed in ([Signing in](12-sign-in.md)).
+email in Void's inbox signs in, and the messages still arrive live, signed in ([Signing in](sign-in.md)).
 
 <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-web.png" width="540" alt="The account page, signed in, with no passkeys yet">
 
 ## The phone apps
 
-The same flows on both ([Hotwire Native](08-hotwire-native.md)).
+The same flows on both ([Hotwire Native](hotwire-native.md)).
 
 ### Sending a message
 

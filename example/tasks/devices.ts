@@ -98,8 +98,7 @@ export async function runningEmulator(device: Device): Promise<string | undefine
   return undefined;
 }
 
-/** The device's emulator, started if it is not running, once it has booted. EMULATOR_FLAGS adds flags, such as
- * CI's "-gpu swiftshader_indirect -no-audio -no-window" (a runner has no screen). */
+/** The device's emulator, started if it is not running, once it has booted. */
 export async function emulator(device: Device): Promise<string> {
   let serial = await runningEmulator(device);
   if (!serial) {
@@ -112,7 +111,6 @@ export async function emulator(device: Device): Promise<string> {
       String(ports[device]),
       "-no-snapshot-save",
       "-no-boot-anim",
-      ...(process.env.EMULATOR_FLAGS ?? "").split(" ").filter(Boolean),
     ];
     spawn("emulator", flags, { detached: true, stdio: "ignore" }).unref();
   }
