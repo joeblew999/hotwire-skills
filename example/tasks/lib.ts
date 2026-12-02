@@ -284,18 +284,31 @@ export async function phoneTest(
   if (!process.env.CI) {
     return false;
   }
+  // None found failed when Maestro stopped before writing any flow's steps: then all of them.
   const failed = failedFlows(output);
-  console.log(`Running the flows that failed once more (CI): ${failed.join(", ")}`);
-  return maestro([...phoneEnv(url), "--device", await ready()], failed, output);
+  const again = failed.length > 0 ? failed : [join(nativeDir, "flows")];
+  console.log(`Running the flows that failed once more (CI): ${again.join(", ")}`);
+  return maestro([...phoneEnv(url), "--device", await ready()], again, output);
 }
 
 /** The flows in native/flows/ that didn't pass in the run written to output: Maestro keeps each flow's steps in
- * <output>/<time>/<the flow's name>/commands.json, where a step that failed says FAILED. One that never ran fails. */
+ * <output>/<time>/<the flow's name>/commands.json, each with its status. A flow passed when every step says COMPLETED
+ * (or SKIPPED): one that failed inside a step, such as a `retry`'s, can leave it and its parent RUNNING, not FAILED.
+ * One that never ran fails. */
 function failedFlows(output: string): Array<string> {
+  const done = (path: string) => {
+    const statuses = [
+      ...readFileSync(join(output, path), "utf8").matchAll(/"status"\s*:\s*"(\w+)"/g),
+    ];
+    return (
+      statuses.length > 0 &&
+      statuses.every(([, status]) => status === "COMPLETED" || status === "SKIPPED")
+    );
+  };
   const passed = new Set(
     readdirSync(output, { recursive: true, encoding: "utf8" })
       .filter((path) => path.endsWith("commands.json"))
-      .filter((path) => !readFileSync(join(output, path), "utf8").includes('"FAILED"'))
+      .filter(done)
       .map((path) => path.split(/[\\/]/).at(-2)),
   );
   const flowsDir = join(nativeDir, "flows");
