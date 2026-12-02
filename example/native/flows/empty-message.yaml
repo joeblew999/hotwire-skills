@@ -2,8 +2,7 @@
 appId: ${APP_ID}
 name: An empty message shows its error
 ---
-- launchApp:
-    clearState: true
+- launchApp
 # The first page, however long a cold device takes to load it.
 - extendedWaitUntil:
     visible: "Messages"

@@ -56,6 +56,14 @@ run = "native/scripts/ios.sh --test"
 description = "Run the Android app and its Maestro flows"
 run = "native/scripts/android.sh --test"
 
+[tasks."flows:ios"]
+description = "The Maestro flows on the iOS app already running (mise run flows:ios send-message for one)"
+run = "native/scripts/flows.sh ios"
+
+[tasks."flows:android"]
+description = "The Maestro flows on the Android app already running (mise run flows:android send-message for one)"
+run = "native/scripts/flows.sh android"
+
 [tasks.test]
 description = "Every test: web, iOS, Android"
 run = [{ task = "test:web" }, { task = "test:ios" }, { task = "test:android" }]

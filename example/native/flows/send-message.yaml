@@ -3,8 +3,7 @@
 appId: ${APP_ID}
 name: Send a message from the native New button
 ---
-- launchApp:
-    clearState: true
+- launchApp
 # The first page, however long a cold device takes to load it.
 - extendedWaitUntil:
     visible: "Messages"

@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths: ["example/**", ".github/workflows/native.yml"]
 
+# A newer push to the same branch cancels the run in progress.
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   MAESTRO_CLI_NO_ANALYTICS: "1"
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
