@@ -17,7 +17,7 @@ class TurboLiveStreamSource extends HTMLElement {
     }
     connectStreamSource(this);
     stream ??= connectLiveStream("/live", { withCredentials: true, retryDelay: 1000 });
-    this.#subscription = stream.subscribe({
+    const subscription = stream.subscribe({
       // An id of its own, so that a page Turbo renders next never loses its subscription to this one's
       // unsubscribe.
       id: `turbo-${++next}`,
@@ -26,10 +26,18 @@ class TurboLiveStreamSource extends HTMLElement {
         this.dispatchEvent(new MessageEvent("message", { data: event.data }));
       },
     });
+    this.#subscription = subscription;
+    // `connected` once broadcasts reach this element, as on turbo-rails' <turbo-cable-stream-source>.
+    void subscription.then(() => {
+      if (this.#subscription === subscription) {
+        this.setAttribute("connected", "");
+      }
+    });
   }
 
   disconnectedCallback() {
     disconnectStreamSource(this);
+    this.removeAttribute("connected");
     void this.#subscription?.then((unsubscribe) => unsubscribe());
     this.#subscription = undefined;
   }

@@ -22,8 +22,10 @@ jobs:
       - run: npm ci
       - run: npx vp check
       - run: npx tsc --noEmit
-      - run: npx vp test
+      - run: npx vp test --project unit
       - run: npx vp build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
 
   plugins:
     name: marketplace and plugins

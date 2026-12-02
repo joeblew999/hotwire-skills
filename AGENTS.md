@@ -13,8 +13,8 @@ marketplace (`.claude-plugin/marketplace.json`) with four plugins of its own in 
   page by its raw GitHub URL. The `turbo`, `stimulus` and `hotwire-native` skills are about their library on
   any backend, and link the official docs.
 - **The example proves it.** A rule goes into the guide or a skill only after it has run in `example/`.
-  What the server answers gets a test in `example/src/app.test.tsx`. What the browser does is checked in a
-  browser. Change the example, its test, the guide page and the skill together.
+  What the server answers gets a test in `example/src/app.test.tsx`; what the browser does gets one in
+  `example/tests/browser.test.ts`. Change the example, its test, the guide page and the skill together.
 - **Never copy another project's skill.** List it in `marketplace.json` from its owner: `github`, `npm`, or
   `git-subdir`. A `git-subdir` source takes a full `https://…git` URL, because the `owner/repo` shorthand
   clones over SSH. The entry's `name` is the plugin's own manifest name.
@@ -28,8 +28,7 @@ CI (`.github/workflows/check.yml`) runs these on every pull request.
 
 | What | Run |
 |---|---|
-| The example | In `example/`: `npx vp check`, `npx tsc --noEmit`, `npx vp test`, `npm run build` |
-| What Turbo does in the browser | `npm run dev`, and the browser checks in `docs/09-testing.md` |
+| The example | In `example/`: `npx vp check`, `npx tsc --noEmit`, `npm test`, `npm run test:browser`, `npm run build` |
 | Marketplace and plugins | `claude plugin validate .` and `claude plugin validate plugins/<name>` |
 | Installing from the marketplace | With `CLAUDE_CONFIG_DIR` set to a scratch directory: `claude plugin marketplace add ./`, then `claude plugin install <name>@hotwire-skills` |
 | Links in the guide | Every `https://` link answers 200 |

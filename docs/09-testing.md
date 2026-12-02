@@ -29,21 +29,30 @@ vi.mock("void/live", () => ({ defineLiveStream: () => ({ publish }) }));        
 Add a test next to each route you add: what it answers, with which status and content type, for a browser and
 for the apps.
 
-## What to check in a browser
+## Tests in a real browser
 
-The tests cover the server's half. What Turbo does with it in the browser is worth a look whenever you change
-it. Run `npm run dev` and:
+```sh
+npx playwright install chromium   # once
+npm run test:browser
+```
 
-| Check | How |
+runs [`tests/browser.test.ts`](../example/tests/browser.test.ts). [`tests/dev-server.ts`](../example/tests/dev-server.ts)
+starts `vp dev` on a free port, and the tests drive Chromium against it with the
+[`playwright`](https://playwright.dev/docs/library) library, through the same `vp test`:
+
+| Test | Checks |
 |---|---|
-| Navigation does not reload | Set `window.mark = 1` in the console, follow a link, and `window.mark` is still `1` |
-| The form updates in place | Send a message: it appears, the input empties, and the URL stays |
-| Broadcasts reach other pages | Open a second window with separate cookies (private mode) and send from the first: it appears once in both |
-| The frame loads | The stats panel fills in below the messages |
-| The theme survives navigation | Switch to Dark, then follow a link |
-| No errors | The browser console is empty |
+| Turbo Drive | Following a link keeps a mark set on `window`, so the page was swapped, not reloaded; the theme toggle survives it |
+| The inline form | The message appears in place, the input empties, the URL stays; an empty message shows its error |
+| Live updates | A message sent from one browser context (its own cookies) reaches another once, and still does after that page followed links away and back |
+| The stats frame | It loads from `/stats` when scrolled into view |
+| The standalone form | It redirects to the messages, which show the new one |
+
+Every test fails on a console error. Two things make them reliable without waiting on timers:
+`<turbo-live-stream-source>` gets a `connected` attribute once broadcasts reach it, and a visit waits for
+`turbo:load`, past the cached preview Turbo shows first.
 
 ## In CI
 
-[`.github/workflows/check.yml`](../.github/workflows/check.yml) runs `npx vp check`, `npx tsc --noEmit`,
-`npx vp test` and `npx vp build` on every pull request, and validates the Claude Code plugins.
+[`.github/workflows/check.yml`](../.github/workflows/check.yml) runs `npx vp check`, `npx tsc --noEmit`, both
+test suites and `npx vp build` on every pull request, and validates the Claude Code plugins.

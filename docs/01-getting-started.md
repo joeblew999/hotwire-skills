@@ -23,7 +23,8 @@ Rename the app in `package.json` (`"name"`). That name becomes the Worker's name
 | Command | Does |
 |---|---|
 | `npm run dev` | Runs the app locally |
-| `npm test` | Runs the tests ([Testing](09-testing.md)) |
+| `npm test` | Tests the server's answers, in a second ([Testing](09-testing.md)) |
+| `npm run test:browser` | Tests Turbo, Stimulus and live updates in Chromium (`npx playwright install chromium` once) |
 | `npx vp check` | Checks formatting and lint (`npx vp check --fix` formats) |
 | `npx tsc --noEmit` | Checks types |
 | `npm run build` | Builds for production |
@@ -47,7 +48,8 @@ src/
   live.ts              the live stream that broadcasts go through
   live-stream-source.ts  the element that hands broadcasts to Turbo
   messages.ts          the example's data (Workers KV)
-  app.test.tsx         the tests
+  app.test.tsx         the server tests
+tests/                 the browser tests, and the dev server they run against
 routes/live.ts         the live stream's endpoint
 public/                static files, served as they are (path configurations, favicon)
 vite.config.ts         Vite+ and Void configuration
