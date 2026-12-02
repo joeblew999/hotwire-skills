@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+/* In the phone apps, a bridge component the app supports draws the control natively: hide the web one. */
+[data-bridge-components~="button"] [data-controller~="bridge--button"] {
+  display: none;
+}
