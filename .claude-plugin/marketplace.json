@@ -1,0 +1,89 @@
+{
+  "name": "hotwire-skills",
+  "owner": {
+    "name": "joeblew999",
+    "url": "https://github.com/joeblew999"
+  },
+  "description": "Claude Code plugins for Hotwire (Turbo, Stimulus, Hotwire Native) on Void and Vite+ on Cloudflare, styled with daisyUI: this repo's skills, and the skills of what the stack is built with, each from its owner's repository",
+  "plugins": [
+    {
+      "name": "hotwire",
+      "source": "./plugins/hotwire",
+      "description": "Hotwire apps on Void (Vite+ on Cloudflare Workers) with daisyUI: where each part goes. Installs turbo, stimulus, void and daisyui with it",
+      "category": "framework",
+      "tags": ["hotwire", "void", "vite-plus", "cloudflare", "daisyui"]
+    },
+    {
+      "name": "turbo",
+      "source": "./plugins/turbo",
+      "description": "Turbo Drive, forms, Frames, Streams and page refreshes: the server's side of the contract. Any backend",
+      "category": "framework",
+      "tags": ["hotwire", "turbo"]
+    },
+    {
+      "name": "stimulus",
+      "source": "./plugins/stimulus",
+      "description": "Stimulus controllers that survive Turbo, registered with Vite, written in TypeScript",
+      "category": "framework",
+      "tags": ["hotwire", "stimulus"]
+    },
+    {
+      "name": "hotwire-native",
+      "source": "./plugins/hotwire-native",
+      "description": "Hotwire Native iOS and Android apps: path configuration, native-aware redirects, bridge components",
+      "category": "framework",
+      "tags": ["hotwire", "hotwire-native", "ios", "android"]
+    },
+    {
+      "name": "void",
+      "source": { "source": "npm", "package": "void" },
+      "description": "Void's own skills (void, migrate-vite-cloudflare-to-void) from its npm package, with the docs for that version: CLI, routes, D1, KV, live streams, auth, deploy",
+      "homepage": "https://void.cloud",
+      "repository": "https://github.com/voidzero-dev/void",
+      "license": "MIT",
+      "category": "framework",
+      "tags": ["void", "vite-plus", "cloudflare"]
+    },
+    {
+      "name": "daisyui",
+      "source": { "source": "github", "repo": "saadeghi/daisyui" },
+      "description": "daisyUI's own skill: its components, colors and themes for Tailwind CSS 4",
+      "homepage": "https://daisyui.com",
+      "repository": "https://github.com/saadeghi/daisyui",
+      "license": "MIT",
+      "category": "design",
+      "tags": ["daisyui", "tailwind", "css"]
+    },
+    {
+      "name": "cloudflare",
+      "source": { "source": "github", "repo": "cloudflare/skills" },
+      "description": "Cloudflare's own skills and MCP server: Workers, Durable Objects, KV, D1 and the rest of the platform under Void",
+      "homepage": "https://developers.cloudflare.com",
+      "repository": "https://github.com/cloudflare/skills",
+      "category": "platform",
+      "tags": ["cloudflare", "workers"]
+    },
+    {
+      "name": "hotwire-club-skills",
+      "source": { "source": "github", "repo": "TheHotwireClub/hotwire_club-skills" },
+      "description": "Community: Hotwire Club's pattern skills (forms, navigation, real-time, media, UX feedback, Stimulus fundamentals)",
+      "homepage": "https://hotwire.club",
+      "repository": "https://github.com/TheHotwireClub/hotwire_club-skills",
+      "category": "community",
+      "tags": ["hotwire", "turbo", "stimulus", "community"]
+    },
+    {
+      "name": "better-stimulus",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/maquina-app/rails-claude-code.git",
+        "path": "better-stimulus"
+      },
+      "description": "Community: betterstimulus.com's Stimulus practices, packaged by maquina. Its few Rails examples (ERB, request.js) do not apply here",
+      "homepage": "https://www.betterstimulus.com",
+      "repository": "https://github.com/maquina-app/rails-claude-code",
+      "category": "community",
+      "tags": ["stimulus", "community"]
+    }
+  ]
+}

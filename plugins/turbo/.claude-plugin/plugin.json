@@ -1,0 +1,10 @@
+{
+  "name": "turbo",
+  "version": "0.1.0",
+  "description": "Turbo (Hotwire): what the server owes Turbo Drive, forms, Frames, Streams and page refreshes, and why each breaks. Any backend.",
+  "author": { "name": "joeblew999" },
+  "homepage": "https://github.com/joeblew999/hotwire-skills",
+  "repository": "https://github.com/joeblew999/hotwire-skills",
+  "license": "Apache-2.0",
+  "keywords": ["hotwire", "turbo", "turbo-drive", "turbo-frames", "turbo-streams", "morphing"]
+}
