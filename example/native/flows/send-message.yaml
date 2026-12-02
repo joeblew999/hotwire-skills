@@ -5,6 +5,10 @@ name: Send a message from the native New button
 ---
 - launchApp:
     clearState: true
+# The first page, however long a cold device takes to load it.
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 60000
 # The page's <title> in the native bar; no web navbar in the apps.
 - assertVisible: "Messages"
 - assertNotVisible: "Hotwire on Void"

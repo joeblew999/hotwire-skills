@@ -7,9 +7,9 @@ if ! xcodebuild -version >/dev/null 2>&1; then
   exit 1
 fi
 xcodebuild -runFirstLaunch
-if ! xcrun simctl list runtimes | grep -q "^iOS"; then
+if ! xcrun simctl list runtimes | awk '/^iOS/{f=1} END{exit !f}'; then
   echo "Downloading the iOS simulator"
   xcodebuild -downloadPlatform iOS
 fi
-xcodebuild -version | head -1
-xcrun simctl list runtimes | grep "^iOS"
+xcodebuild -version | sed -n 1p
+xcrun simctl list runtimes | awk "/^iOS/"

@@ -58,8 +58,4 @@ run = "native/scripts/android.sh --test"
 
 [tasks.test]
 description = "Every test: web, iOS, Android"
-run = [
-  { task = "test:web" },
-  { task = "test:ios" },
-  { task = "test:android" },
-]
+run = [{ task = "test:web" }, { task = "test:ios" }, { task = "test:android" }]

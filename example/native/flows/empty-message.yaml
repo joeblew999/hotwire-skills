@@ -4,6 +4,10 @@ name: An empty message shows its error
 ---
 - launchApp:
     clearState: true
+# The first page, however long a cold device takes to load it.
+- extendedWaitUntil:
+    visible: "Messages"
+    timeout: 60000
 - tapOn: "New"
 - assertVisible: "New message"
 - tapOn: "Send"

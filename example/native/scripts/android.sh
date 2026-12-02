@@ -10,7 +10,7 @@ fi
 URL="${HOTWIRE_URL:-http://10.0.2.2:5173}"
 
 # The emulator: the one running, or $ANDROID_AVD started now.
-if ! adb devices | grep -q "^emulator-"; then
+if ! adb devices | awk '/^emulator-/{f=1} END{exit !f}'; then
   echo "Starting the emulator $ANDROID_AVD"
   # EMULATOR_FLAGS: extra flags, such as CI's "-no-window -gpu swiftshader_indirect -no-audio".
   # shellcheck disable=SC2086
@@ -18,7 +18,7 @@ if ! adb devices | grep -q "^emulator-"; then
 fi
 adb wait-for-device
 until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do sleep 1; done
-SERIAL="$(adb devices | grep -m1 '^emulator-' | cut -f1)"
+SERIAL="$(adb devices | awk '/^emulator-/ && !found { print $1; found = 1 }')"
 
 cd "$NATIVE_DIR/android"
 ./gradlew --quiet installDebug -Photwire.url="$URL"
