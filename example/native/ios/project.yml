@@ -28,9 +28,6 @@ targets:
         # Where the pages are: the HOTWIRE_URL build setting (`mise run ios` sets it).
         HotwireURL: $(HOTWIRE_URL)
         UILaunchScreen: {}
-        # The dev server is plain http on localhost.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
           UISceneConfigurations:
@@ -43,4 +40,4 @@ targets:
         PRODUCT_NAME: HotwireExample
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
-        HOTWIRE_URL: http://localhost:5173
+        HOTWIRE_URL: https://localhost:5173

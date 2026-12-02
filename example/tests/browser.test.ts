@@ -21,7 +21,8 @@ afterAll(async () => {
 
 // A page in a browser context of its own (its own cookies), recording console errors.
 async function open(path: string) {
-  const context = await browser.newContext();
+  // The dev certificate's CA need not be in this machine's trust store.
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   const errors: Array<string> = [];
   page.on("console", (message) => {

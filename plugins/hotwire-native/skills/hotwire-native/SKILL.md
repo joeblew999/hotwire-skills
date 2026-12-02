@@ -113,15 +113,19 @@ Android's command-line tools, so an app copied from the example has them too):
 
 | Command | Does |
 |---|---|
-| `mise install`, `mise run setup` | The tools; then npm packages, Chromium, the iOS simulator, the Android SDK packages and the `hotwire` emulator |
+| `mise install`, `mise run setup` | The tools; then npm packages, Chromium, the https certificate (mkcert), the iOS simulator, the Android SDK packages and the `hotwire` emulator |
+| `mise run dev:workspace` | The dev server, the web app's own window, the emulator and the simulator (Device Hub) with the apps, tiled. Builds an app only when its native files changed (a fingerprint per device). A server-code change morphs every open page, apps included (`hotwireRefresh` in vite.config.ts); `mise run reload:apps` after a path configuration change |
 | `mise run ios` / `mise run android` | Start the dev server if needed, build (`xcodegen generate` + `xcodebuild`; `./gradlew installDebug`), install, launch. `HOTWIRE_URL=…` for a deployed server |
+| `mise run flows:ios [flow]` / `mise run flows:android [flow]` | The fast loop: the flows (or one, `send-message`) on the app already running; no build. `flows:watch:ios [flow]` runs again on every save (`maestro test --continuous`) |
 | `mise run test:ios` / `mise run test:android` | The same, then the Maestro flows in `native/flows/` (one set for both apps, `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`) |
 
+- https in dev: mkcert's certificate for localhost, 127.0.0.1 and 10.0.2.2; the simulator trusts its CA through
+  `xcrun simctl keychain <udid> add-root-cert`, Android debug builds through `res/raw/dev_ca.pem` and
+  `network_security_config.xml`.
 - iOS: `native/ios/project.yml` (XcodeGen; no Xcode project kept), the address is the `HOTWIRE_URL` build setting
-  read from Info.plist, `NSAllowsLocalNetworking` for the dev server, and the bundled path configuration is
+  read from Info.plist, and the bundled path configuration is
   `public/configurations/ios_v1.json` itself (a resource in project.yml).
-- Android: `native/android/` (Gradle, wrapper kept), the address is `-Photwire.url` (a `BuildConfig` field), debug
-  builds allow cleartext http, `Hotwire.registerFragmentDestinations(HotwireWebFragment::class,
+- Android: `native/android/` (Gradle, wrapper kept), the address is `-Photwire.url` (a `BuildConfig` field), `Hotwire.registerFragmentDestinations(HotwireWebFragment::class,
   HotwireWebBottomSheetFragment::class)`, and the assets directory is the server's `public/`.
 - Maestro: a step sees only what is on screen, so assert on what the page shows without scrolling (the example
   lists the newest message first). A shell variable reaches a flow only through `-e` or a `MAESTRO_` prefix.
@@ -137,8 +141,8 @@ Android's command-line tools, so an app copied from the example has them too):
 - The apps' start location (`Navigator(configuration: .init(name: "main", startLocation: rootURL))` on iOS,
   and `NavigatorConfiguration(name = "main", startLocation = …, navigatorHostId = …)` in a `HotwireActivity`
   on Android) is the deployed URL that `void deploy` prints, or the dev server.
-- Local: the iOS simulator reaches `http://localhost:5173`. The Android emulator reaches the host at
-  `http://10.0.2.2:5173`, and plain `http` needs cleartext traffic allowed in a debug build. A phone on the
+- Local: the iOS simulator reaches the dev server at `https://localhost:5173`, the Android emulator at
+  `https://10.0.2.2:5173` (the Mac's 127.0.0.1: the dev server listens there, not only on `::1`). A phone on the
   network needs `vp dev --host` and the computer's address. Android 1.4 opens only the start location's
   origin in the app; other origins open in a browser tab unless trusted (Android "Origin Trust").
 - Without the apps, a request with the apps' user agent shows what they would get:

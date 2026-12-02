@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
-import { createServer } from "node:net";
+import { existsSync } from "node:fs";
+import { connect, createServer } from "node:net";
 
 // Runs the app's dev server (vp dev, on Cloudflare's runtime) for the browser tests, and stops it after.
 // The tests find it at process.env.APP_URL.
 export default async function setup() {
   const port = await freePort();
-  const url = `http://localhost:${port}`;
+  // https when the dev certificate exists (vite.config.ts uses it), as the phone apps need.
+  const url = `${existsSync(".certs/dev.pem") ? "https" : "http"}://localhost:${port}`;
   const server = spawn("npx", ["vp", "dev", "--port", String(port), "--strictPort"], {
     stdio: "ignore",
     detached: true,
@@ -20,7 +22,7 @@ export default async function setup() {
     if (Date.now() > deadline) {
       throw new Error(`vp dev did not answer on ${url} within 60s`);
     }
-    if (await answers(url)) {
+    if (await listening(port)) {
       break;
     }
     await new Promise((resolve) => {
@@ -36,12 +38,18 @@ export default async function setup() {
   };
 }
 
-async function answers(url: string): Promise<boolean> {
-  try {
-    return (await fetch(url)).ok;
-  } catch {
-    return false;
-  }
+// The server listens: Vite opens its port once it can answer.
+function listening(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => {
+      resolve(false);
+    });
+  });
 }
 
 function freePort(): Promise<number> {

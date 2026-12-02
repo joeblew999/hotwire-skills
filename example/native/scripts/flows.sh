@@ -16,4 +16,5 @@ if [[ -z "$DEVICE" ]]; then
   echo "No $PLATFORM device is running: run \`mise run $PLATFORM\` first." >&2
   exit 1
 fi
-maestro test -e APP_ID="$APP_ID" --device "$DEVICE" --test-output-dir "$NATIVE_DIR/.maestro" "$FLOWS"
+# FLOWS_WATCH=1 (mise run flows:watch:ios): run again whenever a flow file is saved.
+maestro test ${FLOWS_WATCH:+--continuous} -e APP_ID="$APP_ID" --device "$DEVICE" --test-output-dir "$NATIVE_DIR/.maestro" "$FLOWS"

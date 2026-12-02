@@ -8,7 +8,7 @@ if [[ -n "${HOTWIRE_URL:-}" ]]; then
   URL="$HOTWIRE_URL"
 elif [[ "$TEST" == "--test" ]]; then
   start_test_server
-  URL="http://localhost:$TEST_PORT"
+  URL="https://localhost:$TEST_PORT"
 else
   ensure_dev_server
   URL="$DEV_URL"
@@ -23,20 +23,30 @@ if [[ -z "$UDID" ]]; then
   exit 1
 fi
 xcrun simctl boot "$UDID" 2>/dev/null || true
-# The Simulator window, to watch, where this Xcode has one; the tests need only the booted device.
-open -b com.apple.iphonesimulator 2>/dev/null || true
+# The simulator trusts the dev server's certificate (mkcert's CA).
+xcrun simctl keychain "$UDID" add-root-cert "$DEV_CA"
+# The simulator's window, to watch: Device Hub (Xcode 27), or Simulator before it. The tests need only the device.
+open -b com.apple.dt.Devices 2>/dev/null || open -b com.apple.iphonesimulator 2>/dev/null || true
 
 cd "$NATIVE_DIR/ios"
-xcodegen generate --quiet
-xcodebuild -project HotwireExample.xcodeproj -scheme App -configuration Debug \
-  -destination "id=$UDID" \
-  -derivedDataPath build -quiet HOTWIRE_URL="$URL" build
-xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/HotwireExample.app
+STAMP="$NATIVE_DIR/.ios-installed-$UDID"
+PRINT="$(fingerprint App project.yml ../../public/configurations/ios_v1.json)"
+if [[ "$(cat "$STAMP" 2>/dev/null)" == "$PRINT" ]] && xcrun simctl get_app_container "$UDID" "$APP_ID" >/dev/null 2>&1; then
+  echo "The iOS app is up to date on the simulator"
+else
+  xcodegen generate --quiet
+  xcodebuild -project HotwireExample.xcodeproj -scheme App -configuration Debug \
+    -destination "id=$UDID" \
+    -derivedDataPath build -quiet HOTWIRE_URL="$URL" build
+  xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/HotwireExample.app
+  echo "$PRINT" >"$STAMP"
+fi
 
 if [[ "$TEST" == "--test" ]]; then
   # Each flow launches the app itself, from a clean state.
   run_flows "$UDID"
 else
+  xcrun simctl terminate "$UDID" "$APP_ID" 2>/dev/null || true
   xcrun simctl launch "$UDID" "$APP_ID" >/dev/null
   echo "The iOS app is running in the simulator, against $URL"
 fi

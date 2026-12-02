@@ -64,21 +64,39 @@ The bridge library has no TypeScript types, so the example declares what it uses
 
 ## Running the apps
 
-Both apps are in [`example/native/`](../example/native), and one command builds and runs each, on a Mac. Run
-these in the app's directory, where its `mise.toml` is.
+Both apps are in [`example/native/`](../example/native). On a Mac, in the app's directory (where its `mise.toml`
+is):
 
 ```sh
-mise install            # once: Node, Java, XcodeGen, Maestro, Android's command-line tools (from mise.toml)
-mise run setup          # once: npm packages, Chromium, the iOS simulator, the Android SDK and emulator (a few GB)
-mise run ios            # build the iOS app and run it in the simulator, against the dev server
-mise run android        # build the Android app and run it in the emulator, against the dev server
+mise install            # once: Node, Java, XcodeGen, Maestro, mkcert, Android's command-line tools
+mise run setup          # once: npm packages, Chromium, the https certificate, the iOS simulator, the Android SDK
+mise run dev:workspace  # everything running, side by side; leave it open
 ```
 
-You need [mise](https://mise.jdx.dev) and Xcode (from the App Store, opened once). Everything else is installed by
-those two commands. `mise run setup:android` accepts the Android SDK licenses for the packages it installs.
+`dev:workspace` starts the dev server, opens the web app in a window of its own, starts the Android emulator and the
+iOS simulator (Device Hub, in Xcode 27) with the apps installed and pointed at the dev server, and tiles the three
+windows (macOS asks once for Accessibility access for your terminal). Run it again any time: it builds an app only when
+its Swift or Kotlin changed, so it is back in seconds.
 
-`mise run ios` and `mise run android` start the dev server if it is not running. To run the apps against a deployed
-app instead, give its address: `HOTWIRE_URL=https://my-app.example.workers.dev mise run ios`.
+Then most changes need no restart:
+
+| You change | It shows |
+|---|---|
+| A page, a view, the router, a helper (server code) | In the browser and both apps, by itself: the dev server tells every open page, which refreshes with Turbo's morph (`hotwireRefresh` in `vite.config.ts`) |
+| CSS, a Stimulus controller (browser code) | In the browser and both apps, by itself (Vite's hot updates) |
+| A path configuration | `mise run reload:apps`: both apps open again, without building |
+| Swift or Kotlin | `mise run ios` or `mise run android`: builds, installs, opens |
+
+`mise run ios` and `mise run android` alone run one app. To run them against a deployed app instead, give its address:
+`HOTWIRE_URL=https://my-app.example.workers.dev mise run ios`.
+
+### https
+
+The dev server is https (`https://localhost:5173`; the Android emulator reaches it at `https://10.0.2.2:5173`), with a
+certificate from [mkcert](https://github.com/FiloSottile/mkcert)'s local CA, made when missing. The apps trust that
+CA by themselves: `ios.sh` adds it to the simulator (`xcrun simctl keychain … add-root-cert`), and Android debug
+builds carry it (`res/raw/dev_ca.pem`, named by `res/xml/network_security_config.xml`). `mise run setup:certs` adds it
+to your Mac's browsers too, and asks for your password once.
 
 | | iOS | Android |
 |---|---|---|
@@ -87,7 +105,6 @@ app instead, give its address: `HOTWIRE_URL=https://my-app.example.workers.dev m
 | The bridge component | `App/ButtonComponent.swift` | `ButtonComponent.kt` |
 | The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
 | The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |
-| The dev server, from the device | `http://localhost:5173` | `http://10.0.2.2:5173` (debug builds allow plain http) |
 
 Both apps have the same identifier, `dev.hotwireskills.example`. Neither needs signing to run in the simulator or the
 emulator.
@@ -106,6 +123,15 @@ both. They open the app, check that the native top bar shows the page's title an
 tap the native "New" button that the bridge component asked for, send a message from the modal the path
 configuration opens, and check that the modal closes and the message is listed. Another flow checks that an empty
 message gets its error.
+
+While you work on a flow, skip the build: with the workspace running, run the flows on the app as it is, or one
+flow, or keep one running again on every save:
+
+```sh
+mise run flows:ios                        # every flow, on the app already running
+mise run flows:android send-message       # one flow: native/flows/send-message.yaml
+mise run flows:watch:ios send-message     # again whenever the flow file is saved
+```
 
 When a flow fails, its screenshots and the screen's elements for each step are in `native/.maestro/` (CI keeps
 them as an artifact).

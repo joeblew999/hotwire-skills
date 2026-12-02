@@ -9,6 +9,8 @@ xcodegen = "2.49.0"
 maestro = "cli-2.13.0"
 # Android's command-line tools (sdkmanager, avdmanager), and platform-tools and the emulator once installed.
 android-sdk = "22.0"
+# The dev server's certificate and its local CA.
+mkcert = "1.4.4"
 
 [env]
 # The phone apps' identifier, the same on iOS and Android (the Maestro flows launch it by this).
@@ -18,11 +20,15 @@ ANDROID_AVD = "hotwire"
 
 [tasks."setup"]
 description = "Install the example's packages, the browser for its tests, the iOS simulator and the Android emulator"
-depends = ["setup:web", "setup:ios", "setup:android"]
+depends = ["setup:web", "setup:certs", "setup:ios", "setup:android"]
 
 [tasks."setup:web"]
 description = "The example's npm packages, and Chromium for its browser tests"
 run = ["npm ci", "npx playwright install chromium"]
+
+[tasks."setup:certs"]
+description = "The dev server's https certificate, and its CA trusted by this Mac's browsers (asks for your password once)"
+run = ["mkcert -install", "native/scripts/certs.sh"]
 
 [tasks."setup:ios"]
 description = "Check Xcode, and download the iOS simulator if it is missing"
@@ -33,8 +39,8 @@ description = "The Android SDK packages and an emulator (a few GB, once)"
 run = "native/scripts/setup-android.sh"
 
 [tasks.dev]
-description = "Run the web app at http://localhost:5173"
-run = "npm run dev"
+description = "Run the web app at https://localhost:5173"
+run = ["native/scripts/certs.sh", "npm run dev"]
 
 [tasks.ios]
 description = "Build the iOS app and run it in the simulator, against the dev server (or HOTWIRE_URL)"
@@ -55,6 +61,26 @@ run = "native/scripts/ios.sh --test"
 [tasks."test:android"]
 description = "Run the Android app and its Maestro flows"
 run = "native/scripts/android.sh --test"
+
+[tasks."dev:workspace"]
+description = "Everything running side by side: the dev server, the web app, Android and iOS, tiled; leave it open"
+run = "native/scripts/workspace.sh"
+
+[tasks."dev:tile"]
+description = "Tile the web app, the Android emulator and the iOS simulator across the screen"
+run = "native/scripts/tile.sh"
+
+[tasks."reload:apps"]
+description = "Open both apps again, without building (after a path configuration change)"
+run = "native/scripts/reload.sh"
+
+[tasks."flows:watch:ios"]
+description = "Run the flows (or one) on the iOS app every time a flow file is saved"
+run = "FLOWS_WATCH=1 native/scripts/flows.sh ios"
+
+[tasks."flows:watch:android"]
+description = "Run the flows (or one) on the Android app every time a flow file is saved"
+run = "FLOWS_WATCH=1 native/scripts/flows.sh android"
 
 [tasks."flows:ios"]
 description = "The Maestro flows on the iOS app already running (mise run flows:ios send-message for one)"

@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and
+Open http://localhost:5173 (https://localhost:5173 once `mise run setup` has made the dev certificate). The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and
 Durable Objects, so what works here works when deployed. Change a file and the page reloads.
 
 Rename the app in `package.json` (`"name"`). That name becomes the Worker's name on Cloudflare.
@@ -35,7 +35,8 @@ Rename the app in `package.json` (`"name"`). That name becomes the Worker's name
 scripts.
 
 The phone apps have commands of their own, run with [mise](https://mise.jdx.dev) from the app's `mise.toml`:
-`mise run ios`, `mise run android`, and `mise run test` for every test ([Hotwire Native](08-hotwire-native.md)).
+`mise run dev:workspace` runs the dev server, the web app and both apps side by side, and a change to a page shows in
+all three by itself; `mise run test` runs every test ([Hotwire Native](08-hotwire-native.md)).
 
 ## What is where
 
