@@ -32,9 +32,10 @@ A message's author shows on the public messages page, so it is the user's name, 
 with a code gives no name, so those messages show no author.
 
 The code field has `autocomplete="one-time-code"`, so the phones offer the code from the email or message they got,
-and its Stimulus controller sends the form when the sixth digit arrives. It closes the keyboard first: on a phone the
-keyboard had scrolled the page to keep the field above it, and the apps reload the account page keeping the scroll
-(`turbo-refresh-scroll`), so it would open with "Signed in as" under the top bar.
+and its Stimulus controller sends the form when the sixth digit arrives. It closes the keyboard and scrolls the page to
+its top first. The signed-in account page keeps the scroll the page had: the apps reload the same address, and a
+browser's Turbo refreshes it (`turbo-refresh-scroll`). On a phone the keyboard had scrolled the page to keep the field
+in view, and closing it doesn't scroll it back, so the account would open with "Signed in as" under the top bar.
 
 Better Auth sends the email in the background, after answering, so the form says the code is on its way even when
 sending failed. The server's log says why.
@@ -106,5 +107,5 @@ deployed domain, and until then they answer the passkey button with "Native pass
 | No limit on sending codes, deployed | The route calls `getAuth(c).api`, which skips it: call Better Auth's route (`authRoute`) |
 | "Missing Better Auth secret" from `vp preview` | A production build needs `BETTER_AUTH_SECRET` in `.env`; a dev server has Void's own |
 | A passkey changed on one device doesn't show on another | The page doesn't follow `user:<id>`, or `src/live.ts` refuses it |
-| In the iOS app, signed in, the page opens scrolled, its top under the bar | The code field kept the keyboard up as the form went: blur it first (`otp_input_controller.ts`) |
+| In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |
 | "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |
