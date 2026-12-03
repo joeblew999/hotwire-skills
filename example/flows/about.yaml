@@ -1,0 +1,95 @@
+# The About page. Its appearance, light, dark or the device's, is kept in a cookie (POST /theme), so every page has
+# it from the server as daisyUI's data-theme; the phone apps' own bars and screens take it from the page (bridge
+# component "theme", src/controllers/bridge/theme_controller.ts). Only the apps show a share button in their top
+# bar (bridge component "share") and "Rate this app", which asks the App Store or Google Play (bridge component
+# "review-prompt").
+appId: ${APP}
+name: The About page sets the appearance, and the apps share and rate from it
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 30000
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - assertNotVisible: "Rate this app"
+# The system's share sheet, for the page's address; swiped away (iOS's has no close button), or Back.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Share"
+      - extendedWaitUntil:
+          visible: "Copy"
+          timeout: 15000
+      - takeScreenshot: share
+      - swipe:
+          start: "50%,65%"
+          end: "50%,98%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Share"
+      - extendedWaitUntil:
+          visible: ".*/about"
+          timeout: 15000
+      - takeScreenshot: share
+      - back
+# iOS asks in a development build; Android only for an app from Google Play, so it shows nothing here.
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Rate this app"
+          timeout: 10000
+      - tapOn: "Rate this app"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Not Now"
+          timeout: 15000
+      - takeScreenshot: review-prompt
+      - tapOn: "Not Now"
+- tapOn: "Dark"
+- runFlow:
+    file: parts/appearance.yaml
+    env:
+      SAYS: "Dark, chosen here."
+# In the apps the tab bar and the top bar are dark too: the app's, not the page's.
+- takeScreenshot: about-dark
+# The choice is kept when the app, or the browser's page, starts again: the check that holds in all three, as what
+# Maestro reads of the Android app's page is only sure again once the app has started again (parts/appearance.yaml).
+- launchApp
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Dark, chosen here."
+    timeout: 30000
+# Back to the device's, for the flows after this one, and kept the same way.
+- tapOn: "System"
+- runFlow:
+    file: parts/appearance.yaml
+    env:
+      SAYS: "Following the device."
+- launchApp
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Following the device."
+    timeout: 30000

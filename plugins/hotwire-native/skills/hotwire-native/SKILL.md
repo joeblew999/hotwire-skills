@@ -152,11 +152,22 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
   and `network_security_config.xml`.
 - The dev server must not watch the native projects (`server.watch.ignored` in vite.config.ts; `@source not
   "../native"` for Tailwind), or every native build reloads the apps' pages.
+- Android: write the web view's cookies to the device when the app leaves the screen
+  (`CookieManager.getInstance().flush()` in the activity's `onStop`). A web view writes them only every so often, so
+  an app closed right after signing in, or after a choice kept in a cookie, starts again without it.
 
 ## Testing the apps with Maestro
 
-- One set of flows for both apps: `appId: ${APP_ID}`, passed with `maestro test -e APP_ID=…`. A shell variable
-  reaches a flow only through `-e` or a `MAESTRO_` prefix.
+- One set of flows for both apps and the browser, as the pages are the same HTML: `appId: ${APP}`, passed with
+  `maestro test -e APP=…` (the app's id, or in a browser the server's address). What only the apps draw is a step
+  under `runFlow: when:` (`platform: iOS`, `platform: Android`, `true: ${maestro.platform != 'web'}`). Maestro's
+  command line runs a flow in a browser only when its header says `url`: give the browser a two-line flow with
+  that header that runs the real one (`runFlow: file:`). A shell variable reaches a flow only through `-e` or a
+  `MAESTRO_` prefix.
+- A field's label (`aria-label`) is its text in the apps and its `id` in a browser; its placeholder is read on iOS
+  and in a browser, not on Android.
+- An Android emulator's keyboard brings up Gboard's "Try out your stylus" at its first opening after each start,
+  which takes what is typed: `adb shell settings put secure stylus_handwriting_enabled 0` once it has booted.
 - Test against a server of the tests' own, with data of its own, on devices of the tests' own: an app left on the
   developer's device, pointed at a test server that has stopped, fails at their next tap.
 - A step sees only what is on screen, so assert on what the page shows without scrolling (the example lists the
@@ -164,12 +175,16 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
 - Start each flow with `extendedWaitUntil` on the first screen (a cold device is slow), and wait for a form's button
   before using it (Android's web view fills its accessibility tree after the page).
 - Tap the submit button rather than pressing Enter, which Android can deliver to the page under a closing modal.
+- After a step that changes Android's night mode, check nothing on the page until the app has started again
+  (`launchApp`): the activity is made again, and what Maestro reads of the page can then lack whole parts that are
+  on the screen. Until then only wait, with an `optional` step on Android, so the page has its answer before the
+  app stops.
 - Type in a `retry` that asserts the field holds the text: a new simulator's keyboard drops the first letters while
   it first opens.
 - What an app can't show, a flow's script reads from the server: the example's sign-in flow reads its code from the
   dev server's email inbox.
 - Simulators and emulators on hosted CI runners are too slow and too often gone to gate a pull request: run the
-  phone flows on a Mac.
+  flows in the phone apps on a Mac.
 
 ## Running the apps against any server
 

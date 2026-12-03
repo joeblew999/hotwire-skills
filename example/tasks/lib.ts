@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { get, request } from "node:https";
-import { basename, delimiter, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -135,7 +135,7 @@ export function fail(message: string): never {
 
 /** The server the flows are tested against, in the browser and in the apps: a Void dev server in Vite's test mode, on
  * port 4173, with Void's local data in .void/test and always local (vite.config.ts), emptied first. Void migrates it
- * when it starts, gives it its email inbox (the flows read the sign-in code there, tests/otp.js) and its dev auth
+ * when it starts, gives it its email inbox (the flows read the sign-in code there, flows/otp.js) and its dev auth
  * secret. It watches no files, so it never reloads a page by itself while the flows run. The production build is
  * checked by `vp build`. */
 export async function startTestServer(): Promise<{
@@ -208,13 +208,13 @@ export type Platform = "web" | "ios" | "android";
 export const isPlatform = (name: string | undefined): name is Platform =>
   name === "web" || name === "ios" || name === "android";
 
-/** The Maestro flows: the web app's in tests/, the phone apps' in native/flows/, which both apps run. */
-const flowsDir = (platform: Platform) => join(root, platform === "web" ? "tests" : "native/flows");
-export const flowFile = (platform: Platform, name: string) =>
-  join(flowsDir(platform), `${name}.yaml`);
+/** The Maestro flows (flows/): each is written once, and runs in a browser and in both phone apps, as the pages
+ * are the same HTML in all three. What a flow shares with others is in flows/parts/. */
+export const flowsDir = join(root, "flows");
+export const flowFile = (name: string) => join(flowsDir, `${name}.yaml`);
 /** Each flow's name: its file's, without the extension. */
-export function flowNames(platform: Platform): Array<string> {
-  return readdirSync(flowsDir(platform))
+export function flowNames(): Array<string> {
+  return readdirSync(flowsDir)
     .filter((file) => file.endsWith(".yaml"))
     .map((file) => basename(file, ".yaml"))
     .sort();
@@ -240,7 +240,7 @@ export function flowOutput(platform: Platform, name: string, on = mode): string 
 /** A test run's folders of flows that are gone, removed: their screenshots are no longer the app's. */
 export function pruneFlowOutput(platform: Platform): void {
   const folder = join(maestroDir, platform);
-  const names = flowNames(platform);
+  const names = flowNames();
   for (const kept of existsSync(folder) ? readdirSync(folder) : []) {
     if (!names.includes(kept)) {
       rmSync(join(folder, kept), { recursive: true, force: true });
@@ -248,59 +248,60 @@ export function pruneFlowOutput(platform: Platform): void {
   }
 }
 
-/** Runs one Maestro flow file. */
+/** Runs one Maestro flow file, from its output folder: watching a flow (--continuous), Maestro leaves the flow's
+ * screenshots in the folder it runs in, which is then not the app's. */
 export function maestro(args: Array<string>, flow: string, output: string): Promise<boolean> {
-  return run("maestro", ["test", ...args, "--test-output-dir", output, flow]).then(
+  mkdirSync(output, { recursive: true });
+  return run("maestro", ["test", ...args, "--test-output-dir", output, flow], { cwd: output }).then(
     () => true,
     () => false,
   );
 }
 
-/** What the phone flows are given: the app to launch, and the server as this Mac reaches it (APP_URL), where a
- * flow's script reads what the app can't show, such as the sign-in code (tests/otp.js). */
-export const phoneEnv = (url: string) => [
+/** What a flow is given: what it opens (APP: in a browser the server's address, on a phone the app's id), and the
+ * server as this Mac reaches it (APP_URL), where a flow's script sends a message as another browser would, or reads
+ * what the app can't show, such as the sign-in code (flows/otp.js). */
+const flowEnv = (app: string, url: string) => [
   "-e",
-  `APP_ID=${appId}`,
+  `APP=${app}`,
   "-e",
   `APP_URL=${url}`,
   ...inboxEnv(),
 ];
+export const phoneEnv = (url: string) => flowEnv(appId, url);
 
 /** The token of Void's email inbox (/__void/inbox on a dev server), one per project, which Void keeps in
- * .void/dev-trigger-token: the flows read the sign-in code there (tests/otp.js). */
+ * .void/dev-trigger-token: the flows read the sign-in code there (flows/otp.js). */
 function inboxEnv(): Array<string> {
   const file = join(root, ".void/dev-trigger-token");
   return existsSync(file) ? ["-e", `INBOX_TOKEN=${readFileSync(file, "utf8").trim()}`] : [];
 }
 
-/** One of the phone apps' flows (native/flows/) on one device, its app against the server at url. */
+/** One flow in a phone app, on one device, its app against the server at url. */
 export function phoneFlow(
-  platform: "ios" | "android",
   device: string,
   url: string,
   output: string,
   name: string,
   extra: Array<string> = [],
 ): Promise<boolean> {
-  return maestro(
-    [...phoneEnv(url), "--device", device, ...extra],
-    flowFile(platform, name),
-    output,
-  );
+  return maestro([...phoneEnv(url), "--device", device, ...extra], flowFile(name), output);
 }
 
-/** One of the web app's flows (tests/) in Chromium, headless, against a server. */
+/** One flow in Chromium, headless, against a server. Maestro's command line runs a flow in a browser when its
+ * header has `url`, and on a phone when it has not (`maestro.cli.util.FileUtils.isWebFlow`): one file cannot say
+ * both. So the flows' header is the apps' (`appId: \${APP}`), and a browser gets the flow through a file that has
+ * `url` and runs it, made here. */
 export function webFlow(
   url: string,
   output: string,
   name: string,
   extra: Array<string> = [],
 ): Promise<boolean> {
-  return maestro(
-    ["--platform", "web", "--headless", "-e", `APP_URL=${url}`, ...inboxEnv(), ...extra],
-    flowFile("web", name),
-    output,
-  );
+  const file = join(devDir, "flows-web", `${name}.yaml`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `url: \${APP}\n---\n- runFlow:\n    file: ${flowFile(name)}\n`);
+  return maestro(["--platform", "web", "--headless", ...flowEnv(url, url), ...extra], file, output);
 }
 
 /** A flow's own task, or the one that stands for all of a platform's (vite.config.ts makes them from the flow files). */
@@ -362,7 +363,7 @@ async function runFlow(platform: Platform, name: string, on: string): Promise<Fl
   const passed =
     platform === "web" || device === undefined
       ? await webFlow(url, output, name)
-      : await phoneFlow(platform, device, url, output, name);
+      : await phoneFlow(device, url, output, name);
   const seconds = Math.round((Date.now() - startedAt) / 1000);
   // Ends the turn; what it gives counts only for a flow that passed.
   return { passed, seconds, ...(await stopTrace(url, turn)) };
@@ -386,7 +387,7 @@ async function serveFlows(on: string): Promise<{ url: string; close: () => void 
       asked.headers["sec-fetch-site"] !== undefined ||
       !isPlatform(platform) ||
       name === undefined ||
-      !flowNames(platform).includes(name)
+      !flowNames().includes(name)
     ) {
       answer(404, {});
       return;

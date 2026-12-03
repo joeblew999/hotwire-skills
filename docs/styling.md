@@ -37,7 +37,7 @@ whose bars and screens take it, so bars and page still match. A switch in CSS al
 
 Check it on the About page, or by switching the device with "System" chosen: System Settings → Appearance on the
 Mac, `xcrun simctl ui booted appearance dark` for the iOS simulator, `adb shell cmd uimode night yes` for the Android
-emulator (`light` and `no` switch back). `tests/about.yaml` and `native/flows/about.yaml` choose dark and go back.
+emulator (`light` and `no` switch back). `flows/about.yaml` chooses dark and goes back, in a browser and in both apps.
 
 To pick other themes, see https://daisyui.com/docs/themes/ (`@plugin "daisyui" { themes: … }`).
 

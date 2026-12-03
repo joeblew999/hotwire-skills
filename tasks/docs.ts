@@ -1,13 +1,13 @@
-// The guide (docs/): its links, and its screenshots and videos of the app, which the example's flows make. Those are
-// kept out of git, on the repository's "docs-media" release, which GitHub shows in the guide's pages (docs/flows.md).
+// The guide (docs/): its links, and its screenshots of the app, which the example's flows take. Those are kept out
+// of git, on the repository's "docs-media" release, which GitHub shows in the guide's pages (docs/flows.md).
 //   vp run check           (after the plugins' check) every link between the pages leads to a file, the hotwire skill
-//                          names every page, and every screenshot and video the guide shows is on the release
+//                          names every page, and every screenshot the guide shows is on the release
 //   vp run docs:links      every https:// link in the pages answers
-//   vp run docs:publish    on a Mac: every test of the example (`vp run test:all`) and a video of each phone flow
-//                          (`vp run record`), made again, then docs:upload
-//   vp run docs:upload     what the example's last runs left in example/.dev/, as <shot>-<platform>.png and
-//                          <flow>-<platform>.mp4, onto the release: each file replaces the one of its name, and the
-//                          release's files that are no longer made are deleted
+//   vp run docs:publish    on a Mac: every test of the example (`vp run test:all`), then docs:upload
+//   vp run docs:upload     what the example's last runs left in example/.dev/, as <shot>-<platform>.png, onto the
+//                          release: each file replaces the one of its name, and the release's files that are no
+//                          longer made are deleted
+// No videos: `vp run record` in the example makes one of a flow, and the guide links none (docs/flows.md says why).
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fail, output, root, run } from "./lib.ts";
@@ -80,7 +80,7 @@ async function releaseFiles(): Promise<Array<string>> {
   return names === "" ? [] : names.split("\n");
 }
 
-/** Every screenshot and video the guide links is on the release. */
+/** Every screenshot the guide links is on the release. */
 async function checkMedia(): Promise<void> {
   const linked = new Set(
     pages().flatMap((page) =>
@@ -143,14 +143,13 @@ async function checkWeb(): Promise<void> {
   console.log(`${urls.size} links answer.`);
 }
 
-/** The example's tests and its flows' videos, made again, with the example's own tools (mise loads them there). */
+/** The example's tests, which replay each flow whose last pass still stands, with the example's own tools (mise
+ * loads them there). */
 async function make(): Promise<void> {
-  for (const task of ["test:all", "record"]) {
-    await run("mise", ["exec", "--", "vp", "run", task], exampleDir);
-  }
+  await run("mise", ["exec", "--", "vp", "run", "test:all"], exampleDir);
 }
 
-/** What the example's last runs left: each test run's screenshots (its flows' takeScreenshot steps), and the videos. */
+/** What the example's last runs left: each test run's screenshots (its flows' takeScreenshot steps). */
 function collect(): Array<string> {
   rmSync(mediaDir, { recursive: true, force: true });
   mkdirSync(mediaDir, { recursive: true });
@@ -170,16 +169,6 @@ function collect(): Array<string> {
       copyFileSync(join(folder, shot), join(mediaDir, `${basename(shot, ".png")}-${platform}.png`));
     }
   }
-  const videosDir = join(exampleDir, ".dev/videos");
-  const videos = existsSync(videosDir)
-    ? readdirSync(videosDir).filter((file) => file.endsWith(".mp4"))
-    : [];
-  if (videos.length === 0) {
-    fail("No videos in example/.dev/videos/: `vp run docs:publish` records them.");
-  }
-  for (const video of videos) {
-    copyFileSync(join(videosDir, video), join(mediaDir, video));
-  }
   return readdirSync(mediaDir);
 }
 
@@ -195,7 +184,7 @@ async function upload(): Promise<void> {
       release,
       "--prerelease",
       "--title",
-      "The guide's screenshots and videos",
+      "The guide's screenshots",
       "--notes",
       "Made by the example's Maestro flows (`vp run docs:publish`), and shown in docs/flows.md. Replaced on each publish.",
     ]);

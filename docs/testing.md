@@ -30,17 +30,24 @@ vi.mock("void/live", () => ({ defineLiveStream: () => ({ publish }) }));        
 Add a test next to each route you add: what it answers, with which status and content type, for a browser and
 for the apps.
 
-## Tests in a real browser
+## One set of flows, for the browser and both apps
+
+What the browser does, and what the phone apps do, is checked by [Maestro](https://maestro.dev) flows in
+[`flows/`](../example/flows). A flow is written once and runs in three places, because the pages are the same HTML in
+all three. Only what the apps draw themselves differs: their bars, tabs, buttons, sheets and alerts.
 
 ```sh
-vp run test:browser
+vp run test:browser      # the flows in Chromium
+vp run test:ios          # the same flows in the iOS app, on a Mac
+vp run test:android      # and in the Android app, on a Mac
+vp run test:all          # everything: what CI runs (`vp run ci`), then iOS and Android
 ```
 
-starts a Void dev server in Vite's test mode (port 4173), and runs the
-[Maestro](https://maestro.dev) flows in [`tests/`](../example/tests) in Chromium against it: the same server, and the
-same kind of flows, as the phone apps' ([Hotwire Native](hotwire-native.md)). Maestro checks the certificate as
-any browser does, so mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On Linux, Chromium
-trusts it through `~/.pki/nssdb`, which exists only once Chrome has run: `setup:certs` makes it first, with `certutil`
+Each starts a Void dev server in Vite's test mode (port 4173) and runs the flows against it: in Chromium, or in the
+app built for that server, on the tests' own simulator or emulator
+([Hotwire Native](hotwire-native.md#testing-the-apps)). Maestro checks the certificate as any browser does, so
+mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On Linux, Chromium trusts it through
+`~/.pki/nssdb`, which exists only once Chrome has run: `setup:certs` makes it first, with `certutil`
 (`libnss3-tools`), or mkcert says "no Firefox and/or Chrome/Chromium security databases found" and every flow stops
 at a certificate error.
 
@@ -48,70 +55,94 @@ Test mode is how the test server gets data of its own: `vite.config.ts` gives Vo
 `.void/test` in that mode, which the run empties first, and sets `VOID_REMOTE=0`, Void's switch that keeps the data
 local even in a project that turns remote mode on. Your own data, in `.void/`, stays as it was. A dev server is what
 Void gives the most: it applies the migrations when it starts, has a session secret of its own, and catches the email
-the app sends in its inbox, where the sign-in flows read their code ([Signing in](sign-in.md)). It watches no
+the app sends in its inbox, where the sign-in flow reads its code ([Signing in](sign-in.md)). It watches no
 files, so a page never reloads while a flow runs. The production build is checked by `vp build`.
 
 One test run at a time: they all serve on port 4173 and keep their data in `.void/test`, so a second one stops with
-"Another test run is running". `vp run test:all` runs them one after another: what CI runs (`vp run ci`), then the
-phone apps' flows ([Hotwire Native](hotwire-native.md#testing-the-apps)).
+"Another test run is running". `vp run test:all` runs them one after another.
 
 Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 
-| Flow | Checks |
-|---|---|
-| `turbo-drive.yaml` | Following links reaches each page, About and back |
-| `inline-form.yaml` | The message appears in place, with the "Message sent." notice, and the form empties; an empty message shows its error |
-| `live-updates.yaml` | A message from another browser (`send.js`, a plain form post) reaches the open page once, and still does after it followed links away and back; the page that sends shows its own message once |
-| `otp-sign-in.yaml` | The email's code form replaces the email form; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in, and Sign out signs out |
-| `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view |
-| `standalone-form.yaml` | The form on `/messages/new` redirects to the messages, which show the new one and the notice the form left, and the footer the D1 bookmark the cookie carried |
-| `search-messages.yaml` | The search field filters the messages, one that arrived live included, and says when none match |
-| `about.yaml` | The About page's appearance turns dark and back to the device's; "Rate this app" is not in a browser |
+| Flow | Checks, in all three | What differs in the apps |
+|---|---|---|
+| `navigation.yaml` | The top-level pages open under the same names: About, and back to the messages | Native tabs, not links. The web navbar is gone, and the link to the form is a native New button |
+| `inline-form.yaml` | The message appears in place, under the form, and the form empties; an empty message shows its error | The "Message sent." notice is a native toast, which Maestro can't read: the flow asserts it in a browser |
+| `new-message.yaml` | The form on its own page: an empty message shows its error; a message is in the list afterwards, and the footer shows the D1 bookmark the cookie carried | The page is a modal, which the native New button opens, with a native Send; sending closes it and reloads the list |
+| `live-updates.yaml` | A message from another browser (`send.js`, a plain form post) reaches the open page once, and still does after leaving the page and coming back; the page that sends shows its own message once | Leaving is another tab, not a visit |
+| `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view | |
+| `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match | A native search bar, not the page's field |
+| `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. That messages still arrive live once signed in is checked in a browser only: an app's Messages tab keeps the page it loaded before |
+| `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
+
+How one file runs in three places:
+
+- **The header is `appId: ${APP}`**, and the tasks give `APP`: the server's address in a browser, the app's id on a
+  phone. `launchApp` opens either. Maestro's command line runs a flow in a browser only when its header says `url`,
+  and then nowhere else, so `flows:web` and `test:browser` run each flow through a two-line file with that header,
+  which they make in `.dev/flows-web/`.
+- **`APP_URL` is the server as the Mac reaches it**, for a flow's scripts: `send.js` posts a message as another
+  browser would, and `otp.js` reads the sign-in code from Void's inbox.
+- **What only one of them has is a step under `runFlow: when:`**: `platform: Web`, `platform: iOS`,
+  `platform: Android`, or `true: ${maestro.platform != 'web'}` for both apps. That is for what the apps draw
+  themselves; a step on the page is everyone's.
+- **A field is found by its label** (`aria-label`), through [`flows/parts/field.yaml`](../example/flows/parts/field.yaml):
+  Maestro reads the label as the field's `id` in a browser, and as its text in the apps. `parts/type.yaml` types into
+  one, inside a `retry` that checks the field holds the whole text: a new device's keyboard drops the first letters
+  while it first opens. `parts/sign-out.yaml` signs out, and `parts/appearance.yaml` waits after the appearance
+  changes ([Hotwire Native](hotwire-native.md#testing-the-apps)).
+- **A flow can start from where a failed run left it.** Against a dev server the data and the app stay: the sign-in
+  flow signs out first when it finds the app signed in.
 
 A flow sees the page as a person does: what shows, never the page's JavaScript.
 
-- On the web, a field's `aria-label` is its `id` (`tapOn: { id: "Message" }`), and its text is what is typed in
-  it, or its placeholder when it is empty.
-- Each piece of text is its own: a `<p>` with a `<code>` in it is two texts, and an element below the fold is not
-  shown until a `scrollUntilVisible` brings it into view.
+- A field's text is what is typed in it. Empty, a browser and iOS read its placeholder, and Android its label: so a
+  flow checks that a form emptied by where the message is (`below: "Send"`, and once on the screen), not by the
+  placeholder.
+- Each piece of text is its own in a browser: a `<p>` with a `<code>` in it is two texts, which iOS reads as one. A
+  pattern that ends with the text (`.*${output.email}`) matches both. An element below the fold is not shown until
+  a `scrollUntilVisible` brings it into view, at Maestro's own speed: a faster swipe does not move the page in the
+  Android app.
 - Text matches the whole text, ignoring case. A checkbox's state cannot be read, and a transparent element
   counts as shown: show state as text, and hide what is off.
 - A broadcast sent before the page has subscribed is not for it: the flow sends again until one arrives
   (`retry`). Broadcasts arrive in order, so once a later one shows, the page has had the earlier ones.
-- A flow sees only the screen, and on the dev server the list is as long as your data: what a flow uses goes
-  where a person finds it without scrolling (the form above the newest-first list), and what is further down is
-  reached with `scrollUntilVisible`.
+- A flow sees only the screen, and on the dev server the list is as long as your data, up to its 50 messages: what
+  a flow uses goes where a person finds it without scrolling (the form above the newest-first list), and what is
+  further down is reached with `scrollUntilVisible`.
 - What the server answers (streams, `422`, redirects) is `vp test`'s to check, and a flow does not see console
   errors.
 
-While you work, run the flows against the dev server you keep running, with no build. Their messages stay in the
-dev server's data:
+While you work, run the flows against the dev server you keep running, with no build, in the browser and in the
+workspace's apps. Their messages stay in the dev server's data:
 
 ```sh
-vp run flows:web                          # the web flows your changes touched
-vp run flows:web live-updates             # one: tests/live-updates.yaml
-vp run flows:web live-updates --watch     # that one now, and again whenever its file is saved
+vp run flows:web                          # the flows your changes touched, in Chromium
+vp run flows:ios                          # the same, in the iOS app of the workspace
+vp run flows:android new-message          # one: flows/new-message.yaml, in the Android app
+vp run flows:web live-updates --watch     # that one now, and again at each save that changes a step
 ```
 
-When a flow fails, its screenshots for each step are in `.dev/maestro/`.
+When a flow fails, its screenshots and the screen's elements for each step are in `.dev/maestro/`.
 
 ## Only the flows a change touched
 
-A flow is slow: it starts a browser or drives a phone. So each flow is a task of its own
-(`flow:web:about`, `flow:ios:tabs`…, which `vite.config.ts` makes from the flow files), and
-[Vite Task](https://viteplus.dev/guide/cache) keeps its pass together with the files that pass was made of. Until one
-of those files changes, the pass is replayed, with its screenshots, in no time. `vp run flows:*` and `vp run test:*`
-run every flow's task: after a change, that runs the flows the change can break, and no others.
+A flow is slow: it starts a browser or drives a phone. So each flow in each place is a task of its own
+(`flow:web:about`, `flow:ios:about`, `flow:android:about`…: three from each flow file, which `vite.config.ts`
+makes), and [Vite Task](https://viteplus.dev/guide/cache) keeps its pass together with the files that pass was made
+of. Until one of those files changes, the pass is replayed, with its screenshots, in no time. `vp run flows:*` and
+`vp run test:*` run every flow's task: after a change, that runs the flows the change can break, and no others.
 
-| You change | Web flows that run again | Each phone app's |
+| You change | Flows that run again in the browser | In each phone app |
 |---|---|---|
 | `src/sign-in.ts` | `otp-sign-in` | `otp-sign-in` |
-| `routes/messages/new.tsx` | `standalone-form` | `send-message`, `empty-message` |
-| `routes/about.tsx` | `about`, `turbo-drive`, `live-updates`: the three that open About | All six: an app loads every tab's page when it opens |
-| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All eight: every page has these | All six |
-| Swift (`native/ios/App/`) | None | iOS's six, none of Android's |
-| A path configuration (`public/configurations/`) | None | All six of both |
-| `tests/about.yaml` | `about` | None |
+| `routes/messages/new.tsx` | `new-message` | `new-message` |
+| `routes/about.tsx` | `about`, `navigation`, `live-updates`: the three that open About | All eight: an app loads every tab's page when it opens |
+| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All eight: every page has these | All eight |
+| Swift (`native/ios/App/`) | None | iOS's eight, none of Android's |
+| A path configuration (`public/configurations/`) | None | All eight of both |
+| `flows/about.yaml` | `about` | `about` |
+| `flows/parts/field.yaml` | The five that use a field | The same five |
+| `flows/send.js` | `live-updates`, `otp-sign-in`, `search-messages` | The same three |
 | A guide page, `routes.test.tsx`, a page no flow opens | None | None |
 
 Nobody lists a flow's files. Three things that are already there find them:
@@ -134,8 +165,9 @@ A pass is kept for each server apart: one against your dev server says nothing o
 empty. To see what would run, without running it, and to run everything whatever changed:
 
 ```sh
-FLOWS_MODE=test vp run --dry-run flow:web    # each web flow: "cache hit", or the file that changed
-vp run --no-cache test:browser               # every web flow
+FLOWS_MODE=test vp run --dry-run flow:web    # each flow in the browser: "cache hit", or the file that changed
+FLOWS_MODE=test vp run --dry-run flow:ios    # and in the iOS app
+vp run --no-cache test:browser               # every flow, in the browser
 vp cache clean                               # forget every pass
 ```
 
@@ -157,9 +189,9 @@ What to know:
   for the flow…"). A run you stop gives its turn up at once.
 - **Every flow from nothing is the slow case**: each flow starts Maestro for itself, which takes about 8 s in
   Chromium, 8 s on Android and 22 s on iOS before its first step. On a Mac, `vp run test:all` from nothing takes
-  about 13 minutes (the 8 web flows 3 minutes, the 6 iOS flows 6 min 30 s and the 6 Android flows 3 min 20 s, each
-  with its device's start); with nothing changed, under 10 seconds. One web flow takes 15 to 45 s, one phone flow 20 to
-  65 s.
+  about 15 minutes (the 8 flows 3 min 40 s in Chromium, 6 min 30 s in the iOS app and 4 minutes in the Android app,
+  each app with its device's start); with nothing changed, under 10 seconds. One flow takes 10 to 45 s in the
+  browser, and 15 to 65 s in an app.
 
 ## Looking at the app from Claude Code
 
@@ -194,10 +226,10 @@ the next port, where the apps would not find it. Void's local database commands 
 Linux runner, in a few minutes. mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro
 and mkcert), then it runs what you run: `vp install --frozen-lockfile`, `vp run setup:certs`, and `vp run ci`, which
 is `vp check`, `vp test`, `vp build` and `vp run test:browser`. When a flow fails, the run keeps `.dev/maestro/` as an
-artifact. Every web flow runs there: a runner starts with no pass kept. Vite+ can
+artifact. Every flow runs there, in Chromium: a runner starts with no pass kept. Vite+ can
 [restore them between runs](https://viteplus.dev/guide/github-actions-cache), which this workflow does not do.
 
-The phone apps' flows are not in CI. They need a Mac: `vp run test:all` runs them after everything CI runs, so run it
-before a pull request that changes the app, and say in the pull request what passed. A hosted runner cannot carry
-them: a macOS one has 3 cores and 7 GB for the simulator, the build, the dev server and Maestro at once, and a Linux
+The flows in the phone apps are not in CI. They need a Mac: `vp run test:all` runs them after everything CI runs,
+so run it before a pull request that changes the app, and say in the pull request what passed. A hosted runner cannot
+carry them: a macOS one has 3 cores and 7 GB for the simulator, the build, the dev server and Maestro at once, and a Linux
 one loses the emulator mid-run. A check that fails by itself teaches everyone to ignore it.

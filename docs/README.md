@@ -15,7 +15,7 @@ links to the official docs for the library behind it.
 9. [Hotwire Native](hotwire-native.md): the iOS and Android apps
 10. [Testing](testing.md): what `vp test` checks, the flows in a real browser, and CI
 11. [Deploying](deploying.md): Cloudflare, and taking a deployment down
-12. [What the flows show](flows.md): the flows' screenshots and videos, of the web app and both phone apps
+12. [What the flows show](flows.md): the flows' screenshots, of the web app and both phone apps
 
 ## The stack
 

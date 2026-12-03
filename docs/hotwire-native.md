@@ -55,7 +55,7 @@ Each Android tab names a navigator host of its own in `activity_main.xml`, and t
 open. A new top-level page goes in all three places: `nav.tsx`, `SceneDelegate.swift` and `MainActivity.kt`.
 Android makes the activity again when the theme changes ([Bridge components](#bridge-components)): `MainActivity`
 saves the open tab and loads the tabs with it (`load(tabs, selectedTabIndex)`), or the bar would show About over the
-Messages page. `native/flows/tabs.yaml` checks that both apps switch tabs and leave the web navbar out.
+Messages page. `flows/navigation.yaml` checks that both apps switch tabs and leave the web navbar out.
 
 ## Bridge components
 
@@ -189,15 +189,14 @@ vp run test:android
 vp run test:all          # everything: what CI runs, then iOS and Android
 ```
 
-build the web app in Vite's test mode and serve it, with data of its own (the browser flows' server,
-[Testing](testing.md#tests-in-a-real-browser)),
-install each app pointed at it, and run the [Maestro](https://maestro.dev) flows in
-[`native/flows/`](../example/native/flows) on it, one set of flows for both. They open the app, check that the native
-top bar shows the page's title and the web navbar is gone, switch tabs, tap the native "New" button, send a message
-from the native Send of the modal the path configuration opens, and check that the modal closes and the message is
-listed, with a screenshot of the notice as a native toast. Others check that an empty message gets its error, search the messages from
-the native search bar, sign out from the native menu and its alert, and on About open the share sheet, the review
-prompt (iOS) and set the app dark and back.
+serve the web app in Vite's test mode, with data of its own, install each app pointed at it, and run the
+[Maestro](https://maestro.dev) flows in [`flows/`](../example/flows) in it: the same files that `vp run test:browser`
+runs in Chromium, as the pages are the same ([Testing](testing.md#one-set-of-flows-for-the-browser-and-both-apps)).
+What only the apps have is in those files too, as steps for the apps alone: the web navbar is gone and the tabs
+switch, the native "New" button opens the form as the modal the path configuration says, its native Send sends, and
+the modal closes with the message listed and the notice as a native toast, of which the flow takes a screenshot.
+The search is the native search bar, "Sign out" is in the native menu with its alert, and About opens the share
+sheet and the review prompt (iOS) and turns the app's own bars dark and back.
 
 What they can't check: the phone's tap (`haptic`: the simulator and the emulator have none), Google Play's review
 prompt, which shows only in an app installed from it, and the toast's text, which neither app puts where Maestro reads
@@ -219,12 +218,22 @@ the dev server, or one flow, or keep one running again on every save:
 
 ```sh
 vp run flows:ios                         # the flows your changes touched, on the workspace's app
-vp run flows:android send-message        # one flow: native/flows/send-message.yaml
-vp run flows:ios send-message --watch    # that one now, and again whenever its file is saved
+vp run flows:android new-message         # one flow: flows/new-message.yaml
+vp run flows:ios new-message --watch     # that one now, and again at each save that changes a step
 ```
 
-A new device shows what a well-used one hides: its keyboard drops the first letters typed while it first opens,
-so `send-message.yaml` types inside a `retry` that checks the field holds the whole text.
+A new device shows what a well-used one hides. Its keyboard drops the first letters typed while it first opens, so
+the flows type through `flows/parts/type.yaml`, a `retry` that checks the field holds the whole text. And an Android
+emulator counts as having a stylus: the keyboard's first opening after each start brings up Gboard's "Try out your
+stylus" over the app, which takes what is typed next. The tasks turn writing by stylus off when they start an
+emulator (`stylus_handwriting_enabled`), yours too, so the Mac's keyboard types into the app. And when the
+appearance changes, Android makes the activity again, after which Maestro can read the page incompletely: the whole
+Appearance card on the screen, and missing from what it reads. So after each change `about.yaml` only waits there
+(`flows/parts/appearance.yaml`), starts the app again and checks then, which also checks that the choice is kept.
+That check found the Android app losing it: a web view keeps its cookies in
+memory and writes them to the device only every so often, so an app closed right after a choice, or a sign-in,
+started again without it. `MainActivity.onStop` writes them (`CookieManager.getInstance().flush()`) whenever the app
+leaves the screen.
 
 When a flow fails, its screenshots and the screen's elements for each step are in `.dev/maestro/`.
 `maestro studio` shows the running app's elements, to write a step against.

@@ -1,8 +1,8 @@
 name: check
 
 # On every pull request and on main: the app's checks, then the guide's and the plugins'. Each job runs what a
-# developer runs, after mise loads the tools. The phone apps' flows are not here. They need a Mac: `vp run test:all`
-# in example/ runs them before a pull request that changes the app.
+# developer runs, after mise loads the tools. The flows run in a browser here, not in the phone apps: those need a
+# Mac, where `vp run test:all` in example/ runs them before a pull request that changes the app.
 on:
   pull_request:
   push:
@@ -45,7 +45,7 @@ jobs:
       - uses: jdx/mise-action@v5
       # `claude plugin validate`, which the check runs.
       - run: npm install -g @anthropic-ai/claude-code
-      # The plugins validated, the pages' links, and the guide's screenshots and videos on the docs-media release.
+      # The plugins validated, the pages' links, and the guide's screenshots on the docs-media release.
       - run: vp run check
         env:
           GH_TOKEN: ${{ github.token }}

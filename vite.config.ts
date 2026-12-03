@@ -11,7 +11,7 @@ export default {
     tasks: {
       // What CI's "guide and plugins" job runs (.github/workflows/check.yml): the tasks' format and lint, the
       // marketplace and each plugin validated by Claude Code, the example in step with the repository, every link
-      // between the pages, and every screenshot and video the guide shows on the docs-media release.
+      // between the pages, and every screenshot the guide shows on the docs-media release.
       check: task(
         "vp check",
         "node tasks/plugins.ts",
@@ -20,8 +20,7 @@ export default {
       ),
       // Every https:// link in the guide and the skills answers. By hand: other people's sites decide this one.
       "docs:links": task("node tasks/docs.ts links"),
-      // The guide's screenshots and videos (docs/flows.md), on a Mac: every test of the example and a video of each
-      // phone flow, made again, then uploaded.
+      // The guide's screenshots (docs/flows.md), on a Mac: every test of the example, then the upload.
       "docs:publish": task("node tasks/docs.ts publish"),
       // Only the upload, of what the example's last runs left in example/.dev/.
       "docs:upload": task("node tasks/docs.ts upload"),

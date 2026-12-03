@@ -1,0 +1,61 @@
+# The form on a page of its own (routes/messages/new.tsx). In a browser a link opens it, and sending redirects to
+# the messages with a notice. In the phone apps it is a modal (public/configurations/) that a native button opens,
+# with a native Send (bridge component "form"); sending closes it, reloads the list under it and shows the notice
+# as a native toast. The footer shows the D1 bookmark the list was read at.
+appId: ${APP}
+name: The form on its own page sends a message
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - tapOn: "New message"
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - tapOn: "New"
+# Its field is there: the form has opened. Sent empty, the server's 422 shows the form again with its error.
+- runFlow:
+    file: parts/field.yaml
+    env:
+      FIELD: "Message text"
+- tapOn: "Send"
+- assertVisible: "Write something first."
+- takeScreenshot: new-message-error
+- evalScript: ${output.text = 'on its own page ' + Date.now()}
+- runFlow:
+    file: parts/type.yaml
+    env:
+      FIELD: "Message text"
+      TEXT: ${output.text}
+- takeScreenshot: new-message-form
+- tapOn: "Send"
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - extendedWaitUntil:
+          visible: "Message sent."
+          timeout: 15000
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - extendedWaitUntil:
+          notVisible: "New message"
+          timeout: 15000
+- takeScreenshot: new-message-sent
+- assertVisible: ${output.text}
+# The footer, under the list of 50 messages at most.
+- scrollUntilVisible:
+    element: ".*[0-9a-f]{8}(-[0-9a-f]+)+"
+    direction: DOWN
+    timeout: 90000
+- takeScreenshot: new-message

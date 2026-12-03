@@ -1,0 +1,15 @@
+# Taps the field labelled FIELD (its aria-label). Maestro reads a field's label as its id in a browser and as its
+# text in the phone apps: this is the one place that says so.
+appId: ${APP}
+---
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - tapOn:
+          id: ${FIELD}
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - tapOn: ${FIELD}

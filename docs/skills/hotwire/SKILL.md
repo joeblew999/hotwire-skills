@@ -27,7 +27,7 @@ read `${CLAUDE_PLUGIN_ROOT}/<page>` before changing that part.
 | The phone apps | `hotwire-native.md` |
 | Tests, the flows, looking at the app, CI | `testing.md` |
 | Deploying, and taking a deployment down | `deploying.md` |
-| What each flow shows: its screenshots and videos | `flows.md` |
+| What each flow shows: its screenshots | `flows.md` |
 
 The pages describe one app, [`example/`](https://github.com/joeblew999/hotwire-skills/tree/main/example). A path in a
 page is a path in the app, and a link to `../example/<file>` is `<file>` in an app made from it: read the app's own
@@ -61,7 +61,7 @@ its commands and what a change must keep in step. Follow that file in the app. R
 | `db/schema.ts`, `db/migrations/` | The tables, and the migrations `vp exec void db generate` writes from them. A dev server applies them to its own data when it starts; a deploy, to Cloudflare's |
 | `middleware/01.bookmark.ts` | The D1 bookmark in a cookie (Void's recipe), so a page never shows data older than the request before it saw |
 | `public/configurations/{ios,android}_v1.json` | Hotwire Native path configurations |
-| `tests/`, `native/flows/` | Maestro flows: the browser's, and the phone apps' |
+| `flows/` | Maestro flows: each written once, for the browser and both phone apps (`flows/parts/` holds what they share) |
 | `vite.config.ts`, `tasks/` | Vite+ and Void's settings and the tasks (`vp run`); the tasks' code, in TypeScript |
 
 Code that only routes use stays out of `routes/`, in `src/`: every file there is an address, but one whose name
@@ -102,7 +102,7 @@ or its last segment has a dot.
   in `routes/account/` and `routes/login.tsx`. Who is signed in: `getUser()`, `requireAuth(c)`, `getAuth(c)`.
 - `void/email` is imported from `src/` (Void scans `src/`, `routes/` and `middleware/`, never the root `auth.ts`),
   which `auth.ts` loads inside the hook. The sender is `email.from` in `void.config.ts`.
-- On a dev server mail lands in Void's inbox (`/__void/inbox`), where the flows read the code (`tests/otp.js`): never
+- On a dev server mail lands in Void's inbox (`/__void/inbox`), where the flows read the code (`flows/otp.js`): never
   a route that hands out codes. Codes are stored hashed.
 - The forms call Better Auth's own routes (`getAuth(c).handler` on `/api/auth/…`, `authRoute` in `src/sign-in.ts`),
   passing on the cookie it sets: only those routes are rate-limited, and `getAuth(c).api` skips the limit.
@@ -116,15 +116,20 @@ or its last segment has a dot.
 
 - Every route has a test in `src/routes.test.tsx`: its status, content type and body, for a browser and for the phone
   apps.
-- What the browser does has a Maestro flow in `tests/` (`url: ${APP_URL}`), as the phone apps' do in `native/flows/`,
-  with a `takeScreenshot` where it checks.
-- On the web a field's `aria-label` is its `id`, text matches the whole text ignoring case, and a checkbox's state
-  cannot be read: show state as text, and hide (not fade) what is off. Wait for what shows, never on a timer.
+- What the browser and the phone apps do has one Maestro flow in `flows/` (`appId: ${APP}`), which runs in all
+  three, with a `takeScreenshot` where it checks. The pages are the same HTML, so a step on the page is written
+  once. Only what the apps draw themselves (bars, tabs, native buttons, sheets, alerts) is a step under
+  `runFlow: when:` (`platform: Web`, `platform: iOS`, `platform: Android`, or
+  `true: ${maestro.platform != 'web'}` for both apps). Never a second file for a platform.
+- A field is found by its `aria-label` through `flows/parts/field.yaml` (its `id` in a browser, its text in the
+  apps), and typed into through `flows/parts/type.yaml`. Text matches the whole text ignoring case, and a
+  checkbox's state cannot be read: show state as text, and hide (not fade) what is off. A placeholder is not read
+  on Android: check a form emptied by where its message is (`below:`). Wait for what shows, never on a timer.
 - Each flow is a task that Vite Task replays until a file its pages are made of changes: after a change, run all of
   a platform's flows (`vp run flows:web`), and only those the change touched run. Never pick flows by hand, and a
   flow never counts on data another flow left.
-- CI runs `vp run ci`, on Linux. The phone apps' flows run on a Mac, never in CI: `vp run test:all` before a pull
-  request.
+- CI runs `vp run ci`, on Linux. The flows run in the phone apps on a Mac, never in CI: `vp run test:all` before a
+  pull request.
 
 **Tools**
 
@@ -141,16 +146,16 @@ or its last segment has a dot.
 | To add | Write | Check |
 |---|---|---|
 | A page | `routes/<path>.tsx`: `export const GET = defineHandler((c) => c.html(<Layout c={c} title="…">…</Layout>))`, its HTML under the handler, what other pages use too in `src/components/` | A test; `curl`; Drive keeps a `window` mark when you follow a link to it |
-| A top-level page | Its entry in `src/components/nav.tsx` (the navbar on wide screens, the dock on phones, the current one marked by the server), and a tab in both apps (`SceneDelegate.swift`, `MainActivity.kt`) | The navbar test in `src/routes.test.tsx`; `native/flows/tabs.yaml` |
+| A top-level page | Its entry in `src/components/nav.tsx` (the navbar on wide screens, the dock on phones, the current one marked by the server), and a tab in both apps (`SceneDelegate.swift`, `MainActivity.kt`) | The navbar test in `src/routes.test.tsx`; `flows/navigation.yaml` |
 | A form | `export const POST` in the file of its address: `streamResponse(c, …)` when `acceptsStream(c)`, else `c.redirect(url, 303)`; `422` on errors | A test of each answer |
 | A part that loads by itself | `<turbo-frame id src loading="lazy">`; its route answers the frame alone when `frameRequest(c) === id` | A test with the `Turbo-Frame` header |
-| Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | A web flow: another browser's post (`tests/send.js`) shows once (`tests/live-updates.yaml`) |
+| Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | A flow: another browser's post (`flows/send.js`) shows once (`flows/live-updates.yaml`) |
 | Browser behavior | `src/controllers/name_controller.ts` | Survives following a link and coming back |
-| What only the apps do | Path configuration, `isNative(c)`, a bridge component: joemasilotti/bridge-components' first (`src/controllers/index.ts`), your own only for what it lacks | A test with the apps' user agent; a flow in `native/flows/` |
+| What only the apps do | Path configuration, `isNative(c)`, a bridge component: joemasilotti/bridge-components' first (`src/controllers/index.ts`), your own only for what it lacks | A test with the apps' user agent; steps for the apps in the page's flow (`runFlow: when:`) |
 | A notice after a form | `leaveNotice(c, text)` before the redirect, `takeNotice(c)` in the page it goes to; in a stream, `<Notice>` into `#notices` | A test of the cookie; the flow asserts the text (a native toast in the apps) |
 | A table | `db/schema.ts`, then `vp exec void db generate`; queries with `db` from `void/db` | A test with `void/db` mocked; the dev server logs "Applied 1 migration(s)" when it starts |
-| A page for signed-in users | `requireAuth(c, { throwRedirect: "/account" })` from `void/auth`; a change to `auth.ts`'s plugins, then `vp exec void db generate` | A test with `void/auth` mocked; `tests/otp-sign-in.yaml` signs in |
-| An email | A function in `src/email.ts` with `sendEmail`; on a dev server it lands in Void's inbox | A flow that reads it there with Void's token (`tests/otp.js`) |
+| A page for signed-in users | `requireAuth(c, { throwRedirect: "/account" })` from `void/auth`; a change to `auth.ts`'s plugins, then `vp exec void db generate` | A test with `void/auth` mocked; `flows/otp-sign-in.yaml` signs in |
+| An email | A function in `src/email.ts` with `sendEmail`; on a dev server it lands in Void's inbox | A flow that reads it there with Void's token (`flows/otp.js`) |
 | JSON, a download, a webhook | A file in `routes/` with `defineHandler` | `curl` |
 
 ## Commands
@@ -163,8 +168,8 @@ In the app's directory, after `mise install` and `vp install` once. `getting-sta
 | `vp dev` | The dev server, https://localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (5174) |
 | `vp run workspace` | The developer's: the dev server, the web app and both phone apps side by side. A server-code change morphs every open page; a saved controller is swapped in place |
 | `vp check`, `vp test`, `vp build` | Formatting, lint and types; the routes' tests, in Node; the production build |
-| `vp run test:browser` | The flows in `tests/`, in Chromium, against a test server with data of its own: those a change touched since their last pass |
+| `vp run test:browser` | The flows in `flows/`, in Chromium, against a test server with data of its own: those a change touched since their last pass. `test:ios` and `test:android` run the same flows in the apps, on a Mac |
 | `vp run flows:web`, `flows:ios`, `flows:android` | The flows a change touched, against the running dev server, with no build |
 | `vp run ci` | What CI runs: check, test, build, test:browser |
-| `vp run test:all` | Everything, on a Mac, before a pull request: `ci`, then both phone apps' flows |
+| `vp run test:all` | Everything, on a Mac, before a pull request: `ci`, then the same flows in both phone apps |
 | `vp run deploy --platform cloudflare` | Deploys; writes `void.lock.json`, which an app commits. `vp exec cf workers delete <name> --force` takes it down |

@@ -41,16 +41,16 @@ A change is done when every stage it touches is: not only the code. The app's ow
 |---|---|---|
 | The app | in `example/`: its lifecycle, ending with `vp run test:all` on a Mac | `docs/getting-started.md` for a new command or file |
 | Document | the page in `docs/`; a new page is named in `docs/README.md`, `README.md` and the skill's table | The skill's rules, when the page's rule changed |
-| The guide's media | at the root: `vp run docs:publish` (a Mac; it runs the example's `test:all`, which replays each flow whose last pass still stands, and `record`, which records every phone flow again) | `docs/flows.md` links each screenshot and video on the `docs-media` release, never in git |
+| The guide's media | at the root: `vp run docs:publish` (a Mac; it runs the example's `test:all`, which replays each flow whose last pass still stands, then uploads the flows' screenshots) | `docs/flows.md` links each screenshot on the `docs-media` release, never in git |
 | Check | at the root: `vp run check` | The marketplace entry, when a plugin's folder or name changed |
 | CI | `.github/workflows/check.yml`, on every pull request and on main: the app's `vp run ci`, then the root's `vp run check`. Linux, a few minutes: every flow runs there, as nothing is kept between its runs | Its `app` job has the same steps as `example/.github/workflows/check.yml`, which a copy runs (`vp run check` compares them) |
-| Pull request | one push; what `vp run test:all` passed, in its description | The phone apps' flows are a Mac's, never CI's |
+| Pull request | one push; what `vp run test:all` passed, in its description | The flows in the phone apps are a Mac's, never CI's |
 
 ## Checks
 
 | What | Run |
 |---|---|
 | The example | In `example/`: `vp run ci` (what CI runs), or `vp run test:all` (with the phone apps, on a Mac) |
-| The guide and the plugins | At the root: `vp run check` (Claude Code validates the marketplace and each plugin; every link between pages leads to a file; the skill names every page; every screenshot and video is on the release; the example stands alone) |
+| The guide and the plugins | At the root: `vp run check` (Claude Code validates the marketplace and each plugin; every link between pages leads to a file; the skill names every page; every screenshot is on the release; the example stands alone) |
 | Links to other sites | At the root: `vp run docs:links` (every `https://` link answers; by hand, as other sites decide it) |
 | Installing from the marketplace | With `CLAUDE_CONFIG_DIR` set to a scratch directory: `claude plugin marketplace add ./`, then `claude plugin install <name>@hotwire-skills` |

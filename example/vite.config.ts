@@ -308,8 +308,8 @@ function flowTrace(): Plugin {
   };
 }
 
-// The flows' tasks: one for each flow file (flow:web:about, flow:ios:tabs…), and one that stands for all of a
-// platform's (flow:web), which `vp run flows:*` and `vp run test:*` run, with the mode in FLOWS_MODE (tasks/lib.ts).
+// The flows' tasks: for each file in flows/, one for the browser and one for each phone app (flow:web:about,
+// flow:ios:about, flow:android:about), and one that stands for all of a platform's (flow:web), which `vp run flows:*` and `vp run test:*` run, with the mode in FLOWS_MODE (tasks/lib.ts).
 // Vite Task keeps each flow's pass with the files that task read, which are the files the flow was made of
 // (tasks/flow.ts), for each mode's server apart; a pass is replayed, with its screenshots, until one of those files
 // changes. Not what the task and the server keep for themselves (.dev/, .void/) nor the dependencies, which
@@ -327,7 +327,7 @@ type FlowTask = {
       };
 };
 function flowTasks(platform: Platform) {
-  const names = flowNames(platform);
+  const names = flowNames();
   const tasks = new Map<string, FlowTask>();
   tasks.set(`flow:${platform}`, {
     command: `node tasks/flow.ts ${platform}`,
@@ -398,7 +398,7 @@ export default defineConfig(({ mode }) => {
       overrides: [
         // The flows' scripts run in Maestro, which gives them `http` and the flow's variables.
         {
-          files: ["tests/*.js"],
+          files: ["flows/*.js"],
           globals: {
             http: "readonly",
             output: "writable",
@@ -439,7 +439,7 @@ export default defineConfig(({ mode }) => {
     // for the dependencies to bundle (Turbo, Stimulus, the bridge) as it starts, not when the first page asks for them.
     environments: { client: { optimizeDeps: { entries: ["src/main.client.ts"] } } },
     // vp test: the routes' answers, in Node, with Cloudflare's bindings mocked. What the browser does is checked by
-    // the Maestro flows in tests/ (vp run test:browser).
+    // the Maestro flows in flows/ (vp run test:browser, and test:ios and test:android for the phone apps).
     test: { include: ["src/**/*.test.{ts,tsx}"] },
     // Before each commit (`vp run setup:hooks` turns the hook on): the staged files formatted, linted and type
     // checked, fixed where it can, as `vp check --fix` does to all of them.
@@ -512,20 +512,21 @@ export default defineConfig(({ mode }) => {
         "flows:web": task("node tasks/flows.ts web"),
         "flows:ios": task("node tasks/flows.ts ios"),
         "flows:android": task("node tasks/flows.ts android"),
-        // The flows against the test server (a dev server in test mode), with data of its own, on the tests' own
-        // devices: again only those a change touched, and neither server nor device is started when none is.
+        // The same flows against the test server (a dev server in test mode), with data of its own, in Chromium and
+        // on the tests' own devices: again only those a change touched, and neither server nor device is started
+        // when none is.
         "test:browser": task("node tasks/web.ts"),
         "test:ios": task("node tasks/ios.ts --test"),
         "test:android": task("node tasks/android.ts --test"),
         ...flowTasks("web"),
         ...flowTasks("ios"),
         ...flowTasks("android"),
-        // A video of each phone flow (or the one named after it), in .dev/videos/ (tasks/record.ts).
+        // A video of each flow (or the one named after it) in both phone apps, in .dev/videos/ (tasks/record.ts).
         record: task("node tasks/record.ts"),
         // What CI runs (.github/workflows/check.yml), and the same here: the static check, the routes' tests, the
-        // production build, and the browser's flows.
+        // production build, and the flows in a browser.
         ci: task("vp check", "vp test run", "vp build", "vp run test:browser"),
-        // Everything, before a pull request: what CI runs, then the phone apps' flows, which only a Mac runs. One
+        // Everything, before a pull request: what CI runs, then the flows in both phone apps, which only a Mac runs. One
         // after another, as the test runs share the test server and its data.
         "test:all": task("vp run ci", "vp run test:ios", "vp run test:android"),
       },

@@ -46,11 +46,11 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 |---|---|
 | `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
-| `vp run test:browser` | The Maestro flows for Turbo, Stimulus and live updates, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
+| `vp run test:browser` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
 | `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:browser` |
-| `vp run test:all` | Everything, on a Mac, before a pull request: what CI runs, then both phone apps' flows |
+| `vp run test:all` | Everything, on a Mac, before a pull request: what CI runs, then the same flows in both phone apps (`test:ios`, `test:android`) |
 | `vp run flows:web`, `flows:ios`, `flows:android` | The flows your changes touched, against the dev server you keep running, with no build |
-| `vp run record` | A video of each phone flow, in `.dev/videos/` |
+| `vp run record` | A video of each flow in both phone apps, in `.dev/videos/` |
 
 The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, which git ignores.
 
@@ -83,8 +83,8 @@ src/                   what the routes share, and the browser's code
   email.ts             the email the app sends (the sign-in code), with Void's email
   auth-client.ts       Better Auth in the browser, for passkeys
   routes.test.tsx      the server tests
-tests/                 the browser tests: Maestro flows, in Chromium
-native/                the iOS and Android apps and their Maestro flows
+flows/                 the Maestro flows: each written once, for the browser and both phone apps
+native/                the iOS and Android apps
 tasks/                 the code of the tasks in vite.config.ts (vp run), in TypeScript
 mise.toml              the tools (Node, Vite+, mkcert, Java, XcodeGen, Maestro, Android's), and nothing else
 auth.ts                sign-in: Better Auth's email codes and passkeys (Signing in)

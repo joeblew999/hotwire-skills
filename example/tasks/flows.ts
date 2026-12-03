@@ -1,13 +1,13 @@
-// The fast loop: the Maestro flows against what this mode runs, its dev server and the apps on it, with no build and
-// no server started. Each flow is a task of its own (flow.ts), which Vite Task runs only if a file its last pass used
-// has changed: after a change, the flows it can break run, and the others' passes are replayed. The messages they
-// send stay in that dev server's data.
-//   vp run flows:web                          the web flows (tests/) a change touched, in Chromium, headless
-//   vp run flows:ios                          the phone flows (native/flows/) a change touched, on the simulator
-//   vp run flows:android send-message         one flow (native/flows/send-message.yaml), on the emulator
-//   vp run flows:ios send-message --watch     that flow now, and again whenever its file is saved
+// The fast loop: the Maestro flows (flows/) against what this mode runs, its dev server and the apps on it, with no
+// build and no server started. Each flow on each platform is a task of its own (flow.ts), which Vite Task runs only
+// if a file its last pass used has changed: after a change, the flows it can break run, and the others' passes are
+// replayed. The messages they send stay in that dev server's data.
+//   vp run flows:web                          the flows a change touched, in Chromium, headless
+//   vp run flows:ios                          the same flows, in the iOS app on the simulator
+//   vp run flows:android new-message          one flow (flows/new-message.yaml), in the Android app on the emulator
+//   vp run flows:ios new-message --watch      that flow now, and again whenever its file is saved
 //   vp run flows:web --mode agent             against the agent's dev server, and on its devices
-//   vp run --no-cache flows:web               every web flow, whatever changed
+//   vp run --no-cache flows:web               every flow in the browser, whatever changed
 import { bootedSimulator, modeDevices, runningEmulator } from "./devices.ts";
 import {
   answers,
@@ -53,7 +53,7 @@ if (rest.includes("--watch")) {
   passed =
     platform === "web" || !device
       ? await webFlow(devUrl, output, name, ["--continuous"])
-      : await phoneFlow(platform, device, devUrl, output, name, ["--continuous"]);
+      : await phoneFlow(device, devUrl, output, name, ["--continuous"]);
 } else {
   passed = await runFlows(platform, name);
 }

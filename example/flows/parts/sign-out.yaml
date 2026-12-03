@@ -1,0 +1,27 @@
+# Signs out, from the account page. A button in a browser. In the phone apps, which hide that button, "Sign out" is
+# in a native menu in the top bar (bridge component "menu") and asks first in a native alert (bridge component
+# "alert"), whose confirm button taps the web one.
+appId: ${APP}
+---
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - tapOn: "Sign out"
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - assertNotVisible: "Sign out"
+      - tapOn: "Menu"
+      - tapOn: "Sign out"
+      - extendedWaitUntil:
+          visible: "You will need an email code or a passkey to sign in again."
+          timeout: 10000
+      - takeScreenshot: sign-out-alert
+      - tapOn:
+          text: "Sign out"
+          below: "You will need an email code or a passkey to sign in again."
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000

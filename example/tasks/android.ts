@@ -1,7 +1,7 @@
 // The Android app (native/android/). `vp run android`: built (`vp run build:android`, cached by Vite Task: only a
 // change to the app's files or its address builds it again), installed and opened on this mode's emulator, against
 // this mode's dev server (or HOTWIRE_URL), which the emulator reaches at 10.0.2.2. `vp run test:android`: the same on
-// the tests' emulator, against the test server, then the Maestro flows (native/flows/), or the one named. Each flow
+// the tests' emulator, against the test server, then the Maestro flows (flows/), or the one named. Each flow
 // is a task of its own (flow.ts): a flow whose last pass still stands is replayed, and when they all are, no server
 // or emulator is started.
 import { copyFileSync, mkdirSync } from "node:fs";

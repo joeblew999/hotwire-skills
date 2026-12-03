@@ -1,5 +1,6 @@
-// One Maestro flow, as a task of its own: vite.config.ts makes one from each flow file (flow:web:about,
-// flow:ios:tabs…), and `vp run flows:*` and `vp run test:*` run them, with their server and device. Vite Task keeps
+// One Maestro flow on one platform, as a task of its own: vite.config.ts makes three from each file in flows/
+// (flow:web:about, flow:ios:about, flow:android:about), and `vp run flows:*` and `vp run test:*` run them, with
+// their server and device. Vite Task keeps
 // a flow's pass and replays it, until a file that pass used changes: so a change runs the flows it can break, and no
 // others.
 //
@@ -25,13 +26,11 @@ if (!isPlatform(platform)) {
 }
 if (!name) {
   // The task that stands for all of a platform's flows: they are what it depends on, and they have passed.
-  console.log(
-    `The ${platform} flows pass on the files as they are: ${flowNames(platform).join(", ")}.`,
-  );
+  console.log(`The ${platform} flows pass on the files as they are: ${flowNames().join(", ")}.`);
   process.exit(0);
 }
-if (!existsSync(flowFile(platform, name))) {
-  fail(`No flow ${relative(root, flowFile(platform, name))}.`);
+if (!existsSync(flowFile(name))) {
+  fail(`No flow ${relative(root, flowFile(name))}.`);
 }
 const runner = process.env.FLOWS_RUNNER;
 if (!runner) {
@@ -134,7 +133,7 @@ const files = new Set([
   ...used.files,
   ...always,
   ...globSync([...migrations, ...apps[platform]], { cwd: root }),
-  ...[...flowFiles(flowFile(platform, name))].map((file) => relative(root, file)),
+  ...[...flowFiles(flowFile(name))].map((file) => relative(root, file)),
 ]);
 let read = 0;
 for (const file of files) {

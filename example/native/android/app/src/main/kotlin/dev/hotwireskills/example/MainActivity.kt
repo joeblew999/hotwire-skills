@@ -2,6 +2,7 @@ package dev.hotwireskills.example
 
 import android.os.Bundle
 import android.view.View
+import android.webkit.CookieManager
 import androidx.activity.enableEdgeToEdge
 import dev.hotwire.navigation.activities.HotwireActivity
 import dev.hotwire.navigation.navigator.NavigatorConfiguration
@@ -29,6 +30,14 @@ class MainActivity : HotwireActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(SELECTED_TAB, tabs.indexOf(bottomNavigationController.currentTab))
+    }
+
+    // A web view keeps its cookies in memory and writes them to the device only every so often. Closed right after
+    // signing in or choosing an appearance, the app would start again without them: so they are written whenever the
+    // app leaves the screen, which is also when the activity is made again for a new night mode.
+    override fun onStop() {
+        super.onStop()
+        CookieManager.getInstance().flush()
     }
 
     override fun navigatorConfigurations() = tabs.navigatorConfigurations

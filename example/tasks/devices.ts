@@ -149,10 +149,16 @@ export async function emulator(device: Device): Promise<string> {
   while ((await output("adb", ["-s", serial, "shell", "getprop", "sys.boot_completed"])) !== "1") {
     await sleep(1000);
   }
+  const shell = ["-s", serial, "shell"];
+  // An emulator counts as having a stylus, so the keyboard's first opening after each start brings up Gboard's
+  // "Try out your stylus" over the app, and what is typed next goes into it: a flow's, or yours from the Mac's
+  // keyboard. Writing by stylus is turned off, on both emulators.
+  await run("adb", [...shell, "settings", "put", "secure", "stylus_handwriting_enabled", "0"], {
+    quiet: true,
+  });
   if (device === "test") {
     // A cold boot on a busy machine can leave "System UI isn't responding" over the app, and no flow gets past it:
     // the tests' emulator shows no error dialogs (a crashed app still fails its flow), and closes any already open.
-    const shell = ["-s", serial, "shell"];
     await run("adb", [...shell, "settings", "put", "global", "hide_error_dialogs", "1"], {
       quiet: true,
     });

@@ -1,0 +1,21 @@
+# Waits for the Appearance card to say SAYS, after one of its buttons was tapped. A browser and the iOS app show it
+# at once. The Android app makes its activity again for the new night mode, and what Maestro then reads of the page
+# can lack the whole card while the screen shows it: so there this only waits, for the page to have its answer, and
+# the flow checks after it has started the app again.
+appId: ${APP}
+---
+- runFlow:
+    when:
+      true: ${maestro.platform != 'android'}
+    commands:
+      - extendedWaitUntil:
+          visible: ${SAYS}
+          timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: ${SAYS}
+          timeout: 10000
+          optional: true

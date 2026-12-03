@@ -1,7 +1,7 @@
 // The iOS app (native/ios/). `vp run ios`: built (`vp run build:ios`, cached by Vite Task: only a change to the app's
 // files or its address builds it again), installed and opened on this mode's simulator, against this mode's dev
 // server (or HOTWIRE_URL). `vp run test:ios`: the same on the tests' simulator, against the test server, then
-// the Maestro flows (native/flows/) on it, or the one named. Each flow is a task of its own (flow.ts): a flow whose
+// the Maestro flows (flows/) on it, or the one named. Each flow is a task of its own (flow.ts): a flow whose
 // last pass still stands is replayed, and when they all are, no server or simulator is started.
 import { join } from "node:path";
 import {

@@ -1,0 +1,14 @@
+# Types TEXT into the field labelled FIELD, until the field holds all of it: a new device's keyboard can drop the
+# first letters while it first opens.
+appId: ${APP}
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          file: field.yaml
+          env:
+            FIELD: ${FIELD}
+      - eraseText
+      - inputText: ${TEXT}
+      - assertVisible: ${TEXT}

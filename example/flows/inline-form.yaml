@@ -1,0 +1,37 @@
+# The form above the messages (src/components/messages.tsx): the server's Turbo Stream answer puts the message in
+# the list and a notice on the page, in place, and the form is emptied. An empty message gets the form back with
+# its error.
+appId: ${APP}
+name: The inline form adds a message in place
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- evalScript: ${output.text = 'in place ' + Date.now()}
+- runFlow:
+    file: parts/type.yaml
+    env:
+      FIELD: "Message"
+      TEXT: ${output.text}
+- tapOn: "Send"
+# The message is in the list, under the form, and nowhere else: the form is empty again.
+- extendedWaitUntil:
+    visible:
+      text: ${output.text}
+      below: "Send"
+    timeout: 15000
+- assertNotVisible:
+    text: ${output.text}
+    index: 1
+# The notice that came with it: on the page in a browser, a native toast in the apps (bridge component "toast").
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - assertVisible: "Message sent."
+- takeScreenshot: inline-form
+- tapOn: "Send"
+- assertVisible: "Write something first."

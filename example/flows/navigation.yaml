@@ -1,0 +1,34 @@
+# The top-level pages (src/components/nav.tsx) under the same names everywhere: links in the navbar in a browser,
+# which Turbo Drive follows, and native tabs in the phone apps, a page each (SceneDelegate.swift, MainActivity.kt).
+appId: ${APP}
+name: The top-level pages open from the navbar and from the tabs
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Pages are HTML from the server.*"
+    timeout: 30000
+- takeScreenshot: navigation
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000
+# A browser has the web navbar, and a link to the form's page.
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - assertVisible: "Hotwire on Void"
+      - assertVisible: "New message"
+# The apps leave the navbar out, and show that link as a native button in their top bar (bridge component "button").
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - assertNotVisible: "Hotwire on Void"
+      - assertVisible: "New"

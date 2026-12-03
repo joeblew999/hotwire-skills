@@ -1,10 +1,10 @@
 // The web app. In the workspace: a Chrome window of its own (its own profile in .dev/chrome, so it is found again
-// and not confused with your browser's windows). `vp run test:browser`: the web flows (tests/) in Chromium,
-// headless, against the test server, with data of its own. Each flow is a task of its own (flow.ts): a flow whose
-// last pass still stands is replayed, and when they all are, no server is started.
-//   vp run test:browser                the web flows that a change since their last pass touched
+// and not confused with your browser's windows). `vp run test:browser`: the flows (flows/) in Chromium, headless,
+// against the test server, with data of its own. Each flow is a task of its own (flow.ts): a flow whose last pass
+// still stands is replayed, and when they all are, no server is started.
+//   vp run test:browser                the flows that a change since their last pass touched
 //   vp run test:browser about          one flow
-//   vp run --no-cache test:browser     every web flow, whatever changed
+//   vp run --no-cache test:browser     every flow, whatever changed
 import { join } from "node:path";
 import {
   devDir,

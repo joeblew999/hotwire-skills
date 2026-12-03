@@ -1,0 +1,92 @@
+# Signing in with an email code (src/components/account.tsx): the code's form replaces the email's in place, a wrong
+# code shows Better Auth's error, and the right one signs in, from the email in Void's inbox (otp.js). Signed in,
+# the messages still arrive live, on the connection the page opened again for the user (src/live-stream-source.ts).
+# Signing out (parts/sign-out.yaml) is a button in a browser; in the phone apps a native menu, which asks first.
+# A passkey needs an authenticator, or a domain the app is tied to (docs/sign-in.md): its routes are tested in
+# src/routes.test.tsx.
+appId: ${APP}
+name: Sign in with an email code
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Send code|Passkeys"
+    timeout: 30000
+# A run that stopped half way leaves the app signed in: it signs out first.
+- runFlow:
+    when:
+      visible: "Passkeys"
+    file: parts/sign-out.yaml
+# An address for each platform, as their runs share a server's data.
+- evalScript: ${output.email = maestro.platform + '@example.com'}
+- runFlow:
+    file: parts/type.yaml
+    env:
+      FIELD: "Email"
+      TEXT: ${output.email}
+# Enter sends the form, as a keyboard's Go key does: a phone's keyboard can cover the button.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Verify code"
+    timeout: 30000
+# Six digits send the form by themselves (otp_input_controller.ts).
+- runFlow:
+    file: parts/field.yaml
+    env:
+      FIELD: "Code"
+- inputText: "000000"
+- extendedWaitUntil:
+    visible: "Invalid OTP"
+    timeout: 15000
+# Better Auth sends the email just after answering: until it is in the inbox, look again.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          file: parts/field.yaml
+          env:
+            FIELD: "Code"
+      - runScript:
+          file: otp.js
+          env:
+            EMAIL: ${output.email}
+- inputText: ${output.otp}
+- extendedWaitUntil:
+    visible: "Passkeys"
+    timeout: 30000
+# A browser and Android read the address on its own, iOS "Signed in as <address>" as one text: both end with it.
+- assertVisible: .*${output.email}
+- assertVisible: "No passkeys yet.*"
+- takeScreenshot: otp-sign-in
+# Signed in, a message from another browser still reaches the messages page. In a browser only: in the apps each
+# tab keeps the page it has, so the Messages tab still shows the one from before signing in, until it loads again.
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - tapOn: "Messages"
+      - extendedWaitUntil:
+          visible: "Posting as.*"
+          timeout: 15000
+      - retry:
+          maxRetries: 3
+          commands:
+            - evalScript: ${output.text = 'signed in ' + Date.now()}
+            - runScript:
+                file: send.js
+                env:
+                  TEXT: ${output.text}
+            - extendedWaitUntil:
+                visible: ${output.text}
+                timeout: 5000
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Passkeys"
+          timeout: 15000
+- runFlow:
+    file: parts/sign-out.yaml

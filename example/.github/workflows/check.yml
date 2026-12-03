@@ -1,7 +1,8 @@
 name: check
 
 # The app's checks, on every pull request and on main: the commands a developer runs, after mise loads the tools. The
-# phone apps' flows are not here. They need a Mac: `vp run test:all` runs them, with these, before a pull request.
+# flows run in a browser here, not in the phone apps: those need a Mac, where `vp run test:all` runs them, with
+# these, before a pull request.
 on:
   pull_request:
   push:
@@ -17,16 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Only the tools these steps need: Node and Vite+, and for the browser's flows Java, Maestro and mkcert.
+      # Only the tools these steps need: Node and Vite+, and for the flows in the browser Java, Maestro and mkcert.
       - uses: jdx/mise-action@v5
         with:
           install_args: node vp java maestro mkcert
       - run: vp install --frozen-lockfile
-      # The browser's flows reach the test server over https, with mkcert's CA trusted as on a Mac: setup:certs puts
+      # The flows' browser reaches the test server over https, with mkcert's CA trusted as on a Mac: setup:certs puts
       # it in Chromium's store (NSS, which certutil makes) and Java's.
       - run: sudo apt-get install -y libnss3-tools
       - run: vp run setup:certs
-      # The static check, the routes' tests, the production build, the browser's flows (vite.config.ts).
+      # The static check, the routes' tests, the production build, the flows in the browser (vite.config.ts).
       - run: vp run ci
       # The flows' screenshots and logs, to see what the browser showed.
       - uses: actions/upload-artifact@v7

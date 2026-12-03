@@ -80,16 +80,15 @@ who each page is for (`<meta name="live-owner">`), and
 
 ```sh
 vp test                                  # the routes: src/routes.test.tsx, "signing in…" and "the account's passkeys"
-vp run flows:web otp-sign-in             # the browser flow, against your dev server
-vp run test:all                          # it and the apps' flow, on the test server
+vp run flows:web otp-sign-in             # the flow in a browser, against your dev server
+vp run test:all                          # it in a browser and in both apps, on the test server
 ```
 
-[`tests/otp-sign-in.yaml`](../example/tests/otp-sign-in.yaml) signs in with a wrong code, then the right one, and
-signs out; [`native/flows/otp-sign-in.yaml`](../example/native/flows/otp-sign-in.yaml) does the same on the
-Account tab of both apps. Both read the code where you would, in Void's inbox:
-[`tests/otp.js`](../example/tests/otp.js) gets the inbox with Void's token (`.void/dev-trigger-token`, which the
-tasks pass to Maestro), and takes the newest code sent to the address. The test runs' server is a dev server for
-this reason ([Testing](testing.md)).
+[`flows/otp-sign-in.yaml`](../example/flows/otp-sign-in.yaml) signs in with a wrong code, then the right one, and
+signs out: in a browser, and on the Account tab of both apps, where "Sign out" is in a native menu. It reads the
+code where you would, in Void's inbox: [`flows/otp.js`](../example/flows/otp.js) gets the inbox with Void's token
+(`.void/dev-trigger-token`, which the tasks pass to Maestro), and takes the newest code sent to the address. The
+test runs' server is a dev server for this reason ([Testing](testing.md)).
 
 What the flows can't check: a passkey. Maestro can't give a browser an authenticator, and a passkey needs a domain
 the simulator and the emulator can tie to the app. Try a passkey in a browser by hand. In the apps it needs a
@@ -109,3 +108,4 @@ deployed domain, and until then they answer the passkey button with "Native pass
 | A passkey changed on one device doesn't show on another | The page doesn't follow `user:<id>`, or `src/live.ts` refuses it |
 | In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |
 | "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |
+| In the phone apps, signed in on Account, the Messages tab still says "Sign in with Passkey or Email OTP" | Each tab is a web view with the page it loaded, and nothing tells it that the session changed: it shows it when it loads again. The flow checks the signed-in messages in a browser only |

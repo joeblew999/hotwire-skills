@@ -1,13 +1,14 @@
-# What is sent reaches every open page once: this page, and still after it followed links away and back. The
-# other browser is send.js, which posts the form as one would.
-url: ${APP_URL}
+# A message from another browser (send.js) reaches the open page over its live connection, once: also after leaving
+# the page and coming back, and after the page has sent one of its own (docs/live-updates.md).
+appId: ${APP}
 name: Live updates reach an open page once
 ---
 - launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
 - extendedWaitUntil:
-    visible: "Messages"
-    timeout: 30000
-# A broadcast sent before the page has subscribed is not for it: until one arrives, send another.
+    visible: "Send"
+    timeout: 60000
+
 - retry:
     maxRetries: 3
     commands:
@@ -23,16 +24,19 @@ name: Live updates reach an open page once
     text: ${output.first}
     index: 1
 - takeScreenshot: live-updates
-# Away and back, with Turbo: the page subscribes again.
+# Away and back: a visit in a browser, another tab's page in the apps.
 - tapOn: "About"
-- tapOn: "Hotwire on Void"
 - extendedWaitUntil:
-    visible: "Messages"
-    timeout: 10000
+    visible: "Appearance"
+    timeout: 30000
+- tapOn: "Messages"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000
 - retry:
     maxRetries: 3
     commands:
-      - evalScript: ${output.second = 'after navigation ' + Date.now()}
+      - evalScript: ${output.second = 'after coming back ' + Date.now()}
       - runScript:
           file: send.js
           env:
@@ -43,14 +47,19 @@ name: Live updates reach an open page once
 - assertNotVisible:
     text: ${output.second}
     index: 1
-# The page that sends gets its message twice, in its form's answer and from the broadcast, and shows it once.
+# The page's own message comes back to it as a broadcast too: it is in the list once.
 - evalScript: ${output.own = 'own ' + Date.now()}
-- tapOn:
-    id: "Message"
-- inputText: ${output.own}
+- runFlow:
+    file: parts/type.yaml
+    env:
+      FIELD: "Message"
+      TEXT: ${output.own}
 - tapOn: "Send"
-- assertVisible: ${output.own}
-# Broadcasts arrive in order: once the next one shows, this page has had the broadcast of its own message too.
+- extendedWaitUntil:
+    visible:
+      text: ${output.own}
+      below: "Send"
+    timeout: 15000
 - evalScript: ${output.next = 'next ' + Date.now()}
 - runScript:
     file: send.js

@@ -1,0 +1,42 @@
+# The search filters the list on the page (src/controllers/message_filter_controller.ts), a message that arrived
+# live included. In a browser it is a field above the list; in the phone apps a native search bar (bridge component
+# "search"), whose text reaches the page as a `bridge--search:queried` event.
+appId: ${APP}
+name: The search filters the messages
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- evalScript: ${output.text = 'findme ' + Date.now()}
+# Another browser sends it; it arrives live.
+- runScript:
+    file: send.js
+    env:
+      TEXT: ${output.text}
+- extendedWaitUntil:
+    visible: ${output.text}
+    timeout: 30000
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - runFlow:
+          file: parts/field.yaml
+          env:
+            FIELD: "Search messages"
+# iOS: a search field under the top bar. Android: a search button in the top bar, which opens the field.
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - tapOn: "Search"
+- inputText: "findme"
+- assertVisible: ${output.text}
+- takeScreenshot: search-messages
+- eraseText: 20
+- inputText: "nothing like it"
+- assertVisible: "No messages match."
+- assertNotVisible: ${output.text}
