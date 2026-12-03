@@ -17,6 +17,7 @@ import {
   run,
   startTestServer,
   taskArgs,
+  withReader,
 } from "./lib.ts";
 
 const [name] = taskArgs;
@@ -38,8 +39,14 @@ async function record(platform: "ios" | "android", device: string, url: string):
   mkdirSync(videosDir, { recursive: true });
   for (const flow of flows) {
     const video = join(videosDir, `${flow}-${platform}.mp4`);
-    await run("maestro", ["--device", device, "record", ...phoneEnv(url), flowFile(flow), video], {
-      cwd: work,
+    // With the device's fingerprint reader beside it, as a flow's own run has (lib.ts, withReader).
+    await withReader({ platform, id: device }, async (reader) => {
+      await run(
+        "maestro",
+        ["--device", device, "record", ...phoneEnv(url), ...reader, flowFile(flow), video],
+        { cwd: work },
+      );
+      return true;
     });
     console.log(`Recorded ${video}`);
   }

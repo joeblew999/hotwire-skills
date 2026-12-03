@@ -1,10 +1,12 @@
-// A fingerprint reader for the browser a flow runs in. A passkey needs an authenticator to answer the page: on a Mac
-// that is Touch ID, which no test can press. Chrome has one of its own for tests, a virtual authenticator, which its
-// DevTools switch on (the protocol's WebAuthn domain). Maestro has no step for that, so the command that starts
-// Maestro does it: it finds the Chrome that Maestro started, and listens for a flow's touch (flows/touch.js posts to
-// READER/touch).
+// The fingerprint or face reader of the device a flow runs on, which the flow touches for a passkey (flows/touch.js
+// posts to READER/touch). Maestro has no step for one, so the command that starts Maestro has it (lib.ts,
+// withReader).
 //
-// Two things shape it:
+// In the iOS app the passkey is iOS's: the simulator is told it knows a face, and at a touch, that it sees it.
+//
+// In a browser a passkey needs an authenticator to answer the page: on a Mac that is Touch ID, which no test can
+// press. Chrome has one of its own for tests, a virtual authenticator, which its DevTools switch on (the protocol's
+// WebAuthn domain): the reader finds the Chrome that Maestro started. Two things shape it:
 //   - Chrome keeps one virtual authenticator for a page, whichever DevTools connection made it, and removes it when
 //     any connection to that page closes. Maestro opens and closes one for most of its steps. So the authenticator
 //     is made at the touch, while Maestro waits for the flow's script and closes nothing, and its passkeys are kept
@@ -231,9 +233,12 @@ async function attach(address: string, passkeys: Map<string, Credential>) {
   };
 }
 
-/** Starts the reader for the Chrome that this process's Maestro starts, whenever it does, and for each page it
- * opens. Its address is given to the flow as READER. */
-export async function startReader(): Promise<{ url: string; close: () => Promise<void> }> {
+/** What a touch came to: whether the reader knows a passkey was given, and what it has to say. */
+type Touch = { given: boolean; said: string };
+type Reader = { touch: () => Promise<Touch>; close: () => Promise<void> };
+
+/** The reader of the Chrome that this process's Maestro starts, whenever it does, for each page it opens. */
+function browserReader(): Reader {
   const pages = new Map<string, Awaited<ReturnType<typeof attach>>>();
   const passkeys = new Map<string, Credential>();
   let closed = false;
@@ -253,22 +258,71 @@ export async function startReader(): Promise<{ url: string; close: () => Promise
       await sleep(200);
     }
   })();
+  return {
+    async touch() {
+      const open = [...pages.values()].filter((page) => page.open());
+      const touched = await Promise.all(open.map((page) => page.touch()));
+      const given = touched.some((page) => page.given);
+      return {
+        given,
+        said: given
+          ? "A passkey was given."
+          : `No page was given a passkey: ${touched.map(({ page }) => page).join("; ") || "no page is open"}.`,
+      };
+    },
+    async close() {
+      closed = true;
+      await watching;
+      for (const page of pages.values()) {
+        page.close();
+      }
+    },
+  };
+}
+
+/** Where a flow runs when not in a browser: the simulator or the emulator its phone app is on. */
+export type Phone = { platform: "ios" | "android"; id: string };
+
+/** The iOS simulator's Face ID and Touch ID. Apple's Simulator app works them from its Features menu, by these
+ * notifications to the simulator: a command can send them too. */
+const simulatorHears = (udid: string, ...notice: Array<string>) =>
+  execFileAsync("xcrun", ["simctl", "spawn", udid, "notifyutil", ...notice]);
+
+/** A phone's own reader. iOS gives a passkey to a face or a finger the phone knows: the simulator is told it knows
+ * one (until it starts again), and at a touch, that it sees it. What the app then gets, the flow checks. */
+async function phoneReader({ platform, id }: Phone): Promise<Reader> {
+  if (platform === "ios") {
+    await simulatorHears(id, "-s", "com.apple.BiometricKit.enrollmentChanged", "1");
+    await simulatorHears(id, "-p", "com.apple.BiometricKit.enrollmentChanged");
+  }
+  return {
+    async touch() {
+      if (platform !== "ios") {
+        return { given: false, said: "The Android app has no reader yet." };
+      }
+      // An iPhone has one or the other: a face (pearl) or a finger.
+      await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.pearl.match");
+      await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.fingerTouch.match");
+      return { given: true, said: "The simulator saw its face." };
+    },
+    async close() {},
+  };
+}
+
+/** Starts the reader of the device a flow runs on: Maestro's own Chrome, or a phone's. Its address is given to
+ * the flow as READER. */
+export async function startReader(
+  phone?: Phone,
+): Promise<{ url: string; close: () => Promise<void> }> {
+  const reader = phone ? await phoneReader(phone) : browserReader();
   const server = createServer((request, response) => {
     if (request.method !== "POST" || request.url !== "/touch") {
       response.writeHead(404).end();
       return;
     }
-    const open = [...pages.values()].filter((page) => page.open());
-    void Promise.all(open.map((page) => page.touch())).then(
-      (touched) => {
-        const given = touched.some((page) => page.given);
-        response
-          .writeHead(given ? 200 : 409)
-          .end(
-            given
-              ? "A passkey was given."
-              : `No page was given a passkey: ${touched.map(({ page }) => page).join("; ") || "no page is open"}.`,
-          );
+    void reader.touch().then(
+      ({ given, said }) => {
+        response.writeHead(given ? 200 : 409).end(said);
       },
       (error: unknown) => {
         response.writeHead(500).end(String(error));
@@ -282,11 +336,7 @@ export async function startReader(): Promise<{ url: string; close: () => Promise
   return {
     url: `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`,
     async close() {
-      closed = true;
-      await watching;
-      for (const page of pages.values()) {
-        page.close();
-      }
+      await reader.close();
       await new Promise((resolve) => {
         server.close(resolve);
       });

@@ -43,10 +43,10 @@ a minute ([Void's auth guide](https://void.cloud/guide/auth)). Only Better Auth'
 the example's sign-in forms call those ([Signing in](sign-in.md#the-email-code)). Each Worker instance keeps its
 own count.
 
-Passkeys in a browser work on the deployed address as they do on localhost. In the phone apps they need the domain
-tied to the app: `vp exec void secret put APPLE_TEAM_ID` and `ANDROID_SHA256_FINGERPRINT` (the signing certificate's)
-for the files in `routes/.well-known/`, and on iOS an Associated Domains entitlement (`webcredentials:<domain>`) that
-the example's `native/ios/project.yml` doesn't have yet. None of this has been deployed from the example yet.
+Passkeys in a browser work on the deployed address as they do on a dev server. In the phone apps they need the
+domain to name the app ([Signing in](sign-in.md#passkeys)): `vp exec void secret put APPLE_TEAM_ID` and
+`ANDROID_SHA256_FINGERPRINT` (the signing certificate's) for the files in `routes/.well-known/`. The iOS app's
+entitlement takes the domain from the address it is built with. None of this has been deployed from the example yet.
 
 ## Taking a deployment down
 

@@ -63,12 +63,12 @@ class PasskeyComponent(
                     "authenticate",
                     ReplyData(error = "Passkey cancelled. You can sign in with an email code instead."),
                 )
-            } catch (_: GetCredentialException) {
+            } catch (error: GetCredentialException) {
+                // What Android says is the reason: no passkey provider on the device, an app its domain does not
+                // name, no passkey for this app.
                 replyTo(
                     "authenticate",
-                    ReplyData(
-                        error = "Native passkeys require Digital Asset Links on a real domain. Use email code in local dev.",
-                    ),
+                    ReplyData(error = "Android gave no passkey (${error.type}): ${error.message}"),
                 )
             }
         }
@@ -99,12 +99,10 @@ class PasskeyComponent(
                     "register",
                     ReplyData(error = "Passkey registration cancelled."),
                 )
-            } catch (_: CreateCredentialException) {
+            } catch (error: CreateCredentialException) {
                 replyTo(
                     "register",
-                    ReplyData(
-                        error = "Native passkeys require Digital Asset Links on a real domain. Register from a web browser in local dev.",
-                    ),
+                    ReplyData(error = "Android gave no passkey (${error.type}): ${error.message}"),
                 )
             }
         }

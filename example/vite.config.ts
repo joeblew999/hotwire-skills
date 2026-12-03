@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
 import { join, relative, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,51 @@ import { voidPlugin } from "void";
 import { relaunchApps } from "./tasks/devices.ts";
 import { devHostOf, devPortOf, devUrlOf, flowFolder, flowNames, modes } from "./tasks/lib.ts";
 import type { Platform } from "./tasks/lib.ts";
+
+/** Where iOS asks a name which apps may keep its passkeys (routes/.well-known/). */
+const association = "/.well-known/apple-app-site-association";
+
+// iOS gives the app a passkey only if the server's name names the app, and it asks the name itself: on port 443,
+// never on the port the pages are at. So on a Mac, where the simulator is, a dev server answers on 443 too, with that
+// one file. macOS lets any process have a port under 1024 that listens on every address of the Mac (on its own
+// address alone it must be root). The modes' servers share the port: the first has it and answers for every name,
+// as the file names the app and not the server, and the others try again until it stops.
+function answerIos(server: ViteDevServer): void {
+  const tls = server.config.server.https;
+  if (!tls || process.platform !== "darwin") {
+    return;
+  }
+  const listener = createHttpsServer(tls, (request, response) => {
+    if (request.url === association) {
+      server.config.logger.info(`  iOS asked which app ${request.headers.host} names (port 443).`);
+      server.middlewares(request, response);
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  let again: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  listener.on("error", () => {
+    // Another mode's server has the port, or another program.
+    again = setTimeout(() => {
+      listener.close();
+      listener.listen(443);
+    }, 5000);
+    again.unref();
+  });
+  listener.listen(443);
+  const close = server.close.bind(server);
+  server.close = async () => {
+    if (!closed) {
+      closed = true;
+      clearTimeout(again);
+      listener.removeAllListeners("error");
+      listener.on("error", () => {});
+      listener.close();
+    }
+    await close();
+  };
+}
 
 // https for `vp dev` and `vp preview`, which the phone apps need: a certificate from mkcert's local CA (mkcert comes
 // from mise), for each mode's name under .localhost (tasks/lib.ts, devHostOf) and for localhost itself. Made in
@@ -58,6 +104,7 @@ function devHttps(): Plugin {
     // Vite lists every name in the certificate as this server's address. The developer is shown one, this mode's
     // own: the address the browser and both phone apps open, whose cookies and passkeys are that name's.
     configureServer(server) {
+      answerIos(server);
       const printUrls = server.printUrls.bind(server);
       server.printUrls = () => {
         const all = server.resolvedUrls;

@@ -132,8 +132,14 @@ export default class extends BridgeComponent<HTMLElement> {
 - On iOS a system delegate that must be an `NSObject` (`ASAuthorizationControllerDelegate` and others) can't be the
   component, which is not one ("cannot declare conformance to 'NSObjectProtocol'"): make it a small `NSObject` the
   component keeps until it answers, as `PasskeyComponent.swift` does.
-- Native passkeys need the domain tied to the app (iOS Associated Domains `webcredentials:`, Android Digital Asset
-  Links), so they can't work against a local dev server: sign in with the email code there.
+- A native passkey needs the domain to name the app. iOS: an Associated Domains entitlement
+  (`webcredentials:<domain>`) and the server's `/.well-known/apple-app-site-association`. That works on a local dev
+  server too: `?mode=developer` on the entitlement makes the simulator ask the Mac itself, on port 443 whatever the
+  pages' port, for an app built under the team the file names. iOS says the passkey was asked for at
+  `https://<domain>`, without a port, which the server must accept. Android: Digital Asset Links, and a device with
+  something that keeps passkeys, which an emulator lacks as it comes.
+- Show the system's own reason when it gives no passkey (`localizedFailureReason`, the exception's message): a
+  fixed text hides which part is missing.
 - Message data crosses to Swift and Kotlin as JSON. Change the web and native halves of a message
   together, because a field that only one side knows is dropped silently.
 

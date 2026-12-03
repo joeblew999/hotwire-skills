@@ -1,15 +1,16 @@
 # A passkey (src/controllers/bridge/passkey_controller.ts): signed in with an email code, "Add passkey" makes one on
-# this device and the list shows it; signed out, "Sign in with Passkey" signs in with it. The device's fingerprint
-# reader answers the page each time, when the flow touches it (touch.js): the command that runs the flow gives the
-# browser one (tasks/reader.ts).
-# In a browser only, for now: the phone apps ask the system for the passkey, which needs the app tied to its domain
-# (docs/sign-in.md).
+# this device and the list shows it; signed out, "Sign in with Passkey" signs in with it. The device's reader
+# answers each time, when the flow touches it (touch.js): the command that runs the flow has one for its device
+# (tasks/reader.ts). In a browser that is a fingerprint reader the page's request waits for. In the iOS app the app
+# asks iOS, which asks first in a sheet of its own and then looks for the face, which the simulator is told it sees.
+# Not in the Android app yet: an emulator has nothing that keeps a passkey (docs/sign-in.md), so there the flow
+# does nothing.
 appId: ${APP}
 name: Sign in with a passkey
 ---
 - runFlow:
     when:
-      platform: Web
+      true: ${maestro.platform != 'android'}
     commands:
       - launchApp
       - extendedWaitUntil:
@@ -19,7 +20,7 @@ name: Sign in with a passkey
       - extendedWaitUntil:
           visible: "Send code|Passkeys"
           timeout: 30000
-      # A run that stopped half way leaves the browser signed in: it signs out first.
+      # A run that stopped half way leaves the app signed in: it signs out first.
       - runFlow:
           when:
             visible: "Passkeys"
@@ -52,8 +53,21 @@ name: Sign in with a passkey
           visible: "No passkeys yet.*"
           timeout: 30000
 
-      # The page asks the reader for a new passkey, and the finger answers.
+      # The page asks for a new passkey, and the reader answers.
       - tapOn: "Add passkey"
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - extendedWaitUntil:
+                visible: "Save a passkey\\?"
+                timeout: 15000
+            - tapOn:
+                text: "Add Passkey"
+                below: "Save a passkey\\?"
+            - extendedWaitUntil:
+                visible: "Face ID"
+                timeout: 15000
       - runScript: touch.js
       - extendedWaitUntil:
           visible: "(Device|Synced) passkey.*"
@@ -65,6 +79,23 @@ name: Sign in with a passkey
       - runFlow:
           file: parts/sign-out.yaml
       - tapOn: "Sign in with Passkey"
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - extendedWaitUntil:
+                visible: "Use (Selected )?Passkey"
+                timeout: 15000
+            # A simulator keeps the passkeys of earlier runs, each for its own address: iOS then asks which.
+            - runFlow:
+                when:
+                  visible: "Use Selected Passkey"
+                commands:
+                  - tapOn: ${output.email}
+            - tapOn: "Use (Selected )?Passkey"
+            - extendedWaitUntil:
+                visible: "Face ID"
+                timeout: 15000
       - runScript: touch.js
       - extendedWaitUntil:
           visible: .*${output.email}

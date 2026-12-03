@@ -108,6 +108,9 @@ or its last segment has a dot.
   passing on the cookie it sets: only those routes are rate-limited, and `getAuth(c).api` skips the limit.
 - A form's redirect is a path read with `new URL` against the request and kept only on the same origin
   (`safeRedirect`).
+- A passkey is checked by `flows/passkey.yaml`, in a browser and in the iOS app: the flow touches its device's
+  reader (`flows/touch.js`, `tasks/reader.ts`), never a page or a test with an authenticator of its own. The iOS
+  app gets a passkey on a dev server because the server's name names the app, on port 443 (`sign-in.md`).
 - A signed-in page follows `user:<id>`, and the live connection is opened again when `<meta name="live-owner">`
   changes, as Void ties a connection to whoever opened it. Never show a user's email address on a public page or
   topic.

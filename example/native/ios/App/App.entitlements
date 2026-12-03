@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- A passkey belongs to a domain, and iOS gives one only to an app that domain names
+	     (/.well-known/apple-app-site-association, routes/.well-known/). HOTWIRE_HOST is the server's name, which
+	     `vp run ios` sets; HOTWIRE_DOMAIN_MODE is "?mode=developer" for a name on this Mac, which Apple's servers
+	     can't read: the simulator then asks the Mac itself. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:$(HOTWIRE_HOST)$(HOTWIRE_DOMAIN_MODE)</string>
+	</array>
+</dict>
+</plist>

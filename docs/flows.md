@@ -101,13 +101,13 @@ a native menu, and asks first in a native alert.
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-web.png" width="360" alt="The account page, signed in, with no passkeys yet"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-ios.png" width="170" alt="The account tab, signed in, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/otp-sign-in-android.png" width="170" alt="The account tab, signed in, on Android"> |
 | A button on the page | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/sign-out-alert-ios.png" width="170" alt="The sign-out alert on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/sign-out-alert-android.png" width="170" alt="The sign-out alert on Android"> |
 
-[`passkey.yaml`](../example/flows/passkey.yaml), in a browser: "Add passkey" makes a passkey, and after signing out
-"Sign in with Passkey" signs in with it, each time when the flow touches the browser's fingerprint reader
-([Signing in](sign-in.md#checking-it)).
+[`passkey.yaml`](../example/flows/passkey.yaml), in a browser and in the iOS app: "Add passkey" makes a passkey, and
+after signing out "Sign in with Passkey" signs in with it, each time when the flow touches its device's reader: a
+fingerprint reader in the browser, the simulator's Face ID in the app ([Signing in](sign-in.md#checking-it)).
 
-| Chromium, a passkey added | Chromium, signed in with it |
-|---|---|
-| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-added-web.png" width="360" alt="The account page with one passkey in its list"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-web.png" width="360" alt="The account page after signing in with the passkey"> |
+| Chromium, a passkey added | Chromium, signed in with it | iOS, signed in with it |
+|---|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-added-web.png" width="360" alt="The account page with one passkey in its list"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-web.png" width="360" alt="The account page after signing in with the passkey"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-ios.png" width="170" alt="The account tab of the iOS app after signing in with the passkey"> |
 
 ## About: the appearance, and sharing and rating in the apps
 

@@ -2,8 +2,7 @@
 # code shows Better Auth's error, and the right one signs in, from the email in Void's inbox (otp.js). Signed in,
 # the messages still arrive live, on the connection the page opened again for the user (src/live-stream-source.ts).
 # Signing out (parts/sign-out.yaml) is a button in a browser; in the phone apps a native menu, which asks first.
-# A passkey needs an authenticator, or a domain the app is tied to (docs/sign-in.md): its routes are tested in
-# src/routes.test.tsx.
+# A passkey has a flow of its own (passkey.yaml).
 appId: ${APP}
 name: Sign in with an email code
 ---

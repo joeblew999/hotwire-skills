@@ -29,7 +29,17 @@ const app = join(nativeDir, "ios/build/Build/Products/Debug-iphonesimulator/Hotw
 
 /** Builds the app with its address (from Vite Task's cache when nothing changed) and installs it. */
 export async function installIos(udid: string, url: string): Promise<void> {
-  await run("vp", ["run", "build:ios", `HOTWIRE_URL=${url}`]);
+  // The app's passkeys belong to the server's name (native/ios/App/App.entitlements). A name on this Mac is asked
+  // for the app by the simulator itself (the project's HOTWIRE_DOMAIN_MODE); any other, by Apple's servers.
+  const { hostname } = new URL(url);
+  const domain = [`HOTWIRE_HOST=${hostname}`];
+  if (!hostname.endsWith(".localhost")) {
+    domain.push("HOTWIRE_DOMAIN_MODE=");
+  }
+  // The domain names the app by its team and its bundle identifier (routes/.well-known/, APPLE_TEAM_ID). A build
+  // for the simulator is signed by no one, so any team does: without one Xcode takes this Mac's own.
+  const team = `DEVELOPMENT_TEAM=${process.env.APPLE_TEAM_ID ?? "XXXXXXXXXX"}`;
+  await run("vp", ["run", "build:ios", `HOTWIRE_URL=${url}`, ...domain, team]);
   await run("xcrun", ["simctl", "install", udid, app]);
 }
 

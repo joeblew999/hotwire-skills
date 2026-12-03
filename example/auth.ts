@@ -24,7 +24,11 @@ export default defineAuth(({ defaults, request, env }) => {
   // numbers: the deployed app's domain, or a dev server's own name under .localhost (tasks/lib.ts, devHostOf).
   const rpID = url.hostname;
   const androidOrigin = androidApkOrigin(env.ANDROID_SHA256_FINGERPRINT);
-  const origins = androidOrigin ? [url.origin, androidOrigin] : [url.origin];
+  // Who may hand in a passkey: the page, and the phone apps, which ask the system themselves. iOS then names the
+  // domain alone as where it was asked (no port, which a dev server's address has); Android names the app's key.
+  const origins = [
+    ...new Set([url.origin, `https://${url.hostname}`, ...(androidOrigin ? [androidOrigin] : [])]),
+  ];
 
   return {
     ...defaults,

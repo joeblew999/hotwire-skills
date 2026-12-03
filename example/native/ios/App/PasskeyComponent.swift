@@ -143,9 +143,12 @@ private final class PasskeyAuthorization: NSObject, ASAuthorizationControllerDel
         let nsError = error as NSError
         let cancelled = nsError.domain == ASAuthorizationError.errorDomain
             && nsError.code == ASAuthorizationError.canceled.rawValue
+        // What iOS says is the reason: an app its domain does not name, no Face ID or passcode on the device, a
+        // passkey that is already there.
+        let reason = nsError.localizedFailureReason ?? nsError.localizedDescription
         let message = cancelled
             ? "Passkey cancelled. You can sign in with an email code instead."
-            : "Native passkeys require Associated Domains on a real domain. Use email code in local dev."
+            : "iOS gave no passkey (\(nsError.code)): \(reason)"
         completion(ReplyData(credentialJson: nil, error: message))
     }
 

@@ -53,7 +53,7 @@ if (rest.includes("--watch")) {
   passed =
     platform === "web" || !device
       ? await webFlow(devUrl, output, name, ["--continuous"])
-      : await phoneFlow(device, devUrl, output, name, ["--continuous"]);
+      : await phoneFlow(platform, device, devUrl, output, name, ["--continuous"]);
 } else {
   passed = await runFlows(platform, name);
 }

@@ -47,3 +47,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
         HOTWIRE_URL: https://hotwire.localhost:5173
+        # The domain the app's passkeys belong to (App/App.entitlements): the name in HOTWIRE_URL, which
+        # `vp run ios` sets with it.
+        HOTWIRE_HOST: hotwire.localhost
+        HOTWIRE_DOMAIN_MODE: "?mode=developer"
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements

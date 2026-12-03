@@ -8,7 +8,7 @@ import { get, request } from "node:https";
 import { basename, delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import type { startReader } from "./reader.ts";
+import type { Phone, startReader } from "./reader.ts";
 
 export { sleep };
 
@@ -289,13 +289,36 @@ function inboxEnv(): Array<string> {
 
 /** One flow in a phone app, on one device, its app against the server at url. */
 export function phoneFlow(
+  platform: "ios" | "android",
   device: string,
   url: string,
   output: string,
   name: string,
   extra: Array<string> = [],
 ): Promise<boolean> {
-  return maestro([...phoneEnv(url), "--device", device, ...extra], flowFile(name), output);
+  return withReader({ platform, id: device }, (reader) =>
+    maestro([...phoneEnv(url), "--device", device, ...reader, ...extra], flowFile(name), output),
+  );
+}
+
+/** Runs a flow with its device's fingerprint reader beside it, which the flow touches for a passkey
+ * (flows/touch.js, READER): the browser's own, or the phone's (tasks/reader.ts). Loaded here, by an address the dev
+ * server's config does not follow: vite.config.ts imports this file, and a dev server restarts for a change to
+ * anything its config imports. */
+export async function withReader(
+  phone: Phone | undefined,
+  flow: (reader: Array<string>) => Promise<boolean>,
+): Promise<boolean> {
+  const loaded: unknown = await import(new URL("./reader.ts", import.meta.url).href);
+  if (!isReader(loaded)) {
+    throw new Error("tasks/reader.ts has no startReader.");
+  }
+  const reader = await loaded.startReader(phone);
+  try {
+    return await flow(["-e", `READER=${reader.url}`]);
+  } finally {
+    await reader.close();
+  }
 }
 
 function isReader(loaded: unknown): loaded is { startReader: typeof startReader } {
@@ -315,31 +338,13 @@ export async function webFlow(
   const file = join(devDir, "flows-web", `${name}.yaml`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `url: \${APP}\n---\n- runFlow:\n    file: ${flowFile(name)}\n`);
-  // The browser's fingerprint reader, which a flow touches for a passkey (flows/touch.js, READER). Loaded here, by
-  // an address the dev server's config does not follow: vite.config.ts imports this file, and a dev server restarts
-  // for a change to anything its config imports.
-  const loaded: unknown = await import(new URL("./reader.ts", import.meta.url).href);
-  if (!isReader(loaded)) {
-    throw new Error("tasks/reader.ts has no startReader.");
-  }
-  const reader = await loaded.startReader();
-  try {
-    return await maestro(
-      [
-        "--platform",
-        "web",
-        "--headless",
-        ...flowEnv(url, url),
-        "-e",
-        `READER=${reader.url}`,
-        ...extra,
-      ],
+  return withReader(undefined, (reader) =>
+    maestro(
+      ["--platform", "web", "--headless", ...flowEnv(url, url), ...reader, ...extra],
       file,
       output,
-    );
-  } finally {
-    await reader.close();
-  }
+    ),
+  );
 }
 
 /** A flow's own task, or the one that stands for all of a platform's (vite.config.ts makes them from the flow files). */
@@ -401,7 +406,7 @@ async function runFlow(platform: Platform, name: string, on: string): Promise<Fl
   const passed =
     platform === "web" || device === undefined
       ? await webFlow(url, output, name)
-      : await phoneFlow(device, url, output, name);
+      : await phoneFlow(platform, device, url, output, name);
   const seconds = Math.round((Date.now() - startedAt) / 1000);
   // Ends the turn; what it gives counts only for a flow that passed.
   return { passed, seconds, ...(await stopTrace(url, turn)) };
