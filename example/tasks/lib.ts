@@ -179,6 +179,11 @@ function holdTestLock(): void {
   });
 }
 
+/** Whether a test run is going: it holds the tests' devices, which an agent's dev server shares. */
+export function testRunning(): boolean {
+  return existsSync(testLock) && isRunning(Number(readFileSync(testLock, "utf8")));
+}
+
 function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);

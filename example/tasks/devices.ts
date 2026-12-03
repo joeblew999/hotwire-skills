@@ -3,7 +3,7 @@
 // emulator, each with a window of its own to watch: the test runs start them and stop them after, and an agent
 // (`--mode agent`) runs its apps there. So neither touches the developer's apps, and both can work while they do.
 import { spawn } from "node:child_process";
-import { appId, devCa, mode, output, run, sleep } from "./lib.ts";
+import { appId, devCa, mode, output, run, sleep, testRunning } from "./lib.ts";
 
 export type Device = "workspace" | "test";
 /** This mode's devices: the developer's are the workspace's, the agent's the tests'. */
@@ -153,10 +153,14 @@ export async function launchOnEmulator(serial: string): Promise<void> {
   });
 }
 
-/** The apps opened again on a mode's devices that are running: its dev server does this when a path configuration
- * changes (vite.config.ts), as the apps read it only at launch. */
+/** The apps opened again on a mode's devices that are running: its dev server does this when the apps need a fresh
+ * start (vite.config.ts): a path configuration changed, which they read only at launch, or they hold an error screen
+ * from a server that answers again. Never while a test run is going on these devices: its flows hold the apps. */
 export async function relaunchApps(on: Device): Promise<Array<string>> {
   const relaunched: Array<string> = [];
+  if (on === "test" && testRunning()) {
+    return relaunched;
+  }
   const udid = await bootedSimulator(on);
   if (udid) {
     await launchOnSimulator(udid).then(

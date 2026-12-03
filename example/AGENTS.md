@@ -29,6 +29,9 @@ repository has the same pages and the rules for where each part goes.
   task; port 5174, `.void/agent`, the test devices), the test runs `test` (port 4173, `.void/test`, emptied each
   run). So an agent adds `--mode agent` to `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the
   agent's and the tests' modes are always local (`VOID_REMOTE=0`, set by `vite.config.ts`).
+- **Leave the developer's apps working.** A page change reaches their apps by itself. A change to Swift or Kotlin does
+  not: their apps are the old build until built again. When such a change is done and their dev server is running,
+  run `vp run ios` and `vp run android` without the mode too, so their simulator and emulator have it.
 - **A change comes with its proof.** What the server answers gets a test in `src/app.test.tsx`; what the browser does
   gets a Maestro flow in `tests/`; what the phone apps do gets one in `native/flows/`.
 - **Verify as a developer does, once.** While working: the dev server's hot refresh and `flows:*` against it. Before

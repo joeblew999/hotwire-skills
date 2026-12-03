@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
-import type { Plugin } from "vite-plus";
+import type { Plugin, ViteDevServer } from "vite-plus";
 import stimulusHMR from "vite-plugin-stimulus-hmr";
 import { voidPlugin } from "void";
 import { relaunchApps } from "./tasks/devices.ts";
@@ -53,22 +54,80 @@ function devHttps(): Plugin {
 // page, in the browser and in the phone apps, with Turbo's morphing refresh: the page updates in place and keeps its
 // scroll. Vite's own hot updates cover the browser's code and the CSS. (src/main.client.ts listens.) The apps read
 // a path configuration only when they start: a change to one opens them again, on this mode's devices.
+//
+// An app that could not load a page shows Hotwire Native's error screen, which holds no page for a refresh to reach:
+// it stays there until someone retries. So the dev server opens its apps again when their pages can load again: when
+// it starts (they could not reach it while it was down), and at the first change to the server's code after it
+// answered an app's page with a server error. The test server leaves the apps to the flows.
 function hotwireRefresh(mode: string): Plugin {
+  const devices = mode === "development" ? "workspace" : "test";
+  /** An app was answered with a server error, and holds its error screen. */
+  let appFailed = false;
+  /** When the server's code last changed. */
+  let changedAt = 0;
+  let reopening = Promise.resolve();
+  function reopen(server: ViteDevServer, why: string): void {
+    appFailed = false;
+    reopening = reopening
+      .then(() => relaunchApps(devices))
+      .then((apps) => {
+        if (apps.length > 0) {
+          server.config.logger.info(`${why}: opened the ${apps.join(" and ")} app again`, {
+            timestamp: true,
+          });
+        }
+      });
+  }
   return {
     name: "hotwire-refresh",
     apply: "serve",
     configureServer(server) {
+      if (mode === "test") {
+        return;
+      }
       server.watcher.on("change", (file) => {
         if (relative(server.config.root, file).startsWith("public/configurations/")) {
-          void relaunchApps(mode === "development" ? "workspace" : "test").then((apps) => {
-            if (apps.length > 0) {
-              server.config.logger.info(
-                `Path configuration changed: opened the ${apps.join(" and ")} app again`,
-              );
-            }
-          });
+          reopen(server, "Path configuration changed");
         }
       });
+      server.httpServer?.once("listening", () => reopen(server, "The dev server started"));
+      // Every answer, whichever plugin's middleware gives it (Void's comes before any added here).
+      server.httpServer?.on("request", (request: IncomingMessage, response: ServerResponse) => {
+        const startedAt = Date.now();
+        response.once("finish", () => {
+          const page =
+            /(Turbo|Hotwire) Native/.test(request.headers["user-agent"] ?? "") &&
+            (request.headers.accept ?? "").includes("text/html");
+          if (!page || response.statusCode < 500) {
+            return;
+          }
+          // The code changed while this request ran: it may load now. Otherwise the next change tries.
+          if (changedAt > startedAt) {
+            reopen(server, "The server's code changed");
+          } else {
+            appFailed = true;
+          }
+        });
+      });
+      // After Vite's own middleware and Void's: an error in an answer that had already begun is a live stream
+      // (/live) cut off by a restart, not a page that failed. Vite would show it over every open page, and keep it
+      // for the first page to open after the restart.
+      return () => {
+        server.middlewares.use(
+          (
+            error: unknown,
+            _request: IncomingMessage,
+            response: ServerResponse,
+            next: (error?: unknown) => void,
+          ) => {
+            if (response.headersSent) {
+              response.end();
+            } else {
+              next(error);
+            }
+          },
+        );
+      };
     },
     handleHotUpdate({ file, server }) {
       // Matched from the project's root: the absolute path can hold another src/ (~/go/src/…).
@@ -76,7 +135,11 @@ function hotwireRefresh(mode: string): Plugin {
       const serverCode =
         /^src\/(?!controllers\/|main\.client|live-stream-source|auth-client).+\.tsx?$/.test(path);
       if (serverCode && !path.endsWith(".test.tsx")) {
+        changedAt = Date.now();
         server.ws.send({ type: "custom", event: "hotwire:refresh" });
+        if (appFailed) {
+          reopen(server, "The server's code changed");
+        }
       }
     },
   };
