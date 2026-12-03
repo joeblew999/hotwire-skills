@@ -204,6 +204,12 @@ describe("pages", () => {
         '<script type="module" src="/src/main.client.ts" data-turbo-track="reload"></script>',
     );
     expect(head).toContain('<meta name="turbo-refresh-method" content="morph"/>');
+    // And the entry's CSS, in the page itself, before the scripts: the <style> Vite's client takes as its own, so
+    // the first paint has its styles.
+    const styles = head?.indexOf('<style data-vite-dev-id="') ?? -1;
+    expect(styles).toBeGreaterThan(-1);
+    expect(head).toMatch(/<style data-vite-dev-id="[^"]*\/src\/app\.css">/);
+    expect(styles).toBeLessThan(head?.indexOf("/@vite/client") ?? -1);
   });
 
   it("loads the built bundle from Vite's manifest: its CSS, the chunks it imports, and its script", async () => {

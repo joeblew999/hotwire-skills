@@ -37,7 +37,7 @@ changes anything, because Turbo prefetches links when the pointer hovers over th
 ## The layout
 
 [`src/components/layout.tsx`](../example/src/components/layout.tsx) renders the document around every page. It does
-three things that Turbo depends on:
+four things that Turbo and the first paint depend on:
 
 - It puts the browser bundle's tags in `<head>` (`BundleTags`, [`src/bundle.tsx`](../example/src/bundle.tsx)),
   marked `data-turbo-track="reload"`. Turbo keeps `<head>` between pages, and reloads fully when a tracked tag
@@ -45,6 +45,10 @@ three things that Turbo depends on:
   `src/main.client.ts` as it is; built, they are what
   [Vite's manifest](https://vite.dev/guide/backend-integration) lists for it: its script, its CSS, and the chunks it
   imports.
+- On a dev server it puts the CSS in the page too, in a `<style>` before the scripts (`DevStyles`). Vite gives a
+  page its CSS from the entry's script, which a browser runs after it has drawn the page once, so the page would
+  show bare for a moment. The `<style>` has the name Vite's client gives its own (`data-vite-dev-id`, the CSS
+  file's path), so the client takes it over, adds no second one, and hot updates change it.
 - It sets `<meta name="turbo-refresh-method" content="morph">` and `<meta name="turbo-refresh-scroll"
   content="preserve">`, so that reloading the same page changes only what changed and keeps the scroll
   position (see [Live updates](live-updates.md)).
@@ -96,7 +100,8 @@ See the Turbo handbook: https://turbo.hotwired.dev/handbook/drive
 
 ## Check
 
-`curl https://hotwire.localhost:5173/about` returns the page. In a browser, set `window.mark = 1` in the console, follow a
+`curl https://hotwire.localhost:5173/about` returns the page, on a dev server with its styles in `<head>`
+(`<style data-vite-dev-id=…>`). In a browser, set `window.mark = 1` in the console, follow a
 link, and `window.mark` is still `1` afterwards: Turbo swapped the page instead of reloading it.
 `flows/navigation.yaml` checks that the links reach their pages, in a browser and as the tabs of both apps, and
 `vp test` that the navbar and dock mark the page they are on.

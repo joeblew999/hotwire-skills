@@ -3,7 +3,7 @@ import type { CloudEnv } from "void";
 
 // The browser bundle's tags for a page's <head>. Void hands its own only to src/main.ssr.tsx, which renders what no
 // route answers, and the pages are files in routes/. So the layout makes them, as Void does: on a dev server, Vite's
-// client and the entry as it is; built, what Vite's manifest lists for the entry (.vite/manifest.json, among the
+// client, the entry as it is and its CSS (DevStyles); built, what Vite's manifest lists for the entry (.vite/manifest.json, among the
 // static files: https://vite.dev/guide/backend-integration). Each is tracked: Turbo reloads the whole page when one
 // changes, which is what a deploy does.
 const entry = "src/main.client.ts";
@@ -55,10 +55,21 @@ async function builtFiles(c: Context<CloudEnv>) {
   return built;
 }
 
+// On a dev server Vite gives a page its CSS from the entry's script, which a browser runs after it has drawn the
+// page once: bare, for a moment. So the page carries the CSS itself, in the <style> that Vite's client would make
+// for it (data-vite-dev-id, the CSS file's path): the client finds it there, takes it as its own, and hot updates
+// change it (https://vite.dev/guide/ssr: "collect existing style elements that may have been inserted during SSR").
+async function DevStyles() {
+  const { default: css } = await import("./app.css?inline");
+  const id = decodeURIComponent(new URL("./app.css", import.meta.url).pathname);
+  return <style data-vite-dev-id={id} dangerouslySetInnerHTML={{ __html: css }}></style>;
+}
+
 export async function BundleTags({ c }: { c: Context<CloudEnv> }) {
   if (import.meta.env.DEV) {
     return (
       <>
+        <DevStyles />
         <script type="module" src="/@vite/client" data-turbo-track="reload"></script>
         <script type="module" src={`/${entry}`} data-turbo-track="reload"></script>
       </>

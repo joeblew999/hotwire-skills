@@ -50,7 +50,7 @@ its commands and what a change must keep in step. Follow that file in the app. R
 |---|---|
 | `routes/` | Void's file routes, one file for each address: every page, form and frame, the live endpoint, JSON, downloads, webhooks. The path is the address (`index` is its folder, `[id]` a parameter), and the file exports `GET`, `POST`… made with `defineHandler`. A page's own HTML is in its file |
 | `src/components/*.tsx` | What several pages use, as Hono JSX: renders to HTML on the server, never runs in the browser. `class`, custom elements, no keys |
-| `src/components/layout.tsx`, `src/bundle.tsx` | The document, and the bundle's tags for its `<head>`, each with `data-turbo-track="reload"` (Vite's client and the entry on a dev server; built, what Vite's manifest lists), plus the Turbo meta tags |
+| `src/components/layout.tsx`, `src/bundle.tsx` | The document, and the bundle's tags for its `<head>`, each with `data-turbo-track="reload"` (on a dev server Vite's client, the entry, and the entry's CSS in a `<style data-vite-dev-id>` so the first paint is styled; built, what Vite's manifest lists), plus the Turbo meta tags |
 | `src/main.ssr.tsx` | `defineRender`, Void's renderer for a path that no file in `routes/` or `public/` answers: the "not found" page. With `src/main.client.ts` beside it, Void builds the browser's bundle |
 | `src/turbo.tsx` | `Stream`, `acceptsStream`, `streamResponse`, `broadcast`, `frameRequest`, `isNative`, `refreshOrRedirect` |
 | `src/main.client.ts`, `src/app.css` | The browser's bundle (Turbo, Stimulus, the live source element) and `@import "tailwindcss"; @plugin "daisyui";` |
