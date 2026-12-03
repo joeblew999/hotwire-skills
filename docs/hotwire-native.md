@@ -208,7 +208,9 @@ emulator, each in a window of its own, to watch. A test run starts them, and sto
 flow's last pass still stands, it starts nothing and replays them
 ([only the flows a change touched](testing.md#only-the-flows-a-change-touched): a change to the app's Swift or Kotlin
 runs all of that app's flows). Your workspace's
-apps, devices and data are never touched, so the tests can run while you work. They run on a Mac, never in CI
+apps, devices and data are never touched, so the tests can run while you work. A tests' simulator that does not start
+("Invalid argument", or "SpringBoard quit unexpectedly" again and again) is emptied and started again by the run: it
+holds nothing to keep. They run on a Mac, never in CI
 ([Testing](testing.md#in-ci)). The tests' emulator shows no error dialogs: a cold
 boot on a busy Mac can leave "System UI isn't responding" over the app, which no flow gets past.
 

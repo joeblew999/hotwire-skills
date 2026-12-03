@@ -3,8 +3,10 @@
 // a flow's pass and replays it, until a file that pass used changes: so a change runs the flows it can break, and no
 // others.
 //
-// What a pass used is what this task read, which Vite Task tracks by itself. So, after the flow has passed, this
-// task reads the files the flow was made of:
+// The flow itself runs in the command that asked for this task (lib.ts, runFlows), which this task asks: Vite Task
+// tracks every process a cached task starts, and a browser does not start under that on Linux. What a pass used is
+// what this task read, which Vite Task tracks by itself. So, after the flow has passed, this task reads the files
+// the flow was made of:
 //   - the files the server answered with while the flow ran, which the server notes (vite.config.ts, flowTrace):
 //     the routes the flow asked for and what they import, the browser's code and CSS, files from public/
 //   - what every flow hangs on: the tools' and the dependencies' versions, the server's settings, the migrations
@@ -12,23 +14,10 @@
 //   - for a phone app's flow, the app's own code
 // A flow that fails is not kept: it runs again next time.
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { request } from "node:http";
 import { dirname, join, relative } from "node:path";
-import {
-  answers,
-  devUrl,
-  fail,
-  flowFile,
-  flowNames,
-  flowOutput,
-  isPlatform,
-  mode,
-  phoneFlow,
-  root,
-  startTrace,
-  stopTrace,
-  taskArgs,
-  webFlow,
-} from "./lib.ts";
+import { fail, flowFile, flowNames, isPlatform, mode, root, taskArgs } from "./lib.ts";
+import type { FlowRun } from "./lib.ts";
 
 const [platform, name] = taskArgs;
 if (!isPlatform(platform)) {
@@ -44,45 +33,52 @@ if (!name) {
 if (!existsSync(flowFile(platform, name))) {
   fail(`No flow ${relative(root, flowFile(platform, name))}.`);
 }
-const runner = `\`vp run ${mode === "test" ? "test" : "flows"}:${platform === "web" && mode === "test" ? "browser" : platform}\``;
-if (!(await answers(devUrl))) {
-  fail(`No server at ${devUrl} for the flow ${name}: ${runner} runs it, with its server.`);
+const runner = process.env.FLOWS_RUNNER;
+if (!runner) {
+  const task =
+    mode === "test" ? `test:${platform === "web" ? "browser" : platform}` : `flows:${platform}`;
+  fail(
+    `A flow's task is run by \`vp run ${task} ${name}\`, which has the server, the device and Maestro.`,
+  );
 }
 
-/** The device the mode's app is on, for a phone app's flow. */
-async function device(app: "ios" | "android"): Promise<string> {
-  const { bootedSimulator, modeDevices, runningEmulator } = await import("./devices.ts");
-  const found =
-    app === "ios" ? await bootedSimulator(modeDevices) : await runningEmulator(modeDevices);
-  return found ?? fail(`No device runs the ${app} app for the flow ${name}: ${runner} runs it.`);
+/** Asks the command that runs the flows (lib.ts, serveFlows) for this one, and waits for it. */
+function ask(url: string): Promise<FlowRun> {
+  return new Promise((resolve, reject) => {
+    const asked = request(url, { method: "POST" }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      response.on("end", () => {
+        if (response.statusCode === 200) {
+          // The answer is this app's own (lib.ts, serveFlows).
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          resolve(JSON.parse(text) as FlowRun);
+        } else {
+          reject(new Error(`${url} answered ${response.statusCode}`));
+        }
+      });
+    });
+    asked.on("error", reject);
+    asked.end();
+  });
 }
 
-/** Maestro puts its driver on a device before a flow and takes it off after. On the tests' devices, which only the
- * flows use, it stays for the next flow: Maestro installs it only when it is not there. The workspace's devices are
- * left as they were. */
-const driver = mode === "development" ? [] : ["--no-reinstall-driver"];
-const output = flowOutput(platform, name);
-const on = platform === "web" ? undefined : await device(platform);
-const turn = await startTrace(devUrl, `${platform}:${name}`);
-const startedAt = Date.now();
-let passed = false;
-let used: Awaited<ReturnType<typeof stopTrace>>;
-try {
-  passed =
-    platform === "web" || on === undefined
-      ? await webFlow(devUrl, output, name)
-      : await phoneFlow(platform, on, devUrl, output, name, driver);
-} finally {
-  used = await stopTrace(devUrl, turn);
+const used = await ask(`${runner}/${platform}/${name}`).catch((error: unknown) =>
+  fail(`The flow ${name} was not run: ${String(error)}`),
+);
+if (used.error) {
+  fail(used.error);
 }
-const seconds = Math.round((Date.now() - startedAt) / 1000);
-if (!passed) {
+if (!used.passed) {
   process.exit(1);
 }
 if (used.worker === 0) {
   // Every flow opens a page, which the server's code renders. Keeping this pass would replay it whatever changes.
   fail(
-    `The server at ${devUrl} noted none of its own code for the flow ${name}: its pass is not kept (vite.config.ts, flowTrace).`,
+    `The server noted none of its own code for the flow ${name}: its pass is not kept (vite.config.ts, flowTrace).`,
   );
 }
 if (used.changed.length > 0) {
@@ -118,8 +114,9 @@ const always = [
   "vite.config.ts",
   "void.config.ts",
 ];
-/** The database's migrations, which a server applies when it starts. */
-const migrations = ["db/migrations/**"];
+/** The database's migrations, which a server applies when it starts, and the tasks, which run the flow: this one
+ * reads only its own code by itself, not that of the command that starts the server, the device and Maestro. */
+const migrations = ["db/migrations/**", "tasks/**"];
 /** The phone apps' own code, as their builds take it (vite.config.ts), and the path configurations they hold. */
 const apps = {
   web: [],
@@ -148,5 +145,5 @@ for (const file of files) {
   }
 }
 console.log(
-  `The ${platform} flow ${name} passed in ${seconds}s, on ${read} files: it runs again when one of them changes.`,
+  `The ${platform} flow ${name} passed in ${used.seconds}s, on ${read} files: it runs again when one of them changes.`,
 );

@@ -1,7 +1,9 @@
 // What the tasks share: the example's paths and addresses, running commands, the test server and the Maestro flows.
 // The tasks are TypeScript that Node runs as it is, through `vp run` (vite.config.ts), and `vp check` checks them.
 import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { get, request } from "node:https";
 import { basename, delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -222,15 +224,15 @@ export function flowNames(platform: Platform): Array<string> {
  * the test server in .dev/maestro/<platform>/<flow>, where the guide's screenshots are taken from; against a dev
  * server in .dev/maestro/flows/<mode>/<platform>/<flow>. Vite Task keeps that folder with the flow's pass, and puts
  * it back when it replays that pass (vite.config.ts): each mode's pass its own folder, and no other's. */
-export function flowFolder(platform: Platform, name: string): string {
-  return mode === "test"
+export function flowFolder(platform: Platform, name: string, on = mode): string {
+  return on === "test"
     ? join(".dev/maestro", platform, name)
-    : join(".dev/maestro/flows", mode, platform, name);
+    : join(".dev/maestro/flows", on, platform, name);
 }
 
 /** A flow's folder, emptied for its run. */
-export function flowOutput(platform: Platform, name: string): string {
-  const folder = join(root, flowFolder(platform, name));
+export function flowOutput(platform: Platform, name: string, on = mode): string {
+  const folder = join(root, flowFolder(platform, name, on));
   rmSync(folder, { recursive: true, force: true });
   return folder;
 }
@@ -307,18 +309,115 @@ const flowTask = (platform: Platform, name?: string) =>
 
 /** Runs a platform's flows, or the one named, against a mode's server: each as its own task, which Vite Task runs
  * only if a file its last pass used has changed since, and otherwise replays (flow.ts). One at a time, as they
- * share the server and the device; the run stops at the first flow that fails, and the next run starts from it. */
-export function runFlows(
+ * share the server and the device; the run stops at the first flow that fails, and the next run starts from it.
+ *
+ * Maestro runs here, in the command the developer ran, and a flow's task asks for it (serveFlows): Vite Task tracks
+ * every process a cached task starts, and on Linux Chrome does not start under that. */
+export async function runFlows(
   platform: Platform,
   name: string | undefined,
   on = mode,
 ): Promise<boolean> {
-  return run("vp", ["run", "--concurrency-limit", "1", flowTask(platform, name)], {
-    env: { ...process.env, FLOWS_MODE: on },
-  }).then(
-    () => true,
-    () => false,
-  );
+  const runner = await serveFlows(on);
+  try {
+    await run("vp", ["run", "--concurrency-limit", "1", flowTask(platform, name)], {
+      env: { ...process.env, FLOWS_MODE: on, FLOWS_RUNNER: runner.url },
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    runner.close();
+  }
+}
+
+/** What a flow's run gives its task: whether it passed, and what the server noted (stopTrace). */
+export type FlowRun = {
+  passed: boolean;
+  seconds: number;
+  files: Array<string>;
+  changed: Array<string>;
+  worker: number;
+  error?: string;
+};
+
+/** One flow against a mode's server, on that mode's device, while the server notes the files it answers with. */
+async function runFlow(platform: Platform, name: string, on: string): Promise<FlowRun> {
+  const url = `https://localhost:${devPortOf(on)}`;
+  if (!(await answers(url))) {
+    throw new Error(`No server at ${url} for the flow ${name}.`);
+  }
+  let device: string | undefined;
+  if (platform !== "web") {
+    const { bootedSimulator, runningEmulator } = await import("./devices.ts");
+    const devices = on === "development" ? "workspace" : "test";
+    device = platform === "ios" ? await bootedSimulator(devices) : await runningEmulator(devices);
+    if (!device) {
+      throw new Error(`No device runs the ${platform} app for the flow ${name}.`);
+    }
+  }
+  const output = flowOutput(platform, name, on);
+  const turn = await startTrace(url, `${platform}:${name}`);
+  const startedAt = Date.now();
+  const passed =
+    platform === "web" || device === undefined
+      ? await webFlow(url, output, name)
+      : await phoneFlow(platform, device, url, output, name);
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  // Ends the turn; what it gives counts only for a flow that passed.
+  return { passed, seconds, ...(await stopTrace(url, turn)) };
+}
+
+/** Runs flows for their tasks, which ask over this Mac's own address: POST <url>/<platform>/<flow>, answered with
+ * the flow's FlowRun. The address holds a secret, and a page in a browser, which says where it is from, is refused. */
+async function serveFlows(on: string): Promise<{ url: string; close: () => void }> {
+  const secret = randomUUID();
+  const server = createServer((asked, response) => {
+    const answer = (status: number, body: unknown) => {
+      response.statusCode = status;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(body));
+    };
+    const [given, platform, name] = (asked.url ?? "/").split("/").filter(Boolean);
+    if (
+      asked.method !== "POST" ||
+      given !== secret ||
+      asked.headers.origin !== undefined ||
+      asked.headers["sec-fetch-site"] !== undefined ||
+      !isPlatform(platform) ||
+      name === undefined ||
+      !flowNames(platform).includes(name)
+    ) {
+      answer(404, {});
+      return;
+    }
+    runFlow(platform, name, on).then(
+      (result) => answer(200, result),
+      (error: unknown) =>
+        answer(200, {
+          passed: false,
+          seconds: 0,
+          files: [],
+          changed: [],
+          worker: 0,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+    );
+  });
+  // A flow takes as long as it takes.
+  server.requestTimeout = 0;
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}/${secret}`,
+    close: () => {
+      server.close();
+      server.closeAllConnections();
+    },
+  };
 }
 
 type Plan = { plan: Record<string, { steps: Array<{ cache: { status: string } }> }> };
@@ -392,7 +491,7 @@ const strings = (value: unknown): Array<string> =>
 /** Has the server note the files it answers with from now on, for one flow at a time: another flow's turn is waited
  * for. Gives the turn's id. The turn is this task's while it runs: the server keeps the answer open, and gives the
  * turn up when the task is gone. */
-export async function startTrace(url: string, flow: string): Promise<string> {
+async function startTrace(url: string, flow: string): Promise<string> {
   const address = `${url}/__hotwire/flows?name=${encodeURIComponent(flow)}`;
   for (let tries = 0; tries < 900; tries++) {
     const { status, body } = await ask("POST", address, true);
@@ -400,25 +499,27 @@ export async function startTrace(url: string, flow: string): Promise<string> {
       return body.id;
     }
     if (status !== 409) {
-      fail(`${url} does not note the files a flow uses (${status}): is it this app's dev server?`);
+      throw new Error(
+        `${url} does not note the files a flow uses (${status}): is it this app's dev server?`,
+      );
     }
     if (tries === 0 && isObject(body) && "holder" in body) {
       console.log(`Waiting for the flow ${String(body.holder)}, which runs on ${url} now`);
     }
     await sleep(1000);
   }
-  return fail(`Another flow has held ${url} for 15 minutes.`);
+  throw new Error(`Another flow has held ${url} for 15 minutes.`);
 }
 
 /** What the server answered with since startTrace: the project's files, from its root, those among them that
  * changed in that time, and how many the Worker loaded. */
-export async function stopTrace(
+async function stopTrace(
   url: string,
   id: string,
 ): Promise<{ files: Array<string>; changed: Array<string>; worker: number }> {
   const { status, body } = await ask("DELETE", `${url}/__hotwire/flows/${id}`);
   if (status !== 200 || !isObject(body) || !("files" in body) || !("changed" in body)) {
-    return fail(
+    throw new Error(
       `${url} lost the files this flow used (${status}): was it restarted while the flow ran?`,
     );
   }

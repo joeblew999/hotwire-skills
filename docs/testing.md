@@ -126,6 +126,10 @@ Nobody lists a flow's files. Three things that are already there find them:
   `package-lock.json`, `mise.toml`, and `.env` when you have one) and, for a phone app's flow, the app's own code.
   Those are then the pass's inputs.
 
+The flow itself runs in the command you ran (`vp run flows:web`, `vp run test:browser`…), which the flow's task asks
+for it. Vite Task tracks every process a cached task starts, and on Linux Chrome does not start under that
+("session not created: Chrome instance exited"): so a flow's task starts nothing, and reads.
+
 A pass is kept for each server apart: one against your dev server says nothing of the test server, whose data is
 empty. To see what would run, without running it, and to run everything whatever changed:
 
@@ -151,11 +155,11 @@ What to know:
   seen either version.
 - **One flow at a time on a server.** A second run on the same server waits for the flow that is running ("Waiting
   for the flow…"). A run you stop gives its turn up at once.
-- **Every flow from nothing is the slow case**: each flow starts Maestro for itself, which takes about 7 s in
+- **Every flow from nothing is the slow case**: each flow starts Maestro for itself, which takes about 8 s in
   Chromium, 8 s on Android and 22 s on iOS before its first step. On a Mac, `vp run test:all` from nothing takes
-  about 12 minutes (the 8 web flows 2 min 40 s, the 6 iOS flows 6 min 30 s and the 6 Android flows 3 min 20 s, each
-  with its device's start); with nothing changed, 9 seconds. One web flow takes 10 to 40 s, one phone flow 20 to
-  60 s.
+  about 13 minutes (the 8 web flows 3 minutes, the 6 iOS flows 6 min 30 s and the 6 Android flows 3 min 20 s, each
+  with its device's start); with nothing changed, under 10 seconds. One web flow takes 15 to 45 s, one phone flow 20 to
+  65 s.
 
 ## Looking at the app from Claude Code
 

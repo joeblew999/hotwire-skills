@@ -150,10 +150,11 @@ function hotwireRefresh(mode: string): Plugin {
   };
 }
 
-// Which files a Maestro flow's pages are made of, so that a change runs the flows it can break and no others. A flow's
-// task (tasks/flow.ts) takes a turn on this server: POST /__hotwire/flows before the flow, DELETE /__hotwire/flows/<id>
-// after it, which answers with the project's files the server used in between. The turn lasts while the POST's
-// answer stays open, so a task that is stopped (Ctrl-C) gives its turn up by itself. Vite knows the files:
+// Which files a Maestro flow's pages are made of, so that a change runs the flows it can break and no others. The
+// command that runs a flow (tasks/lib.ts, runFlow) takes a turn on this server: POST /__hotwire/flows before the flow,
+// DELETE /__hotwire/flows/<id> after it, which answers with the project's files the server used in between. The turn
+// lasts while the POST's answer stays open, so a run that is stopped (Ctrl-C) gives its turn up by itself. Vite
+// knows the files:
 //   - It keeps each module it has handed out, with the code it made of it. The turn starts by dropping that code from
 //     every module of the project, and by having the Worker load its modules afresh. So at the turn's end, a module
 //     that has code again was asked for during the turn: by the Worker, which loads a route's file when a request
@@ -251,7 +252,7 @@ function flowTrace(): Plugin {
             response.setHeader("Content-Type", "application/json");
             response.end(JSON.stringify(body));
           };
-          // Only the flows' task asks. A page in a browser, which could take a turn and keep it, says where it is
+          // Only the flows' command asks. A page in a browser, which could take a turn and keep it, says where it is
           // from: no such request is answered.
           if (
             request.headers.origin !== undefined ||
@@ -338,7 +339,8 @@ function flowTasks(platform: Platform) {
       command: `node tasks/flow.ts ${platform} ${name}`,
       cache: {
         env: ["FLOWS_MODE"],
-        untrackedEnv: ["JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT", "DEVELOPER_DIR"],
+        // Where the command that runs the flows answers (tasks/lib.ts, runFlows): a new address each run.
+        untrackedEnv: ["FLOWS_RUNNER"],
         input: [{ auto: true }, "!.dev/**", "!.void/**", "!node_modules/**"],
         // This mode's folder alone: a replay puts back every file its output names, another mode's included.
         output: [`${flowFolder(platform, name)}/**`],
