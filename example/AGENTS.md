@@ -10,10 +10,10 @@ repository has the same pages and the rules for where each part goes.
 - **mise loads the tools, Vite+ does the rest.** `mise.toml` holds the tools, nothing else. Installing, the dev
   server, checks, tests, builds and every other command are Vite+: `vp` commands, and tasks in `vite.config.ts`
   (`run.tasks`) whose code is TypeScript in `tasks/`, never shell scripts. A task is cached by Vite Task where files
-  alone decide the result (the phone apps' builds, the browser's flows) and uncached where devices or a running
-  server do. What Vite Task can do (caching on inputs and arguments, `dependsOn`), a task does not do again. What the
-  tasks make goes in `.dev/`. Use a maintained Vite plugin before writing one, and when none fits, say in the config
-  why.
+  decide the result (the phone apps' builds, each Maestro flow) and uncached where it only starts devices or a
+  server. What Vite Task can do (caching on the files a task reads, on arguments and variables, `dependsOn`), a task
+  does not do again. What the tasks make goes in `.dev/`. Use a maintained Vite plugin before writing one, and when
+  none fits, say in the config why.
 - **Use the developer's commands.** An agent runs what a developer runs: `vp` and `vp run <task>`, never the steps
   inside a task by hand (`xcrun`, `adb`, `maestro`, `curl`, a browser of its own). When a task can't do what is
   needed, change the task, so the developer gets it too.
@@ -34,9 +34,14 @@ repository has the same pages and the rules for where each part goes.
   run `vp run ios` and `vp run android` without the mode too, so their simulator and emulator have it.
 - **A change comes with its proof.** What the server answers gets a test in `src/routes.test.tsx`; what the browser does
   gets a Maestro flow in `tests/`; what the phone apps do gets one in `native/flows/`.
+- **Only the flows a change touched.** Each Maestro flow is a task that Vite Task replays until a file its pages
+  are made of changes (the guide's Testing page). So after a change, run all of a platform's flows,
+  `vp run flows:web --mode agent`: the ones the change can break run, the others are replayed. Never pick flows by
+  hand, never `--no-cache` to be sure, and when a flow's pass is replayed that should not be, fix what the flow's
+  task reads (`tasks/flow.ts`), so the developer gets it too.
 - **Verify as a developer does, once.** While working: the dev server's hot refresh and `flows:*` against it. Before
-  a pull request: `vp run test:all`, one test run at a time. Never run again what passed, and never push to see
-  whether CI passes.
+  a pull request: `vp run test:all`, one test run at a time, which also runs only what changed since its last pass.
+  Never push to see whether CI passes.
 
 ## The lifecycle
 
@@ -47,7 +52,7 @@ A change is done when every stage it touches is: not only the code.
 | Set up               | `mise install`, `vp install`, `vp run setup` (the commit hook, mkcert, the devices)                                                        |                                                                                                                                                                                                        |
 | Develop              | the developer `vp run workspace`; an agent `vp dev --mode agent`                                                                           | A table: `db/schema.ts`, then `vp exec void db generate`, committed                                                                                                                                    |
 | Look and write flows | the Maestro MCP server                                                                                                                     | A `takeScreenshot` where each flow checks                                                                                                                                                              |
-| Test                 | `vp test`, `vp run flows:* --mode agent`, then `vp run test:all` (everything: what CI runs, then the phone apps' flows)                    | A test for each route, a flow for each behavior                                                                                                                                                        |
+| Test                 | `vp test`, `vp run flows:* --mode agent` (the flows the change touched), then `vp run test:all` (what CI runs, then the phone apps' flows) | A test for each route, a flow for each behavior                                                                                                                                                        |
 | Commit               | the hook runs `vp staged`                                                                                                                  |                                                                                                                                                                                                        |
 | CI                   | `.github/workflows/check.yml` runs `vp run ci` on every pull request and on main: `vp check`, `vp test`, `vp build`, `vp run test:browser` | The phone apps' flows are a Mac's, never CI's: `vp run test:all` before a pull request, with what passed in its description                                                                            |
 | Deploy               | `vp run deploy`, only when the developer asks                                                                                              | `void.lock.json` committed; migrations applied by the deploy; `email.from` (`void.config.ts`) on a domain the account sends from                                                                       |

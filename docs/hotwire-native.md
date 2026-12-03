@@ -204,7 +204,10 @@ prompt, which shows only in an app installed from it, and the toast's text, whic
 (iOS draws it over the window, Android's system draws it): the flow takes its screenshot at once, while it shows.
 
 The tests have devices of their own, which `vp run setup` makes: the "Hotwire Test" simulator and the "hotwire-test"
-emulator, each in a window of its own, to watch. A test run starts them, and stops them when it ends. Your workspace's
+emulator, each in a window of its own, to watch. A test run starts them, and stops them when it ends; when every
+flow's last pass still stands, it starts nothing and replays them
+([only the flows a change touched](testing.md#only-the-flows-a-change-touched): a change to the app's Swift or Kotlin
+runs all of that app's flows). Your workspace's
 apps, devices and data are never touched, so the tests can run while you work. They run on a Mac, never in CI
 ([Testing](testing.md#in-ci)). The tests' emulator shows no error dialogs: a cold
 boot on a busy Mac can leave "System UI isn't responding" over the app, which no flow gets past.
@@ -213,9 +216,9 @@ While you work on a flow, skip the build: with the workspace running, run the fl
 the dev server, or one flow, or keep one running again on every save:
 
 ```sh
-vp run flows:ios                         # every flow, on the workspace's app
+vp run flows:ios                         # the flows your changes touched, on the workspace's app
 vp run flows:android send-message        # one flow: native/flows/send-message.yaml
-vp run flows:ios send-message --watch    # again whenever the flow file is saved
+vp run flows:ios send-message --watch    # that one now, and again whenever its file is saved
 ```
 
 A new device shows what a well-used one hides: its keyboard drops the first letters typed while it first opens,
