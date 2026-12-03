@@ -3,7 +3,7 @@
 A Turbo Frame is a part of a page that loads and navigates by itself. Links and forms inside it replace only
 the frame.
 
-The example's stats panel loads once it scrolls into view ([`src/views/pages.tsx`](../example/src/views/pages.tsx)):
+The example's stats panel loads once it scrolls into view ([`routes/index.tsx`](../example/routes/index.tsx)):
 
 ```tsx
 <turbo-frame id="stats" src="/stats" loading="lazy">
@@ -11,13 +11,13 @@ The example's stats panel loads once it scrolls into view ([`src/views/pages.tsx
 </turbo-frame>
 ```
 
-`/stats` is an ordinary page in the router. When a frame asks, the request carries the header
+`/stats` is an ordinary page. When a frame asks, the request carries the header
 `Turbo-Frame: stats`, and the route answers with only the frame. A plain visit gets the whole page around it
-([`src/app.tsx`](../example/src/app.tsx)):
+([`routes/stats.tsx`](../example/routes/stats.tsx)):
 
 ```tsx
-app.get("/stats", async (c) => {
-  const stats = <Stats count={(await listMessages()).length} />;
+export const GET = defineHandler(async (c) => {
+  const stats = <Stats count={await countMessages()} />;
   if (frameRequest(c) === "stats") return c.html(stats);
   return c.html(<Layout c={c} title="Stats">{stats}</Layout>);
 });

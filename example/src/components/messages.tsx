@@ -73,3 +73,15 @@ export function MessageForm(props: { standalone?: boolean; body?: string; error?
     </form>
   );
 }
+
+// The form's own page: GET /messages/new shows it, and POST /messages again, with the error, for an empty message.
+export function NewMessage(props: { body?: string; error?: string }) {
+  return (
+    <section class="card bg-base-100 shadow-sm">
+      <div class="card-body">
+        <h1 class="card-title">New message</h1>
+        <MessageForm standalone body={props.body} error={props.error} />
+      </div>
+    </section>
+  );
+}

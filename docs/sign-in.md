@@ -8,7 +8,7 @@ sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, th
 |---|---|
 | Email codes and passkeys on, passwords off | [`auth.ts`](../example/auth.ts): Better Auth's `emailOTP` and `passkey` plugins |
 | Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
-| The forms and the passkey list | [`src/account.tsx`](../example/src/account.tsx) (`/account…`, `/login`), a router of its own that `src/app.tsx` mounts, [`src/views/account.tsx`](../example/src/views/account.tsx) |
+| The forms and the passkey list | [`routes/account/`](../example/routes/account) and [`routes/login.tsx`](../example/routes/login.tsx); what they share is [`src/sign-in.ts`](../example/src/sign-in.ts), [`src/passkeys.tsx`](../example/src/passkeys.tsx) and [`src/components/account.tsx`](../example/src/components/account.tsx) |
 | Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
 | Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
 | The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
@@ -21,7 +21,7 @@ a wrong one answers `422` and Better Auth's message ("Invalid OTP", then "Too ma
 one redirects where the form said. The database keeps a hash of the code, never the code.
 
 Both forms call Better Auth's own routes, `/api/auth/email-otp/send-verification-otp` and `/api/auth/sign-in/email-otp`,
-through `getAuth(c).handler` (`authRoute` in `src/account.tsx`), and pass on the session cookie the sign-in sets. Deployed,
+through `getAuth(c).handler` (`authRoute` in `src/sign-in.ts`), and pass on the session cookie the sign-in sets. Deployed,
 those routes limit each client IP, to 3 codes and 3 tries a minute (the `emailOTP` plugin's); a call to `getAuth(c).api`
 skips the limit, and anyone could have the app send codes to any address without end.
 
@@ -79,7 +79,7 @@ who each page is for (`<meta name="live-owner">`), and
 ## Checking it
 
 ```sh
-vp test                                  # the routes: src/app.test.tsx, "signing in…" and "the account's passkeys"
+vp test                                  # the routes: src/routes.test.tsx, "signing in…" and "the account's passkeys"
 vp run flows:web otp-sign-in             # the browser flow, against your dev server
 vp run test:all                          # it and the apps' flow, on the test server
 ```

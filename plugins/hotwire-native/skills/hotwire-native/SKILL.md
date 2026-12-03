@@ -25,7 +25,7 @@ for the web.
 
 ## What the server does for the apps
 
-| Concern | Server side | In the example (`src/turbo.tsx`, `src/app.tsx`) |
+| Concern | Server side | In the example (`src/turbo.tsx`, `routes/`) |
 |---|---|---|
 | Telling the apps apart | Their user agent contains `Hotwire Native` (legacy apps: `Turbo Native`), then `iOS` or `Android`, then `bridge-components: [button form …]` | `isNative(c)`: `/(Turbo\|Hotwire) Native/` |
 | The top bar | The apps title each screen with the page's `<title>` and draw their own back button. Leave out the web navbar when `isNative(c)` | `Layout` renders no `<nav>` for the apps |
@@ -179,7 +179,7 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
 - Tabs: `HotwireTabBarController().load(tabs)` as the window's root on iOS; on Android
   `HotwireBottomNavigationController(activity, bottomNavigationView).load(tabs)` and `navigatorConfigurations() =
   tabs.navigatorConfigurations`, with a navigator host per tab in the layout. Each tab keeps its own stack, and
-  Android hides the bar for a modal. The tabs are the web navbar's pages (`src/views/nav.tsx`), which the layout
+  Android hides the bar for a modal. The tabs are the web navbar's pages (`src/components/nav.tsx`), which the layout
   leaves out for the apps.
 - Local: the iOS simulator reaches the dev server at `https://localhost:5173`, the Android emulator at
   `https://10.0.2.2:5173` (the Mac's 127.0.0.1: the dev server listens there, not only on `::1`). A phone on the

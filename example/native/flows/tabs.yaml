@@ -1,4 +1,4 @@
-# The native tab bar: the web app's top-level pages (src/views/nav.tsx), a tab each, with a navigation stack each.
+# The native tab bar: the web app's top-level pages (src/components/nav.tsx), a tab each, with a navigation stack each.
 appId: ${APP_ID}
 name: The tabs open the top-level pages
 ---

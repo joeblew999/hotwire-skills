@@ -13,10 +13,10 @@ is the most common mistake.
 
 ## The example's form
 
-[`src/app.tsx`](../example/src/app.tsx) handles `POST /messages`:
+[`routes/messages/index.tsx`](../example/routes/messages/index.tsx) answers `POST /messages`:
 
 ```tsx
-app.post("/messages", async (c) => {
+export const POST = defineHandler(async (c) => {
   const form = await c.req.formData();
   const body = String(form.get("body") ?? "").trim();
   const standalone = form.has("standalone");
@@ -27,7 +27,7 @@ app.post("/messages", async (c) => {
     // standalone: the whole page again, status 422
   }
 
-  const message = await createMessage(body);
+  const message = await createMessage(body, getUser());
   // … broadcast it (see Live updates), then:
   if (inline) return streamResponse(c, <>{prepend}{newForm}</>);
   return refreshOrRedirect(c, "/");
@@ -75,10 +75,10 @@ Add `data-turbo-submits-with="Sending…"` to a submit button to relabel it whil
 
 ### A notice
 
-After a message is sent, the page says so: "Message sent.", in a daisyUI toast ([`Notice`](../example/src/views/layout.tsx),
+After a message is sent, the page says so: "Message sent.", in a daisyUI toast ([`Notice`](../example/src/components/layout.tsx),
 in `#notices` at the end of every page), which fades after a few seconds. The inline form's stream answer brings it
 (`<Stream action="update" target="notices">`). The form on its own page redirects, so it leaves the notice in a
-short-lived cookie for the page it goes to (`leaveNotice` in [`src/app.tsx`](../example/src/app.tsx)), which takes it
+short-lived cookie for the page it goes to (`leaveNotice` in [`src/notice.ts`](../example/src/notice.ts)), which takes it
 (`takeNotice`): shown once, and not to a Turbo prefetch of that page. It is `data-turbo-temporary`, so a page Turbo
 restores from its cache doesn't show it again. In the phone apps it is a native toast instead
 ([Hotwire Native](hotwire-native.md#bridge-components)).
@@ -96,7 +96,7 @@ cookie's bookmark (`setSession`), and after the request sets the cookie to the n
 cookies with every visit, frame and form, as the browser does, and the phone apps' web views do too: nothing in the
 browser handles the bookmark.
 
-The footer of every page, [`Edge`](../example/src/views/edge.tsx), shows the Cloudflare data center that answered
+The footer of every page, [`Edge`](../example/src/components/edge.tsx), shows the Cloudflare data center that answered
 (from `request.cf`) and the bookmark the page was made at. The inline form's stream answer replaces it too
 (`<Stream action="replace" target="edge">`), as the page is not rendered again.
 

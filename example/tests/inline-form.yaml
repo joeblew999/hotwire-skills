@@ -1,5 +1,5 @@
 # The form above the messages: the message appears in place and the form empties; an empty message shows its
-# error. The server's answers are tested in src/app.test.tsx.
+# error. The server's answers are tested in src/routes.test.tsx.
 url: ${APP_URL}
 name: The inline form adds a message in place
 ---

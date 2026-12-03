@@ -5,7 +5,7 @@ styled with daisyUI. Each page explains one part, using the working app in [`exa
 links to the official docs for the library behind it.
 
 1. [Getting started](getting-started.md): create an app, run it, and see how a request goes through it
-2. [Pages](pages.md): the router, the layout, views in Hono JSX, and which requests reach your code
+2. [Pages](pages.md): a file in `routes/` for each address, the layout, components in Hono JSX, and which file answers a request
 3. [Forms](forms.md): redirects, errors, and answering with Turbo Streams
 4. [Frames](frames.md): parts of a page that load and navigate by themselves
 5. [Live updates](live-updates.md): broadcasting changes to every open page

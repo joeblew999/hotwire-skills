@@ -1,18 +1,6 @@
 import { defineRender } from "void";
-import { app } from "./app.tsx";
+import { notFound } from "./components/not-found.tsx";
 
-// Void sends every request that no file in routes/ or public/ answers here, with the tags for
-// the browser's bundle and Void's auth state. The app is one Hono router: pages, forms, frames and streams.
-export default defineRender((c, tags) =>
-  app.fetch(
-    c.req.raw,
-    {
-      ...c.env,
-      tags,
-      __voidAuth: c.get("__voidAuth"),
-      user: c.get("user") ?? null,
-      session: c.get("session") ?? null,
-    },
-    c.executionCtx,
-  ),
-);
+// Void's own renderer, for what no file in routes/ or public/ answers: the "not found" page. Each page is a file in
+// routes/; this file and src/main.client.ts beside it are what make Void build the browser's bundle.
+export default defineRender((c) => notFound(c));
