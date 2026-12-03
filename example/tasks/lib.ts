@@ -1,9 +1,11 @@
 // What the tasks share: the example's paths and addresses, running commands, the test server and the Maestro flows.
 // The tasks are TypeScript that Node runs as it is, through `vp run` (vite.config.ts), and `vp check` checks them.
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { get } from "node:https";
-import { delimiter, join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { get, request } from "node:https";
+import { basename, delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -30,9 +32,14 @@ export const maestroDir = join(devDir, "maestro");
 export const appId = "dev.hotwireskills.example";
 /** Who runs the app: Vite's mode, given to `vp dev` and to a task as `--mode <name>`. The developer's is
  * "development", the default; an agent working beside them runs "agent". Each has its own dev server and data
- * (vite.config.ts) and its own devices (devices.ts), on the same code. The test runs have "test". */
+ * (vite.config.ts) and its own devices (devices.ts), on the same code. The test runs have "test". A flow's own task
+ * (flow.ts) is given it as FLOWS_MODE instead: Vite Task passes arguments to the task it was asked for, not to the
+ * tasks that one depends on, and keeps a pass for each value of a variable (runFlows). */
 const modeAt = process.argv.indexOf("--mode");
-export const mode = modeAt === -1 ? "development" : (process.argv[modeAt + 1] ?? "development");
+export const mode =
+  modeAt === -1
+    ? (process.env.FLOWS_MODE ?? "development")
+    : (process.argv[modeAt + 1] ?? "development");
 /** The arguments after the task's name, without the mode: a flow's name, and flags such as --watch. */
 export const taskArgs = process.argv
   .slice(2)
@@ -77,9 +84,13 @@ export function run(
 }
 
 /** A command's output, trimmed; "" when it fails. */
-export function output(command: string, args: Array<string>): Promise<string> {
+export function output(
+  command: string,
+  args: Array<string>,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string> {
   return new Promise((resolve) => {
-    execFile(command, args, { cwd: root, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
+    execFile(command, args, { cwd: root, env, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
       resolve(error ? "" : stdout.trim());
     });
   });
@@ -194,20 +205,52 @@ function isRunning(pid: number): boolean {
 }
 
 export type Platform = "web" | "ios" | "android";
+export const isPlatform = (name: string | undefined): name is Platform =>
+  name === "web" || name === "ios" || name === "android";
 
-/** Where a run's logs and screenshots (each flow's `takeScreenshot` steps) go, under .dev/maestro: a test run's in
- * its platform's folder, emptied first; the flows against a dev server's in "flows", kept by date. */
-export function maestroOutput(platform: Platform | "flows"): string {
-  const folder = join(maestroDir, platform);
-  if (platform !== "flows") {
-    rmSync(folder, { recursive: true, force: true });
-  }
+/** The Maestro flows: the web app's in tests/, the phone apps' in native/flows/, which both apps run. */
+const flowsDir = (platform: Platform) => join(root, platform === "web" ? "tests" : "native/flows");
+export const flowFile = (platform: Platform, name: string) =>
+  join(flowsDir(platform), `${name}.yaml`);
+/** Each flow's name: its file's, without the extension. */
+export function flowNames(platform: Platform): Array<string> {
+  return readdirSync(flowsDir(platform))
+    .filter((file) => file.endsWith(".yaml"))
+    .map((file) => basename(file, ".yaml"))
+    .sort();
+}
+
+/** Where a flow's run leaves its logs and screenshots (its `takeScreenshot` steps), from the app's folder: against
+ * the test server in .dev/maestro/<platform>/<flow>, where the guide's screenshots are taken from; against a dev
+ * server in .dev/maestro/flows/<mode>/<platform>/<flow>. Vite Task keeps that folder with the flow's pass, and puts
+ * it back when it replays that pass (vite.config.ts): each mode's pass its own folder, and no other's. */
+export function flowFolder(platform: Platform, name: string, on = mode): string {
+  return on === "test"
+    ? join(".dev/maestro", platform, name)
+    : join(".dev/maestro/flows", on, platform, name);
+}
+
+/** A flow's folder, emptied for its run. */
+export function flowOutput(platform: Platform, name: string, on = mode): string {
+  const folder = join(root, flowFolder(platform, name, on));
+  rmSync(folder, { recursive: true, force: true });
   return folder;
 }
 
-/** Runs Maestro flows: a folder of them, or one file. */
-export function maestro(args: Array<string>, flows: string, output: string): Promise<boolean> {
-  return run("maestro", ["test", ...args, "--test-output-dir", output, flows]).then(
+/** A test run's folders of flows that are gone, removed: their screenshots are no longer the app's. */
+export function pruneFlowOutput(platform: Platform): void {
+  const folder = join(maestroDir, platform);
+  const names = flowNames(platform);
+  for (const kept of existsSync(folder) ? readdirSync(folder) : []) {
+    if (!names.includes(kept)) {
+      rmSync(join(folder, kept), { recursive: true, force: true });
+    }
+  }
+}
+
+/** Runs one Maestro flow file. */
+export function maestro(args: Array<string>, flow: string, output: string): Promise<boolean> {
+  return run("maestro", ["test", ...args, "--test-output-dir", output, flow]).then(
     () => true,
     () => false,
   );
@@ -230,29 +273,259 @@ function inboxEnv(): Array<string> {
   return existsSync(file) ? ["-e", `INBOX_TOKEN=${readFileSync(file, "utf8").trim()}`] : [];
 }
 
-/** The phone apps' flows (native/flows/, or one of them by name) on one device, its app against the server at url. */
-export function phoneFlows(
+/** One of the phone apps' flows (native/flows/) on one device, its app against the server at url. */
+export function phoneFlow(
+  platform: "ios" | "android",
   device: string,
   url: string,
   output: string,
-  name?: string,
+  name: string,
   extra: Array<string> = [],
 ): Promise<boolean> {
-  const flows = join(nativeDir, "flows", name ? `${name}.yaml` : "");
-  return maestro([...phoneEnv(url), "--device", device, ...extra], flows, output);
-}
-
-/** The web app's flows (tests/, or one of them by name) in Chromium, headless, against a server. */
-export function webFlows(
-  url: string,
-  output: string,
-  name?: string,
-  extra: Array<string> = [],
-): Promise<boolean> {
-  const flows = join(root, "tests", name ? `${name}.yaml` : "");
   return maestro(
-    ["--platform", "web", "--headless", "-e", `APP_URL=${url}`, ...inboxEnv(), ...extra],
-    flows,
+    [...phoneEnv(url), "--device", device, ...extra],
+    flowFile(platform, name),
     output,
   );
+}
+
+/** One of the web app's flows (tests/) in Chromium, headless, against a server. */
+export function webFlow(
+  url: string,
+  output: string,
+  name: string,
+  extra: Array<string> = [],
+): Promise<boolean> {
+  return maestro(
+    ["--platform", "web", "--headless", "-e", `APP_URL=${url}`, ...inboxEnv(), ...extra],
+    flowFile("web", name),
+    output,
+  );
+}
+
+/** A flow's own task, or the one that stands for all of a platform's (vite.config.ts makes them from the flow files). */
+const flowTask = (platform: Platform, name?: string) =>
+  name ? `flow:${platform}:${name}` : `flow:${platform}`;
+
+/** Runs a platform's flows, or the one named, against a mode's server: each as its own task, which Vite Task runs
+ * only if a file its last pass used has changed since, and otherwise replays (flow.ts). One at a time, as they
+ * share the server and the device; the run stops at the first flow that fails, and the next run starts from it.
+ *
+ * Maestro runs here, in the command the developer ran, and a flow's task asks for it (serveFlows): Vite Task tracks
+ * every process a cached task starts, and on Linux Chrome does not start under that. */
+export async function runFlows(
+  platform: Platform,
+  name: string | undefined,
+  on = mode,
+): Promise<boolean> {
+  const runner = await serveFlows(on);
+  try {
+    await run("vp", ["run", "--concurrency-limit", "1", flowTask(platform, name)], {
+      env: { ...process.env, FLOWS_MODE: on, FLOWS_RUNNER: runner.url },
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    runner.close();
+  }
+}
+
+/** What a flow's run gives its task: whether it passed, and what the server noted (stopTrace). */
+export type FlowRun = {
+  passed: boolean;
+  seconds: number;
+  files: Array<string>;
+  changed: Array<string>;
+  worker: number;
+  error?: string;
+};
+
+/** One flow against a mode's server, on that mode's device, while the server notes the files it answers with. */
+async function runFlow(platform: Platform, name: string, on: string): Promise<FlowRun> {
+  const url = `https://localhost:${devPortOf(on)}`;
+  if (!(await answers(url))) {
+    throw new Error(`No server at ${url} for the flow ${name}.`);
+  }
+  let device: string | undefined;
+  if (platform !== "web") {
+    const { bootedSimulator, runningEmulator } = await import("./devices.ts");
+    const devices = on === "development" ? "workspace" : "test";
+    device = platform === "ios" ? await bootedSimulator(devices) : await runningEmulator(devices);
+    if (!device) {
+      throw new Error(`No device runs the ${platform} app for the flow ${name}.`);
+    }
+  }
+  const output = flowOutput(platform, name, on);
+  const turn = await startTrace(url, `${platform}:${name}`);
+  const startedAt = Date.now();
+  const passed =
+    platform === "web" || device === undefined
+      ? await webFlow(url, output, name)
+      : await phoneFlow(platform, device, url, output, name);
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  // Ends the turn; what it gives counts only for a flow that passed.
+  return { passed, seconds, ...(await stopTrace(url, turn)) };
+}
+
+/** Runs flows for their tasks, which ask over this Mac's own address: POST <url>/<platform>/<flow>, answered with
+ * the flow's FlowRun. The address holds a secret, and a page in a browser, which says where it is from, is refused. */
+async function serveFlows(on: string): Promise<{ url: string; close: () => void }> {
+  const secret = randomUUID();
+  const server = createServer((asked, response) => {
+    const answer = (status: number, body: unknown) => {
+      response.statusCode = status;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(body));
+    };
+    const [given, platform, name] = (asked.url ?? "/").split("/").filter(Boolean);
+    if (
+      asked.method !== "POST" ||
+      given !== secret ||
+      asked.headers.origin !== undefined ||
+      asked.headers["sec-fetch-site"] !== undefined ||
+      !isPlatform(platform) ||
+      name === undefined ||
+      !flowNames(platform).includes(name)
+    ) {
+      answer(404, {});
+      return;
+    }
+    runFlow(platform, name, on).then(
+      (result) => answer(200, result),
+      (error: unknown) =>
+        answer(200, {
+          passed: false,
+          seconds: 0,
+          files: [],
+          changed: [],
+          worker: 0,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+    );
+  });
+  // A flow takes as long as it takes.
+  server.requestTimeout = 0;
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}/${secret}`,
+    close: () => {
+      server.close();
+      server.closeAllConnections();
+    },
+  };
+}
+
+type Plan = { plan: Record<string, { steps: Array<{ cache: { status: string } }> }> };
+const isPlan = (value: unknown): value is Plan =>
+  typeof value === "object" && value !== null && "plan" in value;
+
+/** Whether Vite Task would replay every one of those flows, so that there is no server or device to start: what
+ * `vp run --dry-run --json` says of each flow's task. */
+export async function flowsKept(
+  platform: Platform,
+  name: string | undefined,
+  on = mode,
+): Promise<boolean> {
+  const answer = await output("vp", ["run", "--dry-run", "--json", flowTask(platform, name)], {
+    ...process.env,
+    FLOWS_MODE: on,
+  });
+  const plan: unknown = JSON.parse(answer || "{}");
+  if (!isPlan(plan)) {
+    return false;
+  }
+  const flows = Object.entries(plan.plan).filter(([task]) => task.startsWith(`flow:${platform}:`));
+  return (
+    flows.length > 0 &&
+    flows.every(([, task]) => task.steps.every((step) => step.cache.status === "hit"))
+  );
+}
+
+/** Asks a dev server of this app's (vite.config.ts, flowTrace), which answers in JSON; its certificate is mkcert's.
+ * An answer that stays open (a flow's turn) is taken at its first line, and its connection kept. */
+async function ask(
+  method: "POST" | "DELETE",
+  url: string,
+  open = false,
+): Promise<{ status: number; body: unknown }> {
+  const caFile = await devCa();
+  const ca = existsSync(caFile) ? readFileSync(caFile) : undefined;
+  return new Promise((resolve, reject) => {
+    // A connection of its own: it closes with the answer, and with this task.
+    const asked = request(url, { method, ca, agent: false }, (response) => {
+      let text = "";
+      const answered = () => {
+        let body: unknown;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          body = undefined;
+        }
+        resolve({ status: response.statusCode ?? 500, body });
+      };
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => {
+        text += chunk;
+        if (open && text.includes("\n")) {
+          answered();
+        }
+      });
+      response.on("end", answered);
+      // The server gone while the answer was open: the flow's own end says so (stopTrace).
+      response.on("error", answered);
+    });
+    asked.on("error", reject);
+    asked.end();
+  });
+}
+
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+const strings = (value: unknown): Array<string> =>
+  Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+
+/** Has the server note the files it answers with from now on, for one flow at a time: another flow's turn is waited
+ * for. Gives the turn's id. The turn is this task's while it runs: the server keeps the answer open, and gives the
+ * turn up when the task is gone. */
+async function startTrace(url: string, flow: string): Promise<string> {
+  const address = `${url}/__hotwire/flows?name=${encodeURIComponent(flow)}`;
+  for (let tries = 0; tries < 900; tries++) {
+    const { status, body } = await ask("POST", address, true);
+    if (status === 200 && isObject(body) && "id" in body && typeof body.id === "string") {
+      return body.id;
+    }
+    if (status !== 409) {
+      throw new Error(
+        `${url} does not note the files a flow uses (${status}): is it this app's dev server?`,
+      );
+    }
+    if (tries === 0 && isObject(body) && "holder" in body) {
+      console.log(`Waiting for the flow ${String(body.holder)}, which runs on ${url} now`);
+    }
+    await sleep(1000);
+  }
+  throw new Error(`Another flow has held ${url} for 15 minutes.`);
+}
+
+/** What the server answered with since startTrace: the project's files, from its root, those among them that
+ * changed in that time, and how many the Worker loaded. */
+async function stopTrace(
+  url: string,
+  id: string,
+): Promise<{ files: Array<string>; changed: Array<string>; worker: number }> {
+  const { status, body } = await ask("DELETE", `${url}/__hotwire/flows/${id}`);
+  if (status !== 200 || !isObject(body) || !("files" in body) || !("changed" in body)) {
+    throw new Error(
+      `${url} lost the files this flow used (${status}): was it restarted while the flow ran?`,
+    );
+  }
+  return {
+    files: strings(body.files),
+    changed: strings(body.changed),
+    worker: "worker" in body && typeof body.worker === "number" ? body.worker : 0,
+  };
 }

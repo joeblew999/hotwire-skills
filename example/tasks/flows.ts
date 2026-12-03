@@ -1,41 +1,60 @@
 // The fast loop: the Maestro flows against what this mode runs, its dev server and the apps on it, with no build and
-// no server started. The messages they send stay in that dev server's data.
-//   vp run flows:web                          every web flow (tests/), in Chromium, headless
-//   vp run flows:ios                          every phone flow (native/flows/), on the simulator
+// no server started. Each flow is a task of its own (flow.ts), which Vite Task runs only if a file its last pass used
+// has changed: after a change, the flows it can break run, and the others' passes are replayed. The messages they
+// send stay in that dev server's data.
+//   vp run flows:web                          the web flows (tests/) a change touched, in Chromium, headless
+//   vp run flows:ios                          the phone flows (native/flows/) a change touched, on the simulator
 //   vp run flows:android send-message         one flow (native/flows/send-message.yaml), on the emulator
-//   vp run flows:ios send-message --watch     again whenever the flow file is saved
+//   vp run flows:ios send-message --watch     that flow now, and again whenever its file is saved
 //   vp run flows:web --mode agent             against the agent's dev server, and on its devices
+//   vp run --no-cache flows:web               every web flow, whatever changed
 import { bootedSimulator, modeDevices, runningEmulator } from "./devices.ts";
 import {
   answers,
   devUrl,
   fail,
-  maestroOutput,
-  phoneFlows,
+  flowOutput,
+  isPlatform,
+  phoneFlow,
+  runFlows,
   startDev,
   taskArgs,
   taskCommand,
-  webFlows,
+  webFlow,
 } from "./lib.ts";
 
 const [platform, ...rest] = taskArgs;
 const name = rest.find((arg) => !arg.startsWith("--"));
-const extra = rest.includes("--watch") ? ["--continuous"] : [];
-
+if (!isPlatform(platform)) {
+  fail("Usage: node tasks/flows.ts web | ios | android [flow] [--watch]");
+}
 if (!(await answers(devUrl))) {
   fail(`The dev server is not running at ${devUrl}: start it with ${startDev}.`);
 }
+const device =
+  platform === "web"
+    ? undefined
+    : platform === "ios"
+      ? await bootedSimulator(modeDevices)
+      : await runningEmulator(modeDevices);
+if (platform !== "web" && !device) {
+  fail(
+    `No ${platform === "ios" ? "simulator" : "emulator"} runs the app: start it with ${taskCommand(platform)}.`,
+  );
+}
+
 let passed: boolean;
-if (platform === "web") {
-  passed = await webFlows(devUrl, maestroOutput("flows"), name, extra);
-} else {
-  const ios = platform === "ios";
-  const device = ios ? await bootedSimulator(modeDevices) : await runningEmulator(modeDevices);
-  if (!device) {
-    fail(
-      `No ${ios ? "simulator" : "emulator"} runs the app: start it with ${taskCommand(platform)}.`,
-    );
+if (rest.includes("--watch")) {
+  // Maestro's own loop, for writing a flow: it runs the one file again at each save, and no pass is kept.
+  if (!name) {
+    fail(`Name the flow to watch: ${taskCommand(`flows:${platform} <flow> --watch`)}.`);
   }
-  passed = await phoneFlows(device, devUrl, maestroOutput("flows"), name, extra);
+  const output = flowOutput(platform, name);
+  passed =
+    platform === "web" || !device
+      ? await webFlow(devUrl, output, name, ["--continuous"])
+      : await phoneFlow(platform, device, devUrl, output, name, ["--continuous"]);
+} else {
+  passed = await runFlows(platform, name);
 }
 process.exit(passed ? 0 : 1);

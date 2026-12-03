@@ -120,6 +120,9 @@ or its last segment has a dot.
   with a `takeScreenshot` where it checks.
 - On the web a field's `aria-label` is its `id`, text matches the whole text ignoring case, and a checkbox's state
   cannot be read: show state as text, and hide (not fade) what is off. Wait for what shows, never on a timer.
+- Each flow is a task that Vite Task replays until a file its pages are made of changes: after a change, run all of
+  a platform's flows (`vp run flows:web`), and only those the change touched run. Never pick flows by hand, and a
+  flow never counts on data another flow left.
 - CI runs `vp run ci`, on Linux. The phone apps' flows run on a Mac, never in CI: `vp run test:all` before a pull
   request.
 
@@ -160,8 +163,8 @@ In the app's directory, after `mise install` and `vp install` once. `getting-sta
 | `vp dev` | The dev server, https://localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (5174) |
 | `vp run workspace` | The developer's: the dev server, the web app and both phone apps side by side. A server-code change morphs every open page; a saved controller is swapped in place |
 | `vp check`, `vp test`, `vp build` | Formatting, lint and types; the routes' tests, in Node; the production build |
-| `vp run test:browser` | The flows in `tests/`, in Chromium, against a test server with data of its own |
-| `vp run flows:web`, `flows:ios`, `flows:android` | The flows against the running dev server, with no build |
+| `vp run test:browser` | The flows in `tests/`, in Chromium, against a test server with data of its own: those a change touched since their last pass |
+| `vp run flows:web`, `flows:ios`, `flows:android` | The flows a change touched, against the running dev server, with no build |
 | `vp run ci` | What CI runs: check, test, build, test:browser |
 | `vp run test:all` | Everything, on a Mac, before a pull request: `ci`, then both phone apps' flows |
 | `vp run deploy --platform cloudflare` | Deploys; writes `void.lock.json`, which an app commits. `vp exec cf workers delete <name> --force` takes it down |

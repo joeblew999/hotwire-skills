@@ -35,7 +35,7 @@ Native path configurations and bridge components. Read [Getting started](docs/ge
 | `vp dev` | Runs the app locally on Cloudflare's runtime, over https |
 | `vp check` | Formatting, lint and types |
 | `vp test` | Tests what the server answers to Turbo and the phone apps |
-| `vp run test:browser` | Tests Turbo, Stimulus and live updates in Chromium, with Maestro flows |
+| `vp run test:browser` | Tests Turbo, Stimulus and live updates in Chromium, with Maestro flows: only those a change touched ([Testing](docs/testing.md#only-the-flows-a-change-touched)) |
 | `vp build` | Production build |
 | `vp run ci` | All four of those: what the app's CI runs on every pull request |
 | `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account |
@@ -48,7 +48,7 @@ On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`m
 ```sh
 mise install && vp install && vp run setup   # once: the tools, the packages, the CA, the simulators, the emulators
 vp run workspace                             # the dev server, the web app and both apps, side by side; leave it open
-vp run test:all                              # everything: what CI runs, then both apps' flows with Maestro
+vp run test:all                              # what CI runs, then both apps' flows with Maestro: those a change touched
 ```
 
 A change to a page shows in the browser and both apps by itself; only Swift or Kotlin needs a build. The phone apps'

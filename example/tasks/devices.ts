@@ -2,7 +2,7 @@
 // window, with the apps on their dev server. The others are the "Hotwire Test" simulator and the "hotwire-test"
 // emulator, each with a window of its own to watch: the test runs start them and stop them after, and an agent
 // (`--mode agent`) runs its apps there. So neither touches the developer's apps, and both can work while they do.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { appId, devCa, mode, output, run, sleep, testRunning } from "./lib.ts";
 
 export type Device = "workspace" | "test";
@@ -49,11 +49,42 @@ export async function simulator(device: Device): Promise<string> {
     );
   }
   if (found.state !== "Booted") {
-    await run("xcrun", ["simctl", "boot", found.udid]);
+    try {
+      await boot(found.udid);
+    } catch (error) {
+      if (device !== "test" || found.name !== testSimulator) {
+        throw error;
+      }
+      // The tests' simulator holds nothing to keep: each run installs its app and its CA. One that does not start
+      // ("Invalid argument", or SpringBoard quitting again and again) is emptied and started again, once.
+      console.log(
+        `The "${testSimulator}" simulator did not start (${error instanceof Error ? error.message : String(error)}): emptying it and starting it again.`,
+      );
+      await simctl(["shutdown", found.udid]).catch(() => {});
+      await simctl(["erase", found.udid]);
+      await boot(found.udid);
+    }
   }
   await run("xcrun", ["simctl", "keychain", found.udid, "add-root-cert", await devCa()]);
   return found.udid;
 }
+
+/** One `xcrun simctl` command, given so many seconds; rejects with what it said if it fails or takes longer. */
+function simctl(args: Array<string>, seconds = 60): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile("xcrun", ["simctl", ...args], { timeout: seconds * 1000 }, (error, _, stderr) => {
+      if (error) {
+        const said = stderr.trim().split("\n").at(-1);
+        reject(new Error(said || `xcrun simctl ${args[0]} did not end in ${seconds}s`));
+      } else {
+        resolve();
+      }
+    });
+  });
+}
+
+/** Starts a simulator and waits until it has started: `bootstatus -b` does both. */
+const boot = (udid: string) => simctl(["bootstatus", udid, "-b"], 180);
 
 function isDevice(sim: Simulator, device: Device): boolean {
   return (sim.name === testSimulator) === (device === "test");

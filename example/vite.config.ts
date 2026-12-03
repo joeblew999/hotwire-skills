@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import tailwindcss from "@tailwindcss/vite";
@@ -10,7 +12,8 @@ import type { Plugin, ViteDevServer } from "vite-plus";
 import stimulusHMR from "vite-plugin-stimulus-hmr";
 import { voidPlugin } from "void";
 import { relaunchApps } from "./tasks/devices.ts";
-import { devPortOf } from "./tasks/lib.ts";
+import { devPortOf, flowFolder, flowNames } from "./tasks/lib.ts";
+import type { Platform } from "./tasks/lib.ts";
 
 // https for `vp dev` and `vp preview`, which the phone apps need: a certificate from mkcert's local CA (mkcert comes
 // from mise), for localhost and 10.0.2.2, the Android emulator's address for this Mac. Made in .dev/certs/ the first
@@ -147,6 +150,206 @@ function hotwireRefresh(mode: string): Plugin {
   };
 }
 
+// Which files a Maestro flow's pages are made of, so that a change runs the flows it can break and no others. The
+// command that runs a flow (tasks/lib.ts, runFlow) takes a turn on this server: POST /__hotwire/flows before the flow,
+// DELETE /__hotwire/flows/<id> after it, which answers with the project's files the server used in between. The turn
+// lasts while the POST's answer stays open, so a run that is stopped (Ctrl-C) gives its turn up by itself. Vite
+// knows the files:
+//   - It keeps each module it has handed out, with the code it made of it. The turn starts by dropping that code from
+//     every module of the project, and by having the Worker load its modules afresh. So at the turn's end, a module
+//     that has code again was asked for during the turn: by the Worker, which loads a route's file when a request
+//     first needs it (Void's file routes) and what that file imports with it, or by the browser.
+//   - A file of public/ is used when a request names it.
+// Other clients of the server (an open app, a browser) add their files to a turn: a flow then runs again for a change
+// it did not need, never the other way round.
+function flowTrace(): Plugin {
+  return {
+    name: "flow-trace",
+    apply: "serve",
+    // Before Void's plugin, whose middleware answers every path.
+    enforce: "pre",
+    configureServer(server) {
+      const { root, publicDir } = server.config;
+      let turn:
+        | {
+            id: string;
+            flow: string;
+            startedAt: number;
+            served: Set<string>;
+            held?: ServerResponse;
+          }
+        | undefined;
+      /** The project's own modules: not a dependency's, not what Void generates (.void/). */
+      function* modules() {
+        for (const environment of Object.values(server.environments)) {
+          for (const module of environment.moduleGraph.idToModuleMap.values()) {
+            const path = module.file ? relative(root, module.file) : "..";
+            if (!path.startsWith("..") && !/(^|\/)(node_modules|\.void)\//.test(path)) {
+              yield { environment, module, path };
+            }
+          }
+        }
+      }
+      server.httpServer?.on("request", (request: IncomingMessage) => {
+        if (!turn || !publicDir) {
+          return;
+        }
+        const { pathname } = new URL(request.url ?? "/", "http://localhost");
+        const file = join(publicDir, decodeURIComponent(pathname));
+        if (file.startsWith(publicDir + sep) && existsSync(file) && statSync(file).isFile()) {
+          turn.served.add(relative(root, file));
+        }
+      });
+      /** Whether the Worker holds a module of the project's. */
+      function workerLoaded() {
+        for (const { environment, module } of modules()) {
+          if (environment.name !== "client" && module.transformResult !== null) {
+            return true;
+          }
+        }
+        return false;
+      }
+      async function start(flow: string) {
+        turn = { id: randomUUID(), flow, startedAt: Date.now(), served: new Set() };
+        const loaded = workerLoaded();
+        for (const { environment, module } of modules()) {
+          environment.moduleGraph.invalidateModule(module);
+        }
+        for (const environment of Object.values(server.environments)) {
+          if (environment.name !== "client") {
+            environment.hot.send({ type: "full-reload" });
+          }
+        }
+        // The Worker has begun again when it has asked for a module: a request the old one still answered would
+        // leave its route's file out of the turn.
+        for (let waited = 0; loaded && !workerLoaded() && waited < 5000; waited += 50) {
+          await sleep(50);
+        }
+        return turn.id;
+      }
+      function stop(startedAt: number, served: Set<string>) {
+        const files = new Set(served);
+        let worker = 0;
+        for (const { environment, module, path } of modules()) {
+          if (module.transformResult !== null) {
+            files.add(path);
+            worker += environment.name === "client" ? 0 : 1;
+          }
+        }
+        const used = [...files].filter((file) => existsSync(join(root, file))).sort();
+        return {
+          files: used,
+          changed: used.filter((file) => statSync(join(root, file)).mtimeMs > startedAt),
+          // How many of them the Worker loaded: none means this did not see what the server ran.
+          worker,
+        };
+      }
+      server.middlewares.use(
+        "/__hotwire/flows",
+        (request: IncomingMessage, response: ServerResponse) => {
+          const answer = (status: number, body: unknown) => {
+            response.statusCode = status;
+            response.setHeader("Content-Type", "application/json");
+            response.end(JSON.stringify(body));
+          };
+          // Only the flows' command asks. A page in a browser, which could take a turn and keep it, says where it is
+          // from: no such request is answered.
+          if (
+            request.headers.origin !== undefined ||
+            request.headers["sec-fetch-site"] !== undefined
+          ) {
+            answer(403, {});
+            return;
+          }
+          // The path after /__hotwire/flows.
+          const url = new URL(request.url ?? "/", "http://localhost");
+          if (request.method === "POST") {
+            // One flow at a time: its files are told from the time it ran.
+            if (turn) {
+              answer(409, { holder: turn.flow });
+              return;
+            }
+            // The answer stays open for the turn: when the task goes without ending it, so does its turn.
+            let id: string | undefined;
+            let gone = false;
+            const giveUp = () => {
+              if (id !== undefined && turn?.id === id) {
+                turn = undefined;
+              }
+            };
+            response.on("close", () => {
+              gone = true;
+              giveUp();
+            });
+            void start(url.searchParams.get("name") ?? "a flow").then((started) => {
+              id = started;
+              if (gone) {
+                giveUp();
+                return;
+              }
+              response.statusCode = 200;
+              response.setHeader("Content-Type", "application/json");
+              response.write(`${JSON.stringify({ id })}\n`);
+              if (turn?.id === id) {
+                turn.held = response;
+              }
+            });
+          } else if (request.method === "DELETE" && turn && url.pathname === `/${turn.id}`) {
+            const { startedAt, served, held } = turn;
+            turn = undefined;
+            held?.end();
+            answer(200, stop(startedAt, served));
+          } else {
+            answer(404, {});
+          }
+        },
+      );
+    },
+  };
+}
+
+// The flows' tasks: one for each flow file (flow:web:about, flow:ios:tabs…), and one that stands for all of a
+// platform's (flow:web), which `vp run flows:*` and `vp run test:*` run, with the mode in FLOWS_MODE (tasks/lib.ts).
+// Vite Task keeps each flow's pass with the files that task read, which are the files the flow was made of
+// (tasks/flow.ts), for each mode's server apart; a pass is replayed, with its screenshots, until one of those files
+// changes. Not what the task and the server keep for themselves (.dev/, .void/) nor the dependencies, which
+// package-lock.json stands for.
+type FlowTask = {
+  command: string;
+  dependsOn?: Array<string>;
+  cache:
+    | false
+    | {
+        env: Array<string>;
+        untrackedEnv: Array<string>;
+        input: Array<string | { auto: boolean }>;
+        output: Array<string>;
+      };
+};
+function flowTasks(platform: Platform) {
+  const names = flowNames(platform);
+  const tasks = new Map<string, FlowTask>();
+  tasks.set(`flow:${platform}`, {
+    command: `node tasks/flow.ts ${platform}`,
+    dependsOn: names.map((name) => `flow:${platform}:${name}`),
+    cache: false,
+  });
+  for (const name of names) {
+    tasks.set(`flow:${platform}:${name}`, {
+      command: `node tasks/flow.ts ${platform} ${name}`,
+      cache: {
+        env: ["FLOWS_MODE"],
+        // Where the command that runs the flows answers (tasks/lib.ts, runFlows): a new address each run.
+        untrackedEnv: ["FLOWS_RUNNER"],
+        input: [{ auto: true }, "!.dev/**", "!.void/**", "!node_modules/**"],
+        // This mode's folder alone: a replay puts back every file its output names, another mode's included.
+        output: [`${flowFolder(platform, name)}/**`],
+      },
+    });
+  }
+  return Object.fromEntries(tasks);
+}
+
 // A task that is never cached: these drive devices and servers, and only an uncached task gets the whole environment
 // (JAVA_HOME, ANDROID_HOME…). Several commands run one after another. The tasks' code is in tasks/. Every one but
 // the workspace takes `--mode agent` after its name, for the agent's dev server and devices (tasks/lib.ts).
@@ -216,6 +419,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       devHttps(),
       hotwireRefresh(mode),
+      flowTrace(),
       // A saved Stimulus controller replaces the running one, without reloading the page.
       stimulusHMR(),
     ],
@@ -303,38 +507,19 @@ export default defineConfig(({ mode }) => {
             untrackedEnv: ["JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"],
           },
         },
-        // The fast loop: the flows on what this mode runs, no build. A name runs one flow; --watch runs again.
+        // The fast loop: the flows on what this mode runs, no build. Only those a change since their last pass
+        // touched run (flowTasks, above). A name runs one flow; --watch runs it again at each save.
         "flows:web": task("node tasks/flows.ts web"),
         "flows:ios": task("node tasks/flows.ts ios"),
         "flows:android": task("node tasks/flows.ts android"),
         // The flows against the test server (a dev server in test mode), with data of its own, on the tests' own
-        // devices. The browser's are cached by Vite Task: run again only when the app, its flows or what runs them
-        // changed, and otherwise the last pass is replayed. The phone apps' are not, as they hang on devices, which no file describes.
-        "test:browser": {
-          command: "node tasks/web.ts",
-          cache: {
-            input: [
-              "src/**",
-              "routes/**",
-              "middleware/**",
-              "db/**",
-              "public/**",
-              "tests/**",
-              // The root files the server loads: sign-in (Better Auth's settings) and the variables it reads.
-              "auth.ts",
-              "env.ts",
-              "tasks/lib.ts",
-              "tasks/web.ts",
-              "vite.config.ts",
-              "void.config.ts",
-              "package-lock.json",
-            ],
-            // Its screenshots, which a cache hit puts back.
-            output: [".dev/maestro/web/**"],
-          },
-        },
+        // devices: again only those a change touched, and neither server nor device is started when none is.
+        "test:browser": task("node tasks/web.ts"),
         "test:ios": task("node tasks/ios.ts --test"),
         "test:android": task("node tasks/android.ts --test"),
+        ...flowTasks("web"),
+        ...flowTasks("ios"),
+        ...flowTasks("android"),
         // A video of each phone flow (or the one named after it), in .dev/videos/ (tasks/record.ts).
         record: task("node tasks/record.ts"),
         // What CI runs (.github/workflows/check.yml), and the same here: the static check, the routes' tests, the

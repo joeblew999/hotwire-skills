@@ -46,10 +46,10 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 |---|---|
 | `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
-| `vp run test:browser` | The Maestro flows for Turbo, Stimulus and live updates, in Chromium ([Testing](testing.md)) |
+| `vp run test:browser` | The Maestro flows for Turbo, Stimulus and live updates, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
 | `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:browser` |
 | `vp run test:all` | Everything, on a Mac, before a pull request: what CI runs, then both phone apps' flows |
-| `vp run flows:web`, `flows:ios`, `flows:android` | The flows against the dev server you keep running, with no build |
+| `vp run flows:web`, `flows:ios`, `flows:android` | The flows your changes touched, against the dev server you keep running, with no build |
 | `vp run record` | A video of each phone flow, in `.dev/videos/` |
 
 The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, which git ignores.

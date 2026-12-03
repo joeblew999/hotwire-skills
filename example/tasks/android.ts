@@ -1,7 +1,9 @@
 // The Android app (native/android/). `vp run android`: built (`vp run build:android`, cached by Vite Task: only a
 // change to the app's files or its address builds it again), installed and opened on this mode's emulator, against
 // this mode's dev server (or HOTWIRE_URL), which the emulator reaches at 10.0.2.2. `vp run test:android`: the same on
-// the tests' emulator, against the test server, then the Maestro flows.
+// the tests' emulator, against the test server, then the Maestro flows (native/flows/), or the one named. Each flow
+// is a task of its own (flow.ts): a flow whose last pass still stands is replayed, and when they all are, no server
+// or emulator is started.
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { emulator, launchOnEmulator, modeDevices, stopEmulator } from "./devices.ts";
@@ -11,12 +13,14 @@ import {
   devPort,
   devUrl,
   fail,
-  maestroOutput,
+  flowsKept,
   nativeDir,
-  phoneFlows,
+  pruneFlowOutput,
   run,
+  runFlows,
   startDev,
   startTestServer,
+  taskArgs,
 } from "./lib.ts";
 
 const androidDir = join(nativeDir, "android");
@@ -45,12 +49,17 @@ export async function runAndroid(): Promise<void> {
 
 if (import.meta.main) {
   if (process.argv.includes("--test")) {
+    const name = taskArgs.find((arg) => !arg.startsWith("--"));
+    pruneFlowOutput("android");
+    if (await flowsKept("android", name, "test")) {
+      process.exit((await runFlows("android", name, "test")) ? 0 : 1);
+    }
     const server = await startTestServer();
     const serial = await emulator("test");
     let passed = false;
     try {
       await installAndroid(serial, emulatorUrl(server.port));
-      passed = await phoneFlows(serial, server.url, maestroOutput("android"));
+      passed = await runFlows("android", name, "test");
     } finally {
       await server.close();
       await stopEmulator(serial);

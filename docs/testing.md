@@ -55,9 +55,7 @@ One test run at a time: they all serve on port 4173 and keep their data in `.voi
 "Another test run is running". `vp run test:all` runs them one after another: what CI runs (`vp run ci`), then the
 phone apps' flows ([Hotwire Native](hotwire-native.md#testing-the-apps)).
 
-Vite Task caches the run: run again with nothing changed (the app, its flows, the tasks, the config, the packages:
-`cache.input` in `vite.config.ts`), it replays the last pass instead of running it. A failed run is never kept.
-`vp cache clean` empties the cache.
+Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 
 | Flow | Checks |
 |---|---|
@@ -86,16 +84,82 @@ A flow sees the page as a person does: what shows, never the page's JavaScript.
 - What the server answers (streams, `422`, redirects) is `vp test`'s to check, and a flow does not see console
   errors.
 
-While you work on a flow, run it against the dev server you keep running, with no build. Its messages stay in the
+While you work, run the flows against the dev server you keep running, with no build. Their messages stay in the
 dev server's data:
 
 ```sh
-vp run flows:web                          # every web flow
+vp run flows:web                          # the web flows your changes touched
 vp run flows:web live-updates             # one: tests/live-updates.yaml
-vp run flows:web live-updates --watch     # again whenever the flow file is saved
+vp run flows:web live-updates --watch     # that one now, and again whenever its file is saved
 ```
 
 When a flow fails, its screenshots for each step are in `.dev/maestro/`.
+
+## Only the flows a change touched
+
+A flow is slow: it starts a browser or drives a phone. So each flow is a task of its own
+(`flow:web:about`, `flow:ios:tabs`…, which `vite.config.ts` makes from the flow files), and
+[Vite Task](https://viteplus.dev/guide/cache) keeps its pass together with the files that pass was made of. Until one
+of those files changes, the pass is replayed, with its screenshots, in no time. `vp run flows:*` and `vp run test:*`
+run every flow's task: after a change, that runs the flows the change can break, and no others.
+
+| You change | Web flows that run again | Each phone app's |
+|---|---|---|
+| `src/sign-in.ts` | `otp-sign-in` | `otp-sign-in` |
+| `routes/messages/new.tsx` | `standalone-form` | `send-message`, `empty-message` |
+| `routes/about.tsx` | `about`, `turbo-drive`, `live-updates`: the three that open About | All six: an app loads every tab's page when it opens |
+| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All eight: every page has these | All six |
+| Swift (`native/ios/App/`) | None | iOS's six, none of Android's |
+| A path configuration (`public/configurations/`) | None | All six of both |
+| `tests/about.yaml` | `about` | None |
+| A guide page, `routes.test.tsx`, a page no flow opens | None | None |
+
+Nobody lists a flow's files. Three things that are already there find them:
+
+- **Void loads a route's file when a request first needs it**, and what that file imports with it.
+- **Vite's dev server knows each file it handed out**, to the Worker and to the browser. While a flow runs, the
+  server notes them (`flowTrace` in [`vite.config.ts`](../example/vite.config.ts)); the dev server and the test
+  server are both Vite's, so both do.
+- **Vite Task tracks the files a task reads.** When the flow has passed, its task
+  ([`tasks/flow.ts`](../example/tasks/flow.ts)) reads the files the server noted, and with them the flow's file, the
+  scripts it runs, the migrations, the settings (`vite.config.ts`, `void.config.ts`, `tsconfig.json`,
+  `package-lock.json`, `mise.toml`, and `.env` when you have one) and, for a phone app's flow, the app's own code.
+  Those are then the pass's inputs.
+
+The flow itself runs in the command you ran (`vp run flows:web`, `vp run test:browser`…), which the flow's task asks
+for it. Vite Task tracks every process a cached task starts, and on Linux Chrome does not start under that
+("session not created: Chrome instance exited"): so a flow's task starts nothing, and reads.
+
+A pass is kept for each server apart: one against your dev server says nothing of the test server, whose data is
+empty. To see what would run, without running it, and to run everything whatever changed:
+
+```sh
+FLOWS_MODE=test vp run --dry-run flow:web    # each web flow: "cache hit", or the file that changed
+vp run --no-cache test:browser               # every web flow
+vp cache clean                               # forget every pass
+```
+
+A file that no flow's pass was made of is a page no flow checks: change it, and the dry run says nothing would run.
+
+What to know:
+
+- **The run stops at the first flow that fails.** Its pass is not kept, nor are the flows after it run: fix it and
+  run again, which starts from that flow.
+- **The browser's code is one bundle**, so a change to any controller runs every flow. So does a change to
+  `vite.config.ts` or to the tasks that run the flows.
+- **A phone app loads every tab when it opens**, so each of its flows is made of each tab's page: a change to one
+  runs all of that app's flows. A page behind a tab runs the flows that open it.
+- **The data is not a file.** A flow passes on whatever the server holds: it makes what it checks, and never
+  counts on what another flow left.
+- **A file saved while a flow runs** leaves that flow without a pass ("Changed while the flow ran"): it may have
+  seen either version.
+- **One flow at a time on a server.** A second run on the same server waits for the flow that is running ("Waiting
+  for the flow…"). A run you stop gives its turn up at once.
+- **Every flow from nothing is the slow case**: each flow starts Maestro for itself, which takes about 8 s in
+  Chromium, 8 s on Android and 22 s on iOS before its first step. On a Mac, `vp run test:all` from nothing takes
+  about 13 minutes (the 8 web flows 3 minutes, the 6 iOS flows 6 min 30 s and the 6 Android flows 3 min 20 s, each
+  with its device's start); with nothing changed, under 10 seconds. One web flow takes 15 to 45 s, one phone flow 20 to
+  65 s.
 
 ## Looking at the app from Claude Code
 
@@ -127,10 +191,11 @@ the next port, where the apps would not find it. Void's local database commands 
 ## In CI
 
 [`.github/workflows/check.yml`](../example/.github/workflows/check.yml) runs on every pull request and on main, on a
-Linux runner, in about two minutes. mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro
+Linux runner, in a few minutes. mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro
 and mkcert), then it runs what you run: `vp install --frozen-lockfile`, `vp run setup:certs`, and `vp run ci`, which
 is `vp check`, `vp test`, `vp build` and `vp run test:browser`. When a flow fails, the run keeps `.dev/maestro/` as an
-artifact.
+artifact. Every web flow runs there: a runner starts with no pass kept. Vite+ can
+[restore them between runs](https://viteplus.dev/guide/github-actions-cache), which this workflow does not do.
 
 The phone apps' flows are not in CI. They need a Mac: `vp run test:all` runs them after everything CI runs, so run it
 before a pull request that changes the app, and say in the pull request what passed. A hosted runner cannot carry
