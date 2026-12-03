@@ -140,7 +140,14 @@ Then most changes need no restart:
 | A page, a view, the router, a helper (server code) | In the browser and both apps, by itself: the dev server tells every open page, which refreshes with Turbo's morph (`hotwireRefresh` in `vite.config.ts`) |
 | CSS, a Stimulus controller (browser code) | In the browser and both apps, by itself, without a reload (Vite's hot updates; a controller is swapped in place by `vite-plugin-stimulus-hmr`) |
 | A path configuration | In both apps, by itself: the dev server opens them again, as they read it only when they start |
+| `vite.config.ts`, or the dev server stopped and started | In both apps, by itself: the dev server opens them again when it is back |
 | Swift or Kotlin | `vp run ios` or `vp run android`: builds, installs, opens |
+
+A page that fails to load, such as a server error from a half-finished change, shows as Hotwire Native's "Error
+loading page" in an app. That screen holds no page, so no refresh reaches it, and it would stay until you tapped
+Retry (iOS) or pulled down (Android). The dev server watches for it instead: after it has answered an app with a
+server error, your next save opens both apps again, and it says so in its terminal ("opened the iOS and Android app
+again"). The apps start over on their first tab.
 
 `vp run ios` and `vp run android` alone run one app. To run them against a deployed app instead, give its address:
 `HOTWIRE_URL=https://my-app.example.workers.dev vp run ios`.
