@@ -84,6 +84,7 @@ who each page is for (`<meta name="live-owner">`), and
 ```sh
 vp test                                  # the routes: src/routes.test.tsx, "signing in…" and "the account's passkeys"
 vp run flows:web otp-sign-in             # the flow in a browser, against your dev server
+vp run flows:web passkey                 # a passkey in a browser, with a fingerprint reader the flow touches
 vp run test:all                          # it in a browser and in both apps, on the test server
 ```
 
@@ -93,9 +94,16 @@ code where you would, in Void's inbox: [`flows/otp.js`](../example/flows/otp.js)
 (`.void/dev-trigger-token`, which the tasks pass to Maestro), and takes the newest code sent to the address. The
 test runs' server is a dev server for this reason ([Testing](testing.md)).
 
-What the flows can't check: a passkey. Maestro can't give a browser an authenticator, and a passkey needs a domain
-the simulator and the emulator can tie to the app. Try a passkey in a browser by hand. In the apps it needs a
-deployed domain, and until then they answer the passkey button with "Native passkeys require … on a real domain".
+[`flows/passkey.yaml`](../example/flows/passkey.yaml) adds a passkey, signs out and signs in with it, in a browser.
+A passkey needs a fingerprint reader to answer the page, and no flow can press a Mac's Touch ID. So the command that
+runs a flow gives its browser a reader, Chrome's own virtual authenticator
+([`tasks/reader.ts`](../example/tasks/reader.ts)), and the flow touches it with a step of its own
+([`flows/touch.js`](../example/flows/touch.js)) after it presses the button. The page's request waits for that touch,
+as it would at a real reader, and never reaches your Mac's.
+
+What the flows can't check yet: a passkey in the phone apps. There the system keeps the passkey, and gives it only to
+an app that is tied to the page's domain (iOS Associated Domains, Android Digital Asset Links). Until the apps are,
+they answer the passkey button with "Native passkeys require … on a real domain".
 
 ## What breaks
 

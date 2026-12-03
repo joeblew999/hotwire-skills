@@ -72,6 +72,7 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 | `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view | |
 | `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match | A native search bar, not the page's field |
 | `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. That messages still arrive live once signed in is checked in a browser only: an app's Messages tab keeps the page it loaded before |
+| `passkey.yaml` | In a browser only, for now: "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it. The flow touches a fingerprint reader that the command gives the browser (`touch.js`, [Signing in](sign-in.md#checking-it)) | The apps ask the system for the passkey, which needs the app tied to its domain: not yet |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
 
 How one file runs in three places:

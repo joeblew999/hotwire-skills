@@ -1,0 +1,75 @@
+# A passkey (src/controllers/bridge/passkey_controller.ts): signed in with an email code, "Add passkey" makes one on
+# this device and the list shows it; signed out, "Sign in with Passkey" signs in with it. The device's fingerprint
+# reader answers the page each time, when the flow touches it (touch.js): the command that runs the flow gives the
+# browser one (tasks/reader.ts).
+# In a browser only, for now: the phone apps ask the system for the passkey, which needs the app tied to its domain
+# (docs/sign-in.md).
+appId: ${APP}
+name: Sign in with a passkey
+---
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Send"
+          timeout: 60000
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Send code|Passkeys"
+          timeout: 30000
+      # A run that stopped half way leaves the browser signed in: it signs out first.
+      - runFlow:
+          when:
+            visible: "Passkeys"
+          file: parts/sign-out.yaml
+      # A new address each run: an account that has no passkey yet.
+      - evalScript: ${output.email = 'passkey-' + Date.now() + '@example.com'}
+      - runFlow:
+          file: parts/type.yaml
+          env:
+            FIELD: "Email"
+            TEXT: ${output.email}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: "Verify code"
+          timeout: 30000
+      # Better Auth sends the email just after answering: until it is in the inbox, look again.
+      - retry:
+          maxRetries: 3
+          commands:
+            - runFlow:
+                file: parts/field.yaml
+                env:
+                  FIELD: "Code"
+            - runScript:
+                file: otp.js
+                env:
+                  EMAIL: ${output.email}
+      - inputText: ${output.otp}
+      - extendedWaitUntil:
+          visible: "No passkeys yet.*"
+          timeout: 30000
+
+      # The page asks the reader for a new passkey, and the finger answers.
+      - tapOn: "Add passkey"
+      - runScript: touch.js
+      - extendedWaitUntil:
+          visible: "(Device|Synced) passkey.*"
+          timeout: 30000
+      - assertNotVisible: "No passkeys yet.*"
+      - takeScreenshot: passkey-added
+
+      # Signed out, the passkey signs in: no email, no code.
+      - runFlow:
+          file: parts/sign-out.yaml
+      - tapOn: "Sign in with Passkey"
+      - runScript: touch.js
+      - extendedWaitUntil:
+          visible: .*${output.email}
+          timeout: 30000
+      - assertVisible: "(Device|Synced) passkey.*"
+      - takeScreenshot: passkey-sign-in
+      - runFlow:
+          file: parts/sign-out.yaml

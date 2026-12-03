@@ -8,6 +8,7 @@ import { get, request } from "node:https";
 import { basename, delimiter, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import type { startReader } from "./reader.ts";
 
 export { sleep };
 
@@ -297,11 +298,15 @@ export function phoneFlow(
   return maestro([...phoneEnv(url), "--device", device, ...extra], flowFile(name), output);
 }
 
+function isReader(loaded: unknown): loaded is { startReader: typeof startReader } {
+  return typeof loaded === "object" && loaded !== null && "startReader" in loaded;
+}
+
 /** One flow in Chromium, headless, against a server. Maestro's command line runs a flow in a browser when its
  * header has `url`, and on a phone when it has not (`maestro.cli.util.FileUtils.isWebFlow`): one file cannot say
  * both. So the flows' header is the apps' (`appId: \${APP}`), and a browser gets the flow through a file that has
  * `url` and runs it, made here. */
-export function webFlow(
+export async function webFlow(
   url: string,
   output: string,
   name: string,
@@ -310,7 +315,31 @@ export function webFlow(
   const file = join(devDir, "flows-web", `${name}.yaml`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `url: \${APP}\n---\n- runFlow:\n    file: ${flowFile(name)}\n`);
-  return maestro(["--platform", "web", "--headless", ...flowEnv(url, url), ...extra], file, output);
+  // The browser's fingerprint reader, which a flow touches for a passkey (flows/touch.js, READER). Loaded here, by
+  // an address the dev server's config does not follow: vite.config.ts imports this file, and a dev server restarts
+  // for a change to anything its config imports.
+  const loaded: unknown = await import(new URL("./reader.ts", import.meta.url).href);
+  if (!isReader(loaded)) {
+    throw new Error("tasks/reader.ts has no startReader.");
+  }
+  const reader = await loaded.startReader();
+  try {
+    return await maestro(
+      [
+        "--platform",
+        "web",
+        "--headless",
+        ...flowEnv(url, url),
+        "-e",
+        `READER=${reader.url}`,
+        ...extra,
+      ],
+      file,
+      output,
+    );
+  } finally {
+    await reader.close();
+  }
 }
 
 /** A flow's own task, or the one that stands for all of a platform's (vite.config.ts makes them from the flow files). */

@@ -422,6 +422,7 @@ export default defineConfig(({ mode }) => {
             output: "writable",
             APP_URL: "readonly",
             INBOX_TOKEN: "readonly",
+            READER: "readonly",
             EMAIL: "readonly",
             TEXT: "readonly",
           },
