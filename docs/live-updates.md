@@ -5,7 +5,7 @@ to a *topic*, and each page following that topic applies it.
 
 ```
 browser A posts a message
-  → the router saves it and calls broadcast("messages", <Stream action="prepend" …>)
+  → the route saves it and calls broadcast("messages", <Stream action="prepend" …>)
   → void/live sends it to every connection subscribed to "messages" (a Durable Object fans it out)
   → in browsers A, B, C…, <turbo-live-stream-source topic="messages"> hands it to Turbo
   → Turbo puts the message first

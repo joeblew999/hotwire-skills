@@ -1,15 +1,13 @@
 import type { Context } from "hono";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
-import type { Env } from "../app.tsx";
+import type { CloudEnv } from "void";
+import { getUser } from "void/auth";
+import { BundleTags } from "../bundle.tsx";
 import { chosenTheme } from "../theme.ts";
 import { isNative } from "../turbo.tsx";
 import { Edge } from "./edge.tsx";
 import { Dock, Navbar } from "./nav.tsx";
-
-// Turbo reloads the whole page when a tracked asset changes, which is what a deploy does.
-const tracked = (tags: string) =>
-  tags.replaceAll(/<(link|script)\b/g, '<$1 data-turbo-track="reload"');
 
 // A notice from the server ("Message sent."), in the page's toast, or from a stream into it. In the phone apps the
 // "toast" bridge component shows it natively instead (controllers/bridge/notice_controller.ts). Temporary: a page
@@ -28,14 +26,15 @@ export function Notice({ text }: { text: string }) {
   );
 }
 
+// The document every page is in: a route (routes/) wraps its page in it.
 export function Layout(props: {
-  c: Context<Env>;
+  c: Context<CloudEnv>;
   title: string;
   notice?: string | null;
   children: Child;
 }) {
   const { c, title, notice, children } = props;
-  const { tags } = c.env;
+  const user = getUser();
   const native = isNative(c);
   const theme = chosenTheme(c);
   return (
@@ -57,12 +56,12 @@ export function Layout(props: {
           <meta name="turbo-refresh-scroll" content="preserve" />
           <meta name="view-transition" content="same-origin" />
           {/* Who the page is for: the live stream opens its connection again when this changes (live-stream-source.ts). */}
-          <meta name="live-owner" content={c.get("user") ? `user:${c.get("user")?.id}` : ""} />
+          <meta name="live-owner" content={user ? `user:${user.id}` : ""} />
           {/* The phone apps' own bars and screens take the same theme (controllers/bridge/theme_controller.ts). */}
           <meta data-controller="bridge--theme" data-bridge--theme-theme-value={theme ?? ""} />
           {/* The bundle's tags go in <head>, where Turbo keeps them across visits; module scripts
               wait for the document anyway. */}
-          {raw(tracked(tags.css + tags.preloads + tags.body))}
+          <BundleTags c={c} />
         </head>
         <body class="min-h-screen bg-base-200">
           {/* The phone apps draw their own bars: the top one from the page's <title>, and tabs for the pages the

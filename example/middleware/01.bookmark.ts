@@ -1,6 +1,7 @@
 import { getCookie, setCookie } from "hono/cookie";
 import { defineMiddleware } from "void";
 import { getBookmark, setSession } from "void/db";
+import { cookieOptions } from "../src/cookies.ts";
 
 // D1 can answer reads from a replica near the request (database.readReplication in void.config.ts), and a replica
 // can lag behind the write a form just made. So every request carries a bookmark of the data it has seen, in a
@@ -12,12 +13,7 @@ export default defineMiddleware(async (c, next) => {
   await next();
   const bookmark = getBookmark();
   if (bookmark) {
-    setCookie(c, "db-bookmark", bookmark, {
-      httpOnly: true,
-      secure: new URL(c.req.url).protocol === "https:",
-      sameSite: "Lax",
-      path: "/",
-    });
+    setCookie(c, "db-bookmark", bookmark, cookieOptions(c));
   }
   // A cached page could be older than the bookmark: none is kept.
   c.header("Cache-Control", "private, no-store");

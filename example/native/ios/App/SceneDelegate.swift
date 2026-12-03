@@ -15,7 +15,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The web app's top-level pages, as src/views/nav.tsx lists them for the navbar and dock (which the app leaves out).
+/// The web app's top-level pages, as src/components/nav.tsx lists them for the navbar and dock (which the app leaves out).
 private let tabs = [
     HotwireTab(title: "Messages", image: UIImage(systemName: "bubble.left.and.bubble.right"), url: rootURL),
     HotwireTab(title: "About", image: UIImage(systemName: "info.circle"), url: rootURL.appending(path: "about")),

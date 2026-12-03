@@ -36,7 +36,7 @@ class MainActivity : HotwireActivity() {
 
 private const val SELECTED_TAB = "selected_tab"
 
-// The web app's top-level pages, as src/views/nav.tsx lists them for the navbar and dock (which the app leaves out).
+// The web app's top-level pages, as src/components/nav.tsx lists them for the navbar and dock (which the app leaves out).
 private val tabs = listOf(
     HotwireBottomTab(
         title = "Messages",

@@ -50,7 +50,7 @@ function devHttps(): Plugin {
   };
 }
 
-// In development, a change to code the server renders with (views, the router, the helpers) refreshes every open
+// In development, a change to code the server renders with (the routes, the components, the helpers) refreshes every open
 // page, in the browser and in the phone apps, with Turbo's morphing refresh: the page updates in place and keeps its
 // scroll. Vite's own hot updates cover the browser's code and the CSS. (src/main.client.ts listens.) The apps read
 // a path configuration only when they start: a change to one opens them again, on this mode's devices.
@@ -132,7 +132,9 @@ function hotwireRefresh(mode: string): Plugin {
     handleHotUpdate({ file, server }) {
       // Matched from the project's root: the absolute path can hold another src/ (~/go/src/…).
       const path = relative(server.config.root, file);
+      // The routes, the middleware, and all of src/ but the browser's own code.
       const serverCode =
+        /^(routes|middleware)\/.+\.tsx?$/.test(path) ||
         /^src\/(?!controllers\/|main\.client|live-stream-source|auth-client).+\.tsx?$/.test(path);
       if (serverCode && !path.endsWith(".test.tsx")) {
         changedAt = Date.now();
@@ -232,7 +234,7 @@ export default defineConfig(({ mode }) => {
     // The browser bundle's entry, which no index.html names (Void renders the pages): the dev server looks through it
     // for the dependencies to bundle (Turbo, Stimulus, the bridge) as it starts, not when the first page asks for them.
     environments: { client: { optimizeDeps: { entries: ["src/main.client.ts"] } } },
-    // vp test: the router's answers, in Node, with Cloudflare's bindings mocked. What the browser does is checked by
+    // vp test: the routes' answers, in Node, with Cloudflare's bindings mocked. What the browser does is checked by
     // the Maestro flows in tests/ (vp run test:browser).
     test: { include: ["src/**/*.test.{ts,tsx}"] },
     // Before each commit (`vp run setup:hooks` turns the hook on): the staged files formatted, linted and type
@@ -335,7 +337,7 @@ export default defineConfig(({ mode }) => {
         "test:android": task("node tasks/android.ts --test"),
         // A video of each phone flow (or the one named after it), in .dev/videos/ (tasks/record.ts).
         record: task("node tasks/record.ts"),
-        // What CI runs (.github/workflows/check.yml), and the same here: the static check, the router's tests, the
+        // What CI runs (.github/workflows/check.yml), and the same here: the static check, the routes' tests, the
         // production build, and the browser's flows.
         ci: task("vp check", "vp test run", "vp build", "vp run test:browser"),
         // Everything, before a pull request: what CI runs, then the phone apps' flows, which only a Mac runs. One

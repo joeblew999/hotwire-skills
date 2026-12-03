@@ -1,35 +1,50 @@
 # Pages
 
-A page is a GET route in the router that renders HTML. The router is one [Hono](https://hono.dev) app,
-[`src/app.tsx`](../example/src/app.tsx):
+A page is a file in `routes/`, Void's file routes: the file's path is the address, and the file exports a handler for
+each method it answers. [`routes/about.tsx`](../example/routes/about.tsx) answers `GET /about`:
 
 ```tsx
-app.get("/about", (c) =>
+export const GET = defineHandler((c) =>
   c.html(
     <Layout c={c} title="About">
-      <About />
+      <About theme={chosenTheme(c)} />
     </Layout>,
   ),
 );
 ```
 
-`<About />` is a component in `src/views/`. It is [Hono JSX](https://hono.dev/docs/guides/jsx): it looks like
+| File | Answers |
+|---|---|
+| `routes/index.tsx` | `/` |
+| `routes/messages/new.tsx` | `/messages/new` |
+| `routes/messages/index.tsx` | `/messages` (its `POST`: [Forms](forms.md)) |
+| `routes/account/passkeys/[id]/edit.tsx` | `/account/passkeys/…/edit`, the id from `c.req.param("id")` |
+
+`defineHandler` is Void's, and `c` is [Hono](https://hono.dev)'s context. A page's own HTML is in its file, under the
+handler (`About`); what several pages use is a component in [`src/components/`](../example/src/components), and
+their other code is in `src/`. So a folder in `routes/` is a part of the app, and taking one out takes its addresses
+out. Void's [routing guide](https://void.cloud/guide/server-routing) has the rest: catch-alls, folders that group
+files without changing the address, middleware for one route.
+
+The components are [Hono JSX](https://hono.dev/docs/guides/jsx): it looks like
 React, but it renders to an HTML string on the server and never runs in the browser. So write `class` (not
 `className`), plain attributes such as `data-controller`, and custom elements such as `<turbo-frame>`. A list
 needs no `key`.
 
-Route parameters, queries and headers come from Hono's context: `c.req.param("id")`, `c.req.query("q")`,
-`c.req.header("Turbo-Frame")`. A GET never changes anything, because Turbo prefetches links when the pointer
-hovers over them.
+Queries and headers come from Hono's context too: `c.req.query("q")`, `c.req.header("Turbo-Frame")`. A GET never
+changes anything, because Turbo prefetches links when the pointer hovers over them.
 
 ## The layout
 
-[`src/views/layout.tsx`](../example/src/views/layout.tsx) renders the document around every page. It does
+[`src/components/layout.tsx`](../example/src/components/layout.tsx) renders the document around every page. It does
 three things that Turbo depends on:
 
-- It puts the browser bundle's tags (`tags.css`, `tags.preloads`, `tags.body`, which Void passes in) in
-  `<head>`, marked `data-turbo-track="reload"`. Turbo keeps `<head>` between pages, and reloads fully when a
-  tracked tag changes, which is what happens when you deploy a new version.
+- It puts the browser bundle's tags in `<head>` (`BundleTags`, [`src/bundle.tsx`](../example/src/bundle.tsx)),
+  marked `data-turbo-track="reload"`. Turbo keeps `<head>` between pages, and reloads fully when a tracked tag
+  changes, which is what happens when you deploy a new version. On a dev server the tags are Vite's client and
+  `src/main.client.ts` as it is; built, they are what
+  [Vite's manifest](https://vite.dev/guide/backend-integration) lists for it: its script, its CSS, and the chunks it
+  imports.
 - It sets `<meta name="turbo-refresh-method" content="morph">` and `<meta name="turbo-refresh-scroll"
   content="preserve">`, so that reloading the same page changes only what changed and keeps the scroll
   position (see [Live updates](live-updates.md)).
@@ -37,7 +52,7 @@ three things that Turbo depends on:
 
 ## Navigation
 
-The top-level pages are one list, in [`src/views/nav.tsx`](../example/src/views/nav.tsx), drawn three ways:
+The top-level pages are one list, in [`src/components/nav.tsx`](../example/src/components/nav.tsx), drawn three ways:
 
 | Where | What shows them | Made of |
 |---|---|---|
@@ -53,19 +68,17 @@ in `pages` and a tab in each app.
 daisyUI has more for navigation, all plain HTML that Turbo needs nothing for: `breadcrumbs`, `tabs` (with a Turbo
 Frame, the tab's content loads without the rest of the page), `pagination`, and `drawer` for a side menu.
 
-## Which requests reach the router
-
-Void answers some requests itself, before your router sees them:
+## Which file answers a request
 
 | Request | Answered by |
 |---|---|
-| A path that has a file in `routes/` | That file. Use it for JSON, downloads, webhooks, and the live stream |
+| A path that has a file in `routes/` | That file's handler for the method: a page, a form, a frame, JSON, a download, a webhook, the live stream |
 | A path that has a file in `public/` | The file, as it is |
-| A path under `/api`, or whose last part has a dot (`/report.csv`) | Static files only, so make a download a file in `routes/` |
-| Anything else, with any method | Your router, through `src/main.ssr.tsx` |
+| Any other path under `/api`, or whose last part has a dot (`/report.csv`) | Void, with a plain `404` |
+| Any other path | [`src/main.ssr.tsx`](../example/src/main.ssr.tsx), Void's own renderer: the "not found" page, with `404` |
 
-Do not render pages from `routes/`. A route there does not get the bundle's tags, so its page would have no
-CSS and no Turbo.
+Void gives the bundle's tags to that renderer alone, which is why the layout makes its own. `src/main.ssr.tsx` and
+`src/main.client.ts` go together: with both, Void builds the browser's bundle.
 
 ## Turbo Drive
 

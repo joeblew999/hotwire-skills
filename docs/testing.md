@@ -4,8 +4,8 @@
 vp test
 ```
 
-runs [`src/app.test.tsx`](../example/src/app.test.tsx) with Vitest, which is part of Vite+. The tests ask the app's
-own router what the server owes Turbo and the phone apps:
+runs [`src/routes.test.tsx`](../example/src/routes.test.tsx) with Vitest, which is part of Vite+. The tests ask the
+app's routes what the server owes Turbo and the phone apps:
 
 - Pages render the document, with the bundle's tags tracked in `<head>`, and leave out the navbar in the apps.
 - The inline form answers with `text/vnd.turbo-stream.html`, puts the message first, replaces the form, and
@@ -17,8 +17,9 @@ own router what the server owes Turbo and the phone apps:
 
 ## How the tests work
 
-They call the router directly, `app.request(path, init, env)`, with no server running. The `env` carries
-the bundle's tags, as `src/main.ssr.tsx` would pass them. Tests run in Node, not in a Worker, so the Cloudflare
+No server runs. The test file loads every file in `routes/` and serves each on the address its path gives it, as
+Void does (`index` is its folder, `[id]` a parameter), with `src/main.ssr.tsx` for every other address: a test asks
+with `app.request(path, init)`. Tests run in Node, not in a Worker, so the Cloudflare
 bindings are replaced with fakes ([Void's testing guide](https://void.cloud/guide/testing)):
 
 ```ts

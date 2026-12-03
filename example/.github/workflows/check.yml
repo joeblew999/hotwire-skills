@@ -26,7 +26,7 @@ jobs:
       # it in Chromium's store (NSS, which certutil makes) and Java's.
       - run: sudo apt-get install -y libnss3-tools
       - run: vp run setup:certs
-      # The static check, the router's tests, the production build, the browser's flows (vite.config.ts).
+      # The static check, the routes' tests, the production build, the browser's flows (vite.config.ts).
       - run: vp run ci
       # The flows' screenshots and logs, to see what the browser showed.
       - uses: actions/upload-artifact@v7

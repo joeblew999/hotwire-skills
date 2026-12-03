@@ -57,28 +57,36 @@ The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, whi
 ## What is where
 
 ```
-src/
-  main.ssr.tsx         every request Void does not answer itself comes here
-  app.tsx              the router: every page, form and frame
-  account.tsx          the sign-in and account routes, a router of their own that app.tsx mounts
-  views/               HTML, as Hono JSX components
+routes/                one file for each address: its path is the address, and it exports GET, POST…
+  index.tsx              /                the messages
+  messages/              /messages        the form's POST; new.tsx, the form on its own page
+  stats.tsx              /stats           a frame's own page
+  about.tsx, theme.ts    /about, /theme   a plain page, and the form that sets its appearance
+  login.tsx, account/    signing in, the account and its passkeys
+  *_historical_location.ts   where a form's answer sends the phone apps
+  live.ts                the live stream's endpoint
+  .well-known/           the files that tie the domain to the phone apps, for their passkeys
+src/                   what the routes share, and the browser's code
+  components/          HTML that several pages use, as Hono JSX: the layout, the navigation, a message, the account
   turbo.tsx            what Turbo needs from the server, written once
+  bundle.tsx           the browser bundle's tags, for the layout's <head>
+  main.ssr.tsx         Void's renderer, for an address no route answers: the "not found" page
   main.client.ts       the browser's bundle: Turbo, Stimulus, the CSS
   app.css              Tailwind CSS and daisyUI
   controllers/         Stimulus controllers, one file each; index.ts registers them, and joemasilotti/bridge-components'
+  cookies.ts, notice.ts  the app's cookies, and the notice a form leaves for the next page
   theme.ts             the appearance chosen on the About page, from its cookie
   live.ts              the live stream that broadcasts go through
   live-stream-source.ts  the element that hands broadcasts to Turbo
   messages.ts          the example's data: messages, rows in D1
+  sign-in.ts, passkeys.tsx  what the sign-in forms, and the passkeys' routes, share
   email.ts             the email the app sends (the sign-in code), with Void's email
   auth-client.ts       Better Auth in the browser, for passkeys
-  app.test.tsx         the server tests
+  routes.test.tsx      the server tests
 tests/                 the browser tests: Maestro flows, in Chromium
 native/                the iOS and Android apps and their Maestro flows
 tasks/                 the code of the tasks in vite.config.ts (vp run), in TypeScript
 mise.toml              the tools (Node, Vite+, mkcert, Java, XcodeGen, Maestro, Android's), and nothing else
-routes/live.ts         the live stream's endpoint
-routes/.well-known/    the files that tie the domain to the phone apps, for their passkeys
 auth.ts                sign-in: Better Auth's email codes and passkeys (Signing in)
 env.ts                 the environment variables the app reads
 middleware/            what runs before every request: the D1 bookmark cookie
@@ -91,31 +99,23 @@ AGENTS.md              the rules an AI agent works by in the app: its commands, 
 .github/workflows/     CI: check.yml runs `vp run ci` on every pull request
 ```
 
+The folders are Void's own ([its project structure](https://void.cloud/reference/structure)): `routes/`,
+`middleware/`, `db/` and `public/` mean what they mean in any Void app, and `src/` is yours.
+
 ## How a request goes through the app
 
-1. Void looks for a file in `routes/` for the path (`routes/live.ts` answers `/live`), then for a file in
-   `public/` (`public/favicon.svg` answers `/favicon.svg`).
-2. Everything else, whatever its method (GET, POST or any other), goes to `src/main.ssr.tsx`. That file hands
-   the request to the router in `src/app.tsx`, along with the HTML tags for the browser's bundle and Void's auth
-   state (Better Auth, and who is signed in), which `void/auth`'s `getAuth(c)` and `c.get("user")` read there:
+1. Void looks for a file in `routes/` for the path: `routes/about.tsx` answers `/about`, and
+   `routes/messages/index.tsx` answers `/messages`. It calls the handler the file exports for the request's method,
+   `GET` or `POST`.
+2. The handler renders a page, answers a form, or answers a frame, always with HTML. Who is signed in comes from
+   `void/auth`: `getUser()`, `requireAuth(c)`, and `getAuth(c)` for Better Auth itself.
+3. A path with no route gets the file of its name in `public/` (`public/favicon.svg` answers `/favicon.svg`). One
+   with neither goes to `src/main.ssr.tsx`, Void's own renderer, which answers "not found":
 
    ```tsx
-   export default defineRender((c, tags) =>
-     app.fetch(
-       c.req.raw,
-       {
-         ...c.env,
-         tags,
-         __voidAuth: c.get("__voidAuth"),
-         user: c.get("user") ?? null,
-         session: c.get("session") ?? null,
-       },
-       c.executionCtx,
-     ),
-   );
+   export default defineRender((c) => notFound(c));
    ```
 
-3. The router renders a page, answers a form, or answers a frame, always with HTML.
 4. In the browser, Turbo takes over links and forms. It fetches the next page and swaps the body instead of
    reloading, applies stream answers, and loads frames.
 
@@ -127,5 +127,6 @@ Read [Pages](pages.md) next.
    `vp add -D tailwindcss @tailwindcss/vite daisyui @types/hotwired__turbo vite-plugin-stimulus-hmr`.
 2. In `vite.config.ts`, add `oxc: { jsx: { runtime: "automatic", importSource: "hono/jsx" } }` and the
    `tailwindcss()` and `stimulusHMR()` (from `vite-plugin-stimulus-hmr`) plugins. In `tsconfig.json`, set `"jsx": "react-jsx"` and `"jsxImportSource": "hono/jsx"`.
-3. Copy `src/main.ssr.tsx`, `src/main.client.ts`, `src/app.tsx`, `src/views/layout.tsx` and `src/turbo.tsx`
-   from the example. Void needs both `main.ssr` and `main.client`, or neither.
+3. Copy `src/main.ssr.tsx`, `src/main.client.ts`, `src/bundle.tsx`, `src/turbo.tsx` and `src/components/` from the
+   example, and write your pages in `routes/`. Void needs both `main.ssr` and `main.client`, or neither: with both
+   it builds the browser's bundle.

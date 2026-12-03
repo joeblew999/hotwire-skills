@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import type { CloudEnv, TypedHandler } from "void";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-// What the server owes Turbo and the phone apps, asked of the app's own router. Tests run in Node
+// What the server owes Turbo and the phone apps, asked of the app's routes (routes/). Tests run in Node
 // (Void's testing guide): D1, the live stream and Better Auth are replaced by in-memory fakes, with just the
-// queries src/messages.ts makes, a D1 bookmark that each write moves on, and the auth calls src/app.tsx makes.
+// queries src/messages.ts makes, a D1 bookmark that each write moves on, and the auth calls the routes make.
 
 type Row = { id: string; body: string; at: number };
 
@@ -42,7 +42,7 @@ vi.mock("void/db", () => ({
   getBookmark: () => `bookmark-${state.rows.length}`,
 }));
 
-// Better Auth as src/app.tsx calls it: the code through its routes under /api/auth, where its rate limit is
+// Better Auth as the routes call it: the code through its routes under /api/auth, where its rate limit is
 // (`state.limited` answers as the limit does), and the rest through its API. Its routes take JSON only. The right code
 // is 123456 and sets the session cookie; a wrong one fails with Better Auth's message.
 vi.mock("void/auth", () => {
@@ -117,41 +117,67 @@ vi.mock("void/live", () => ({
   }),
 }));
 
-const { app } = await import("./app.tsx");
-// Void's own routes (routes/), which answer before the app: a module's GET, with Void's context, on the path Void
-// gives it. A handler answers with a Response, or with data that Void sends as JSON.
+// The app as Void serves it: each file in routes/ on the address its path gives it (index is its folder, [id] a
+// parameter), a handler's answer sent on as Void sends it, and Void's renderer (src/main.ssr.tsx) for every other
+// address. The files are loaded here, after the fakes above are in place.
 const isResponse = (value: unknown): value is Response =>
   typeof value === "object" && value !== null && "status" in value && "headers" in value;
-async function voidRoute(path: string, handler: TypedHandler): Promise<Response> {
-  const routes = new Hono<CloudEnv>().get(path, async (c) => {
-    const answer = await handler(c);
-    return isResponse(answer) ? answer : Response.json(answer);
-  });
-  return routes.request(path);
+function address(file: string): string {
+  const segments = file
+    .slice("../routes/".length)
+    .replace(/\.tsx?$/, "")
+    .split("/");
+  if (segments.some((segment) => /^[_(]|^\[\.\.\./.test(segment))) {
+    throw new Error(`${file}: a kind of route file this test's app does not serve yet.`);
+  }
+  if (segments.at(-1) === "index") {
+    segments.pop();
+  }
+  return `/${segments.map((segment) => segment.replace(/^\[(.+)\]$/, ":$1")).join("/")}`;
 }
-const wellKnown = {
-  aasa: (await import("../routes/.well-known/apple-app-site-association.ts")).GET,
-  assetlinks: (await import("../routes/.well-known/assetlinks.json.ts")).GET,
-};
+const app = new Hono<CloudEnv>();
+const files = import.meta.glob<Record<string, TypedHandler | undefined>>(
+  "../routes/**/*.{ts,tsx}",
+  {
+    exhaustive: true,
+  },
+);
+// A fixed segment before a parameter, as Void orders them.
+const order = (file: string) => file.replaceAll("[", "~");
+for (const file of Object.keys(files).sort((a, b) => (order(a) < order(b) ? -1 : 1))) {
+  const module = await files[file]();
+  for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+    const handler = module[method];
+    if (handler) {
+      app.on(method, address(file), async (c) => {
+        const answer = await handler(c);
+        if (isResponse(answer)) {
+          return answer;
+        }
+        if (typeof answer === "string") {
+          return c.html(answer);
+        }
+        return answer === null || answer === undefined ? c.body(null, 204) : c.json(answer);
+      });
+    }
+  }
+}
+const render = (await import("./main.ssr.tsx")).default;
+app.notFound((c) => render(c, { css: "", preloads: "", body: "" }));
 
-const env = { tags: { css: "<link rel=stylesheet href=/app.css>", preloads: "", body: "" } };
 const TURBO_STREAM = "text/vnd.turbo-stream.html";
 const NATIVE = "Mozilla/5.0 Hotwire Native iOS; Turbo Native iOS; bridge-components: [button];";
 
 function post(fields: Record<string, string>, headers: Record<string, string> = {}) {
-  return app.request(
-    "/messages",
-    { method: "POST", body: new URLSearchParams(fields), headers },
-    env,
-  );
+  return app.request("/messages", { method: "POST", body: new URLSearchParams(fields), headers });
 }
 
 function form(path: string, fields: Record<string, string>, headers: Record<string, string> = {}) {
-  return app.request(path, { method: "POST", body: new URLSearchParams(fields), headers }, env);
+  return app.request(path, { method: "POST", body: new URLSearchParams(fields), headers });
 }
 
 async function page(path: string, headers: Record<string, string> = {}) {
-  return (await app.request(path, { headers }, env)).text();
+  return (await app.request(path, { headers })).text();
 }
 
 beforeEach(() => {
@@ -167,48 +193,93 @@ beforeEach(() => {
 
 describe("pages", () => {
   it("renders the document with the bundle's tags in <head>, tracked", async () => {
-    const response = await app.request("/", {}, env);
+    const response = await app.request("/");
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain('<link data-turbo-track="reload" rel=stylesheet href=/app.css></head>');
-    expect(html).toContain('<meta name="turbo-refresh-method" content="morph"/>');
+    // On a dev server, and here: Vite's client and the entry as it is.
+    const [head] = html.split("</head>");
+    expect(head).toContain(
+      '<script type="module" src="/@vite/client" data-turbo-track="reload"></script>' +
+        '<script type="module" src="/src/main.client.ts" data-turbo-track="reload"></script>',
+    );
+    expect(head).toContain('<meta name="turbo-refresh-method" content="morph"/>');
+  });
+
+  it("loads the built bundle from Vite's manifest: its CSS, the chunks it imports, and its script", async () => {
+    const manifest = {
+      "src/main.client.ts": {
+        file: "assets/main.client-1.js",
+        css: ["assets/main-1.css"],
+        imports: ["_turbo-1.js"],
+      },
+      "_turbo-1.js": { file: "assets/turbo-1.js", css: ["assets/turbo-1.css"] },
+      "src/other.ts": { file: "assets/other-1.js" },
+    };
+    const asked: Array<string> = [];
+    const ASSETS = {
+      fetch: async (request: Request) => {
+        asked.push(new URL(request.url).pathname);
+        return Response.json(manifest);
+      },
+    };
+    vi.stubEnv("DEV", false);
+    try {
+      const [head] = (await (await app.request("/", {}, { ASSETS })).text()).split("</head>");
+      expect(head).toContain(
+        '<link rel="stylesheet" href="/assets/main-1.css" data-turbo-track="reload"/>',
+      );
+      expect(head).toContain(
+        '<link rel="stylesheet" href="/assets/turbo-1.css" data-turbo-track="reload"/>',
+      );
+      expect(head).toContain(
+        '<link rel="modulepreload" href="/assets/turbo-1.js" data-turbo-track="reload"/>',
+      );
+      expect(head).toContain(
+        '<script type="module" src="/assets/main.client-1.js" data-turbo-track="reload"></script>',
+      );
+      expect(head).not.toContain("other-1.js");
+      expect(head).not.toContain("/@vite/client");
+      // Read once: the next page asks for no manifest.
+      await app.request("/about", {}, { ASSETS });
+      expect(asked).toEqual(["/.vite/manifest.json"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("says in its footer where it was served from and at which D1 bookmark", async () => {
     await post({ body: "one" }, { Accept: TURBO_STREAM });
-    const html = await (await app.request("/", {}, env)).text();
+    const html = await (await app.request("/")).text();
     expect(html).toContain('<footer id="edge"');
     expect(html).toMatch(/<span class="badge badge-ghost badge-sm">local<\/span>/);
     expect(html).toContain("<code>bookmark-1</code>");
   });
 
   it("follows the messages topic and lazy-loads the stats frame", async () => {
-    const html = await (await app.request("/", {}, env)).text();
+    const html = await (await app.request("/")).text();
     expect(html).toContain('<turbo-live-stream-source topic="messages">');
     expect(html).toContain('<turbo-frame id="stats" src="/stats" loading="lazy">');
   });
 
   it("leaves out the web navbar in the phone apps", async () => {
-    const web = await (await app.request("/", {}, env)).text();
-    const native = await (
-      await app.request("/", { headers: { "User-Agent": NATIVE } }, env)
-    ).text();
+    const web = await (await app.request("/")).text();
+    const native = await (await app.request("/", { headers: { "User-Agent": NATIVE } })).text();
     expect(web).toContain("<nav");
     expect(native).not.toContain("<nav");
   });
 
   it("marks the page it is on in the navbar and the dock", async () => {
-    const about = await (await app.request("/about", {}, env)).text();
+    const about = await (await app.request("/about")).text();
     // Twice: the navbar's link and the dock's. The messages' links are not marked.
     expect(about.match(/<a href="\/about"[^>]*aria-current="page"/g)).toHaveLength(2);
     expect(about).not.toMatch(/<a href="\/"[^>]*aria-current/);
-    const form = await (await app.request("/messages/new", {}, env)).text();
+    const form = await (await app.request("/messages/new")).text();
     expect(form.match(/<a href="\/"[^>]*aria-current="page"/g)).toHaveLength(2);
   });
 
   it("answers an unknown path with 404 in the layout", async () => {
-    const response = await app.request("/nope", {}, env);
+    const response = await app.request("/nope");
     expect(response.status).toBe(404);
     expect(await response.text()).toContain("That page does not exist.");
   });
@@ -277,7 +348,7 @@ describe("the form on its own page (redirects)", () => {
 
   it("answers the historical locations with HTML, which Turbo needs to follow the redirect", async () => {
     for (const action of ["recede", "resume", "refresh"]) {
-      const response = await app.request(`/${action}_historical_location`, {}, env);
+      const response = await app.request(`/${action}_historical_location`);
       expect(response.status).toBe(200);
       expect(response.headers.get("Content-Type")).toContain("text/html");
       expect(await response.text()).not.toBe("");
@@ -288,7 +359,7 @@ describe("the form on its own page (redirects)", () => {
 describe("the stats frame", () => {
   it("answers a frame request with the frame alone", async () => {
     await post({ body: "one" }, { Accept: TURBO_STREAM });
-    const response = await app.request("/stats", { headers: { "Turbo-Frame": "stats" } }, env);
+    const response = await app.request("/stats", { headers: { "Turbo-Frame": "stats" } });
     const html = await response.text();
     expect(html).toMatch(/^<turbo-frame id="stats">/);
     expect(html).not.toContain("<html");
@@ -296,7 +367,7 @@ describe("the stats frame", () => {
   });
 
   it("answers a plain visit with the whole page around the frame", async () => {
-    const html = await (await app.request("/stats", {}, env)).text();
+    const html = await (await app.request("/stats")).text();
     expect(html).toContain("<!doctype html>");
     expect(html).toContain('<turbo-frame id="stats">');
   });
@@ -304,7 +375,7 @@ describe("the stats frame", () => {
 
 describe("signing in with an email code", () => {
   it("offers a passkey and the email form to a signed-out visitor", async () => {
-    const html = await (await app.request("/account", {}, env)).text();
+    const html = await (await app.request("/account")).text();
     expect(html).toContain('id="auth_panel"');
     expect(html).toContain('data-controller="bridge--passkey"');
     // Passkey autofill: the browser offers saved passkeys in the email field.
@@ -313,18 +384,18 @@ describe("signing in with an email code", () => {
   });
 
   it("has a sign-in page of its own, which sends the apps back to refresh the screen under its modal", async () => {
-    const browser = await (await app.request("/login", {}, env)).text();
+    const browser = await (await app.request("/login")).text();
     expect(browser).toContain('<input type="hidden" name="standalone" value="1"/>');
     expect(browser).toContain('<input type="hidden" name="redirect" value="/"/>');
     const native = await (
-      await app.request("/login", { headers: { "User-Agent": NATIVE } }, env)
+      await app.request("/login", { headers: { "User-Agent": NATIVE } })
     ).text();
     expect(native).toContain('value="/refresh_historical_location"');
   });
 
   it("sends a signed-in visitor from the sign-in page to the account", async () => {
     state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
-    const response = await app.request("/login", {}, env);
+    const response = await app.request("/login");
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe("/account");
   });
@@ -418,7 +489,7 @@ describe("the account's passkeys", () => {
   });
 
   it("lists them, and follows the user's own topic for changes from other devices", async () => {
-    const html = await (await app.request("/account", {}, env)).text();
+    const html = await (await app.request("/account")).text();
     expect(html).toContain("Signed in as <strong>ada@example.com</strong>");
     expect(html).toContain('<turbo-live-stream-source topic="user:u1">');
     expect(html).toContain('<li id="passkey_pk1"');
@@ -453,28 +524,26 @@ describe("the account's passkeys", () => {
 
   it("answers the list's frame with the frame alone, and a plain visit with the account page", async () => {
     const frame = await (
-      await app.request("/account/passkeys", { headers: { "Turbo-Frame": "passkeys" } }, env)
+      await app.request("/account/passkeys", { headers: { "Turbo-Frame": "passkeys" } })
     ).text();
     expect(frame).toMatch(/^<turbo-frame id="passkeys">/);
     expect(frame).toContain('<li id="passkey_pk1"');
-    const page = await (await app.request("/account/passkeys", {}, env)).text();
+    const page = await (await app.request("/account/passkeys")).text();
     expect(page).toContain("<!doctype html>");
     expect(page).toContain('<turbo-frame id="passkeys">');
   });
 
   it("answers the rename frame with its form alone, a plain visit with the page, and an unknown one with 404", async () => {
     const frame = await (
-      await app.request(
-        "/account/passkeys/pk1/edit",
-        { headers: { "Turbo-Frame": "passkey_pk1_frame" } },
-        env,
-      )
+      await app.request("/account/passkeys/pk1/edit", {
+        headers: { "Turbo-Frame": "passkey_pk1_frame" },
+      })
     ).text();
     expect(frame).toMatch(/^<turbo-frame id="passkey_pk1_frame"/);
     expect(frame).toContain('value="Laptop"');
-    const page = await (await app.request("/account/passkeys/pk1/edit", {}, env)).text();
+    const page = await (await app.request("/account/passkeys/pk1/edit")).text();
     expect(page).toContain("<!doctype html>");
-    const unknown = await app.request("/account/passkeys/nope/edit", {}, env);
+    const unknown = await app.request("/account/passkeys/nope/edit");
     expect(unknown.status).toBe(404);
   });
 
@@ -573,14 +642,12 @@ describe("the notice after sending", () => {
 
   it("shows once, on the next page, and not to a prefetch", async () => {
     const cookie = { Cookie: "notice=Message%20sent." };
-    const prefetched = await app.request(
-      "/",
-      { headers: { ...cookie, "X-Sec-Purpose": "prefetch" } },
-      env,
-    );
+    const prefetched = await app.request("/", {
+      headers: { ...cookie, "X-Sec-Purpose": "prefetch" },
+    });
     expect(await prefetched.text()).not.toContain("bridge--notice");
     expect(prefetched.headers.get("Set-Cookie") ?? "").not.toContain("notice=");
-    const response = await app.request("/", { headers: cookie }, env);
+    const response = await app.request("/", { headers: cookie });
     expect(await response.text()).toContain('data-bridge-message="Message sent."');
     expect(response.headers.get("Set-Cookie")).toMatch(/^notice=; Max-Age=0; Path=\//);
     expect(await page("/")).not.toContain('data-bridge-message="Message sent."');
@@ -589,7 +656,7 @@ describe("the notice after sending", () => {
 
 describe("the appearance", () => {
   it("follows the device until one is chosen, here and in the apps", async () => {
-    const html = await (await app.request("/about", {}, env)).text();
+    const html = await (await app.request("/about")).text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain(
       '<meta data-controller="bridge--theme" data-bridge--theme-theme-value=""/>',
@@ -607,9 +674,7 @@ describe("the appearance", () => {
     expect(response.headers.get("Set-Cookie")).toMatch(
       /^theme=dark; Max-Age=34560000; Path=\/; HttpOnly/,
     );
-    const html = await (
-      await app.request("/about", { headers: { Cookie: "theme=dark" } }, env)
-    ).text();
+    const html = await (await app.request("/about", { headers: { Cookie: "theme=dark" } })).text();
     expect(html).toContain('<html lang="en" data-theme="dark">');
     expect(html).toContain('data-bridge--theme-theme-value="dark"');
     expect(html).toContain("Dark, chosen here.");
@@ -618,14 +683,14 @@ describe("the appearance", () => {
   it("goes back to the device's for anything but light or dark, and ignores a cookie it did not set", async () => {
     const response = await form("/theme", { theme: "" });
     expect(response.headers.get("Set-Cookie")).toMatch(/^theme=; Max-Age=0; Path=\//);
-    const html = await (await app.request("/", { headers: { Cookie: "theme=neon" } }, env)).text();
+    const html = await (await app.request("/", { headers: { Cookie: "theme=neon" } })).text();
     expect(html).toContain('<html lang="en">');
   });
 });
 
 describe("the files that tie the domain to the phone apps", () => {
   it("lists the iOS app, with its team, for passkeys", async () => {
-    const response = await voidRoute("/.well-known/apple-app-site-association", wellKnown.aasa);
+    const response = await app.request("/.well-known/apple-app-site-association");
     expect(response.headers.get("Content-Type")).toContain("application/json");
     expect(await response.json()).toEqual({
       webcredentials: { apps: ["TEAM123456.dev.hotwireskills.example"] },
@@ -633,10 +698,10 @@ describe("the files that tie the domain to the phone apps", () => {
   });
 
   it("lists the Android app with its signing certificate, when there is one", async () => {
-    const none = await voidRoute("/.well-known/assetlinks.json", wellKnown.assetlinks);
+    const none = await app.request("/.well-known/assetlinks.json");
     expect(await none.json()).toEqual(assetLinks([]));
     state.env.ANDROID_SHA256_FINGERPRINT = "AB:CD";
-    const set = await voidRoute("/.well-known/assetlinks.json", wellKnown.assetlinks);
+    const set = await app.request("/.well-known/assetlinks.json");
     expect(await set.json()).toEqual(assetLinks(["AB:CD"]));
   });
 });

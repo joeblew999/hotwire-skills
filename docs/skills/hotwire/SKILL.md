@@ -17,7 +17,7 @@ read `${CLAUDE_PLUGIN_ROOT}/<page>` before changing that part.
 | Part | Page |
 |---|---|
 | Creating an app, the commands, what is where, how a request goes through it | `getting-started.md` |
-| The router, the layout, Hono JSX, which requests reach the router | `pages.md` |
+| A file in `routes/` for each address, the layout, Hono JSX, which file answers a request | `pages.md` |
 | Forms: 303, 422, Turbo Stream answers, notices | `forms.md` |
 | Frames | `frames.md` |
 | Broadcasts (`void/live`, `<turbo-live-stream-source>`, refresh) | `live-updates.md` |
@@ -48,26 +48,25 @@ its commands and what a change must keep in step. Follow that file in the app. R
 
 | File | What it is |
 |---|---|
-| `src/main.ssr.tsx` | `defineRender`: hands every request that no file in `routes/` or `public/` answers, whatever its method, to the router, with the bundle's tags and Void's auth state |
-| `src/app.tsx` | The Hono router: every page, form and frame |
-| `src/account.tsx` | The sign-in and account routes, a router of their own that `app.tsx` mounts |
-| `src/views/*.tsx` | Hono JSX: renders to HTML on the server, never runs in the browser. `class`, custom elements, no keys |
-| `src/views/layout.tsx` | The document. The bundle's tags go in `<head>` with `data-turbo-track="reload"`, plus the Turbo meta tags |
+| `routes/` | Void's file routes, one file for each address: every page, form and frame, the live endpoint, JSON, downloads, webhooks. The path is the address (`index` is its folder, `[id]` a parameter), and the file exports `GET`, `POST`… made with `defineHandler`. A page's own HTML is in its file |
+| `src/components/*.tsx` | What several pages use, as Hono JSX: renders to HTML on the server, never runs in the browser. `class`, custom elements, no keys |
+| `src/components/layout.tsx`, `src/bundle.tsx` | The document, and the bundle's tags for its `<head>`, each with `data-turbo-track="reload"` (Vite's client and the entry on a dev server; built, what Vite's manifest lists), plus the Turbo meta tags |
+| `src/main.ssr.tsx` | `defineRender`, Void's renderer for a path that no file in `routes/` or `public/` answers: the "not found" page. With `src/main.client.ts` beside it, Void builds the browser's bundle |
 | `src/turbo.tsx` | `Stream`, `acceptsStream`, `streamResponse`, `broadcast`, `frameRequest`, `isNative`, `refreshOrRedirect` |
 | `src/main.client.ts`, `src/app.css` | The browser's bundle (Turbo, Stimulus, the live source element) and `@import "tailwindcss"; @plugin "daisyui";` |
 | `src/controllers/` | `name_controller.ts` registers as `name`, `bridge/x_controller.ts` as `bridge--x` |
 | `src/live.ts`, `routes/live.ts`, `src/live-stream-source.ts` | The `void/live` stream, its endpoint, and the element that hands broadcasts to Turbo |
-| `src/app.test.tsx` | Tests of the router, run with `vp test`, with `void/db`, `void/live` and `void/auth` mocked |
+| `src/routes.test.tsx` | Tests of the routes, each served on its file's address, run with `vp test`, with `void/db`, `void/live` and `void/auth` mocked |
 | `auth.ts`, `src/email.ts` | Better Auth's email codes and passkeys; the code sent with `void/email` |
 | `db/schema.ts`, `db/migrations/` | The tables, and the migrations `vp exec void db generate` writes from them. A dev server applies them to its own data when it starts; a deploy, to Cloudflare's |
 | `middleware/01.bookmark.ts` | The D1 bookmark in a cookie (Void's recipe), so a page never shows data older than the request before it saw |
-| `routes/` | Only what Void must own: the live endpoint, WebSocket rooms, JSON, downloads, webhooks. Never a page (no asset tags there) |
 | `public/configurations/{ios,android}_v1.json` | Hotwire Native path configurations |
 | `tests/`, `native/flows/` | Maestro flows: the browser's, and the phone apps' |
 | `vite.config.ts`, `tasks/` | Vite+ and Void's settings and the tasks (`vp run`); the tasks' code, in TypeScript |
 
-Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-Fetch-Dest` is neither
-`document` nor `empty` are only ever served as static files: never give a page such a path.
+Code that only routes use stays out of `routes/`, in `src/`: every file there is an address, but one whose name
+starts with `_`. A path with no route and no file gets the "not found" page, or a plain `404` when it is under `/api`
+or its last segment has a dot.
 
 ## Rules
 
@@ -100,12 +99,12 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 **Sign-in**
 
 - Sign-in is Void's auth and Void's email. `auth.ts` configures Better Auth (`void/auth`); its forms are Turbo forms
-  in `src/account.tsx`.
+  in `routes/account/` and `routes/login.tsx`. Who is signed in: `getUser()`, `requireAuth(c)`, `getAuth(c)`.
 - `void/email` is imported from `src/` (Void scans `src/`, `routes/` and `middleware/`, never the root `auth.ts`),
   which `auth.ts` loads inside the hook. The sender is `email.from` in `void.config.ts`.
 - On a dev server mail lands in Void's inbox (`/__void/inbox`), where the flows read the code (`tests/otp.js`): never
   a route that hands out codes. Codes are stored hashed.
-- The forms call Better Auth's own routes (`getAuth(c).handler` on `/api/auth/…`, `authRoute` in `src/account.tsx`),
+- The forms call Better Auth's own routes (`getAuth(c).handler` on `/api/auth/…`, `authRoute` in `src/sign-in.ts`),
   passing on the cookie it sets: only those routes are rate-limited, and `getAuth(c).api` skips the limit.
 - A form's redirect is a path read with `new URL` against the request and kept only on the same origin
   (`safeRedirect`).
@@ -115,7 +114,7 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 
 **Tests**
 
-- Every route has a test in `src/app.test.tsx`: its status, content type and body, for a browser and for the phone
+- Every route has a test in `src/routes.test.tsx`: its status, content type and body, for a browser and for the phone
   apps.
 - What the browser does has a Maestro flow in `tests/` (`url: ${APP_URL}`), as the phone apps' do in `native/flows/`,
   with a `takeScreenshot` where it checks.
@@ -138,9 +137,9 @@ Paths under `/api`, paths whose last segment has a dot, and requests whose `Sec-
 
 | To add | Write | Check |
 |---|---|---|
-| A page | `app.get(path, (c) => c.html(<Layout c={c} title="…">…</Layout>))`, with its view in `src/views/` | A test; `curl`; Drive keeps a `window` mark when you follow a link to it |
-| A top-level page | Its entry in `src/views/nav.tsx` (the navbar on wide screens, the dock on phones, the current one marked by the server), and a tab in both apps (`SceneDelegate.swift`, `MainActivity.kt`) | The navbar test in `src/app.test.tsx`; `native/flows/tabs.yaml` |
-| A form | `app.post`: `streamResponse(c, …)` when `acceptsStream(c)`, else `c.redirect(url, 303)`; `422` on errors | A test of each answer |
+| A page | `routes/<path>.tsx`: `export const GET = defineHandler((c) => c.html(<Layout c={c} title="…">…</Layout>))`, its HTML under the handler, what other pages use too in `src/components/` | A test; `curl`; Drive keeps a `window` mark when you follow a link to it |
+| A top-level page | Its entry in `src/components/nav.tsx` (the navbar on wide screens, the dock on phones, the current one marked by the server), and a tab in both apps (`SceneDelegate.swift`, `MainActivity.kt`) | The navbar test in `src/routes.test.tsx`; `native/flows/tabs.yaml` |
+| A form | `export const POST` in the file of its address: `streamResponse(c, …)` when `acceptsStream(c)`, else `c.redirect(url, 303)`; `422` on errors | A test of each answer |
 | A part that loads by itself | `<turbo-frame id src loading="lazy">`; its route answers the frame alone when `frameRequest(c) === id` | A test with the `Turbo-Frame` header |
 | Live updates | `<turbo-live-stream-source topic>` in the page, `broadcast(topic, <Stream …/>)` after the write, the topic allowed in `onSubscribe` | A web flow: another browser's post (`tests/send.js`) shows once (`tests/live-updates.yaml`) |
 | Browser behavior | `src/controllers/name_controller.ts` | Survives following a link and coming back |
@@ -160,7 +159,7 @@ In the app's directory, after `mise install` and `vp install` once. `getting-sta
 |---|---|
 | `vp dev` | The dev server, https://localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (5174) |
 | `vp run workspace` | The developer's: the dev server, the web app and both phone apps side by side. A server-code change morphs every open page; a saved controller is swapped in place |
-| `vp check`, `vp test`, `vp build` | Formatting, lint and types; the router's tests, in Node; the production build |
+| `vp check`, `vp test`, `vp build` | Formatting, lint and types; the routes' tests, in Node; the production build |
 | `vp run test:browser` | The flows in `tests/`, in Chromium, against a test server with data of its own |
 | `vp run flows:web`, `flows:ios`, `flows:android` | The flows against the running dev server, with no build |
 | `vp run ci` | What CI runs: check, test, build, test:browser |

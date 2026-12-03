@@ -41,7 +41,7 @@ https://native.hotwired.dev/reference/navigation
 
 ## Tabs
 
-The web app's top-level pages are in one list, [`src/views/nav.tsx`](../example/src/views/nav.tsx), which the navbar
+The web app's top-level pages are in one list, [`src/components/nav.tsx`](../example/src/components/nav.tsx), which the navbar
 and dock are drawn from ([Pages](pages.md)). The apps show the same pages as native tabs, each with a navigation
 stack of its own, so going back in one tab never leaves it:
 
@@ -93,7 +93,7 @@ native half: in a browser, or an app without it, the HTML works as it is. Where 
 Two are used through a controller of the example's own, in `src/controllers/bridge/`:
 
 - `notice_controller.ts` extends the library's toast controller, which shows when its element is clicked, to show as
-  soon as the page has it: the notice the server renders after a redirect (a cookie, `leaveNotice` in `src/app.tsx`),
+  soon as the page has it: the notice the server renders after a redirect (a cookie, `leaveNotice` in `src/notice.ts`),
   or streams with the inline form's answer.
 - `theme_controller.ts` stands in for the library's web half, which sends `""` for "the device's", which neither app
   reads: an app set dark stayed dark until it restarted. It sends `null`, which both read as the device's.
@@ -137,7 +137,7 @@ Then most changes need no restart:
 
 | You change | It shows |
 |---|---|
-| A page, a view, the router, a helper (server code) | In the browser and both apps, by itself: the dev server tells every open page, which refreshes with Turbo's morph (`hotwireRefresh` in `vite.config.ts`) |
+| A route, a component, a helper (server code) | In the browser and both apps, by itself: the dev server tells every open page, which refreshes with Turbo's morph (`hotwireRefresh` in `vite.config.ts`) |
 | CSS, a Stimulus controller (browser code) | In the browser and both apps, by itself, without a reload (Vite's hot updates; a controller is swapped in place by `vite-plugin-stimulus-hmr`) |
 | A path configuration | In both apps, by itself: the dev server opens them again, as they read it only when they start |
 | `vite.config.ts`, or the dev server stopped and started | In both apps, by itself: the dev server opens them again when it is back |
