@@ -83,7 +83,8 @@ On the web, [`src/controllers/index.ts`](../example/src/controllers/index.ts) re
 their names (`bridge--button`, …); the apps register its native halves with the app's own passkey:
 `Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self])` in `AppDelegate.swift`, and
 `*Bridgework.coreComponents` in `ExampleApplication.kt`. A component's controller loads only in an app that has its
-native half: in a browser, or an app without it, the HTML works as it is. Where the app draws the control natively,
+native half: in a browser, or an app without it, the HTML works as it is (the passkey controller, which works in a
+browser too, says otherwise: [Signing in](sign-in.md#passkeys)). Where the app draws the control natively,
 `src/app.css` hides the web one:
 
 ```css
@@ -163,7 +164,9 @@ address, and `vp run ios` only installs and opens it. `vp cache clean` empties t
 
 ### https
 
-The dev server is https (`https://localhost:5173`; the Android emulator reaches it at `https://10.0.2.2:5173`), with a
+The dev server is https, at one address for the browser and both apps (`https://hotwire.localhost:5173`): a name under
+`.localhost` is this Mac to a browser and to the iOS simulator, and `vp run android` sends the emulator's port to the
+Mac (`adb reverse`), so the name leads there too. It has a
 certificate from [mkcert](https://github.com/FiloSottile/mkcert)'s local CA, which `vite.config.ts` makes the first time
 `vp dev` or `vp preview` runs (`devHttps`), in `.dev/certs/`. The apps trust that CA by themselves: the iOS task adds
 it to the simulator (`xcrun simctl keychain … add-root-cert`), and Android debug builds carry it
@@ -241,10 +244,11 @@ When a flow fails, its screenshots and the screen's elements for each step are i
 ## Check, without the apps
 
 ```sh
-curl -A 'Hotwire Native iOS;' localhost:5173/          # no <nav> in the page
-curl -i -A 'Hotwire Native iOS;' -X POST --data-urlencode body=hi -d standalone=1 localhost:5173/messages
+app=https://hotwire.localhost:5173
+curl -A 'Hotwire Native iOS;' $app/                    # no <nav> in the page
+curl -i -A 'Hotwire Native iOS;' -X POST --data-urlencode body=hi -d standalone=1 $app/messages
                                                        # 303 to /refresh_historical_location
-curl localhost:5173/configurations/ios_v1.json
+curl $app/configurations/ios_v1.json
 ```
 
 `vp test` checks the first two ([Testing](testing.md)).

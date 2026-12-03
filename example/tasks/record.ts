@@ -5,7 +5,7 @@
 //   vp run record new-message      one flow
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { emulatorUrl, installAndroid } from "./android.ts";
+import { installAndroid } from "./android.ts";
 import { emulator, shutdownSimulator, simulator, stopEmulator } from "./devices.ts";
 import { installIos } from "./ios.ts";
 import {
@@ -56,7 +56,7 @@ try {
   }
   const serial = await emulator("test");
   try {
-    await installAndroid(serial, emulatorUrl(server.port));
+    await installAndroid(serial, server.url);
     await record("android", serial, server.url);
   } finally {
     await stopEmulator(serial);

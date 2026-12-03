@@ -46,4 +46,4 @@ targets:
         PRODUCT_NAME: HotwireExample
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
-        HOTWIRE_URL: https://localhost:5173
+        HOTWIRE_URL: https://hotwire.localhost:5173

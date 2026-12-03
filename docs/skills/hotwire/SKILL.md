@@ -38,7 +38,7 @@ file before writing the same part. Each library's own rules are in its skill: **
 
 ```sh
 npx degit joeblew999/hotwire-skills/example my-app
-cd my-app && mise install && vp install && vp dev     # https://localhost:5173
+cd my-app && mise install && vp install && vp dev     # https://hotwire.localhost:5173
 ```
 
 The copy is a whole project: the app, its tests, its CI (`.github/workflows/check.yml`), and `AGENTS.md`, which holds
@@ -165,7 +165,7 @@ In the app's directory, after `mise install` and `vp install` once. `getting-sta
 
 | Command | Does |
 |---|---|
-| `vp dev` | The dev server, https://localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (5174) |
+| `vp dev` | The dev server, https://hotwire.localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (https://agent.hotwire.localhost:5174) |
 | `vp run workspace` | The developer's: the dev server, the web app and both phone apps side by side. A server-code change morphs every open page; a saved controller is swapped in place |
 | `vp check`, `vp test`, `vp build` | Formatting, lint and types; the routes' tests, in Node; the production build |
 | `vp run test:browser` | The flows in `flows/`, in Chromium, against a test server with data of its own: those a change touched since their last pass. `test:ios` and `test:android` run the same flows in the apps, on a Mac |

@@ -52,8 +52,17 @@ export function devPortOf(name: string): number {
   }
   return name === "test" ? 4173 : 5173;
 }
-export const devPort = devPortOf(mode);
-export const devUrl = `https://localhost:${devPort}`;
+/** Each mode's own name for this Mac, under .localhost: browsers, this Mac and so the iOS simulator answer such a
+ * name with the machine itself, with no DNS record and no hosts file, and an Android emulator is given the port
+ * (devices.ts, reachMac). A name of its own gives each mode its own cookies and passkeys, which a port does not: to
+ * a browser, localhost is one site on every port. The browser and both phone apps open the same address. */
+export function devHostOf(name: string): string {
+  return name === "agent" || name === "test" ? `${name}.hotwire.localhost` : "hotwire.localhost";
+}
+export const devUrlOf = (name: string) => `https://${devHostOf(name)}:${devPortOf(name)}`;
+export const devUrl = devUrlOf(mode);
+/** The modes that have a server of their own: the certificate is for all their names (vite.config.ts). */
+export const modes = ["development", "agent", "test"];
 /** How to start this mode's dev server, and run one of its tasks, for messages. */
 export const startDev =
   mode === "development" ? "`vp run workspace`, or `vp dev`" : `\`vp dev --mode ${mode}\``;
@@ -154,7 +163,7 @@ export async function startTestServer(): Promise<{
   });
   await server.listen();
   const port = devPortOf("test");
-  const url = `https://localhost:${port}`;
+  const url = devUrlOf("test");
   await waitFor(url);
   console.log(`Serving the app in test mode at ${url}`);
   return {
@@ -344,7 +353,7 @@ export type FlowRun = {
 
 /** One flow against a mode's server, on that mode's device, while the server notes the files it answers with. */
 async function runFlow(platform: Platform, name: string, on: string): Promise<FlowRun> {
-  const url = `https://localhost:${devPortOf(on)}`;
+  const url = devUrlOf(on);
   if (!(await answers(url))) {
     throw new Error(`No server at ${url} for the flow ${name}.`);
   }

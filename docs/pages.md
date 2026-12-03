@@ -96,7 +96,7 @@ See the Turbo handbook: https://turbo.hotwired.dev/handbook/drive
 
 ## Check
 
-`curl localhost:5173/about` returns the page. In a browser, set `window.mark = 1` in the console, follow a
+`curl https://hotwire.localhost:5173/about` returns the page. In a browser, set `window.mark = 1` in the console, follow a
 link, and `window.mark` is still `1` afterwards: Turbo swapped the page instead of reloading it.
 `flows/navigation.yaml` checks that the links reach their pages, in a browser and as the tabs of both apps, and
 `vp test` that the navbar and dock mark the page they are on.

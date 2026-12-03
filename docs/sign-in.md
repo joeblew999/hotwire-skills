@@ -59,10 +59,13 @@ write the auth tables' schema, and under the tests `void/email`'s address checke
 
 In a browser, the passkey controller uses Better Auth's WebAuthn client ([`src/auth-client.ts`](../example/src/auth-client.ts)).
 The email field's `autocomplete="username webauthn"` lets the browser offer saved passkeys as you click into it.
-WebAuthn counts `localhost` as secure, so a passkey can be tried on a dev server, by hand: add one on the account
-page, sign out, and sign in with it, with the Mac's Touch ID or a phone.
+The dev server's name (`hotwire.localhost`) is a domain to WebAuthn, which an address made of numbers is not, so a
+passkey can be tried on a dev server, by hand: add one on the account page, sign out, and sign in with it, with the
+Mac's Touch ID or a phone.
 
-In the phone apps the same controller is a bridge component, `passkey`. Its web half fetches the options from Better
+In the phone apps the same controller is a bridge component, `passkey`. A bridge component's controller loads only
+in an app that has its native half; this one has work to do in a browser too, so it says
+`static get shouldLoad() { return true }`, and `this.enabled` tells it which half runs. Its web half fetches the options from Better
 Auth in the web view, where the session cookie is; the native half asks the system for the passkey
 (AuthenticationServices on iOS, Credential Manager on Android); the web half posts the answer back to Better Auth.
 
@@ -98,6 +101,7 @@ deployed domain, and until then they answer the passkey button with "Native pass
 
 | Symptom | Cause |
 |---|---|
+| "Sign in with Passkey" and "Add passkey" do nothing in a browser, and the console is empty | The controller is a bridge component, which loads only in an app with its native half: one with a browser half overrides `shouldLoad` |
 | The form says the code is on its way, and none comes | Better Auth sends in the background: read the server's log |
 | "neither SEND_EMAIL nor __VOID_PROXY is available", and no inbox printed when the dev server starts | Nothing Void scans imports `void/email`: keep it in `src/` |
 | "'from' is required" in the log | No `email.from` in `void.config.ts` |

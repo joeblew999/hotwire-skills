@@ -40,7 +40,7 @@ Reference: https://turbo.hotwired.dev/handbook/frames
 
 ## Check
 
-`curl -H 'Turbo-Frame: stats' localhost:5173/stats` returns one `<turbo-frame id="stats">` and nothing else.
+`curl -H 'Turbo-Frame: stats' https://hotwire.localhost:5173/stats` returns one `<turbo-frame id="stats">` and nothing else.
 
 ## When it does not work
 

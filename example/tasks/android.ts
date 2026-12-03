@@ -1,6 +1,6 @@
 // The Android app (native/android/). `vp run android`: built (`vp run build:android`, cached by Vite Task: only a
 // change to the app's files or its address builds it again), installed and opened on this mode's emulator, against
-// this mode's dev server (or HOTWIRE_URL), which the emulator reaches at 10.0.2.2. `vp run test:android`: the same on
+// this mode's dev server (or HOTWIRE_URL), at the same address as the browser. `vp run test:android`: the same on
 // the tests' emulator, against the test server, then the Maestro flows (flows/), or the one named. Each flow
 // is a task of its own (flow.ts): a flow whose last pass still stands is replayed, and when they all are, no server
 // or emulator is started.
@@ -10,7 +10,6 @@ import { emulator, launchOnEmulator, modeDevices, stopEmulator } from "./devices
 import {
   answers,
   devCa,
-  devPort,
   devUrl,
   fail,
   flowsKept,
@@ -26,9 +25,6 @@ import {
 const androidDir = join(nativeDir, "android");
 const apk = join(androidDir, "app/build/outputs/apk/debug/app-debug.apk");
 
-/** The emulator's address for this Mac's port. */
-export const emulatorUrl = (port: number) => `https://10.0.2.2:${port}`;
-
 /** Builds the app with its address (from Vite Task's cache when nothing changed) and installs it on that emulator.
  * Debug builds trust mkcert's CA, as a raw resource that network_security_config.xml names. */
 export async function installAndroid(serial: string, url: string): Promise<void> {
@@ -40,7 +36,7 @@ export async function installAndroid(serial: string, url: string): Promise<void>
 
 /** This mode's app: on its dev server (or HOTWIRE_URL), on its emulator. */
 export async function runAndroid(): Promise<void> {
-  const url = process.env.HOTWIRE_URL ?? emulatorUrl(devPort);
+  const url = process.env.HOTWIRE_URL ?? devUrl;
   const serial = await emulator(modeDevices);
   await installAndroid(serial, url);
   await launchOnEmulator(serial);
@@ -58,7 +54,7 @@ if (import.meta.main) {
     const serial = await emulator("test");
     let passed = false;
     try {
-      await installAndroid(serial, emulatorUrl(server.port));
+      await installAndroid(serial, server.url);
       passed = await runFlows("android", name, "test");
     } finally {
       await server.close();

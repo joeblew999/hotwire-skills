@@ -208,13 +208,14 @@ When it runs the app, it runs its own, in Vite's `agent` mode, with data of its 
 | | You | Claude | The test runs |
 |---|---|---|---|
 | Runs | `vp dev`, `vp run workspace` | `vp dev --mode agent`, and `--mode agent` after a task | `vp run test:*` |
-| Dev server | `https://localhost:5173` | `https://localhost:5174` | `https://localhost:4173` |
+| Dev server | `https://hotwire.localhost:5173` | `https://agent.hotwire.localhost:5174` | `https://test.hotwire.localhost:4173` |
 | Data (Void's `persistTo`) | `.void/` | `.void/agent` | `.void/test`, emptied each run |
 | Prebundled dependencies (Vite's `cacheDir`) | `node_modules/.vite` | `node_modules/.vite/agent` | `node_modules/.vite/test` |
 | Phone apps on | the workspace's simulator and emulator | the "Hotwire Test" simulator and `hotwire-test` emulator | the same |
 
 So you can both test and play at once: what Claude sends never shows in your messages, and its apps are on devices
-you don't watch. A dev server whose prebundled dependencies another mode's server rebuilt answers every request with
+you don't watch. Each has a name of its own, as a browser keeps cookies and passkeys by name, not by port: on
+`localhost` alone, signing in to one would sign you out of the others. A dev server whose prebundled dependencies another mode's server rebuilt answers every request with
 "The file does not exist at node_modules/.vite/deps…", which is why each mode has its own. Its commands are yours with `--mode agent`, such as `vp run flows:web --mode agent`, never a step
 of its own around them. Each port is strict, so a second dev server in the same mode fails rather than moving to
 the next port, where the apps would not find it. Void's local database commands (`vp exec void db studio`, `seed`,

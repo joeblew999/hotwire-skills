@@ -106,8 +106,8 @@ guide has a header recipe for API clients that need the newest.
 ## Check
 
 ```sh
-curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body=hi localhost:5173/messages
-curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body= localhost:5173/messages
+curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body=hi https://hotwire.localhost:5173/messages
+curl -i -X POST -H 'Accept: text/vnd.turbo-stream.html' --data-urlencode body= https://hotwire.localhost:5173/messages
 ```
 
 The first returns `200` with `Content-Type: text/vnd.turbo-stream.html`, and the second returns `422`.

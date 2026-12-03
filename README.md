@@ -23,7 +23,7 @@ npx degit joeblew999/hotwire-skills/example my-app
 cd my-app
 mise install       # the tools in mise.toml: Node, Vite+, mkcert, and the phone apps' tools
 vp install         # the npm packages
-vp dev             # https://localhost:5173
+vp dev             # https://hotwire.localhost:5173
 ```
 
 The app has pages through Turbo Drive, a form answered with Turbo Streams, a lazy Turbo Frame, live updates

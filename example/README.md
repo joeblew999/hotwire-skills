@@ -12,7 +12,7 @@ npx degit joeblew999/hotwire-skills/example my-app
 cd my-app
 mise install       # the tools in mise.toml
 vp install         # the npm packages
-vp dev             # https://localhost:5173
+vp dev             # https://hotwire.localhost:5173
 ```
 
 | Command                               | Does                                                                                                                         |

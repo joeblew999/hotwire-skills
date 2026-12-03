@@ -6,9 +6,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Where the pages are: -Photwire.url (`vp run android` gives the dev server's, as the emulator reaches it, or
+// Where the pages are: -Photwire.url (`vp run android` gives the dev server's, and sends its port to this Mac, or
 // the deployed app's).
-val hotwireUrl = providers.gradleProperty("hotwire.url").getOrElse("https://10.0.2.2:5173")
+val hotwireUrl = providers.gradleProperty("hotwire.url").getOrElse("https://hotwire.localhost:5173")
 
 android {
     namespace = "dev.hotwireskills.example"

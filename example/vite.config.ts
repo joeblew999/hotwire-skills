@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -12,17 +12,20 @@ import type { Plugin, ViteDevServer } from "vite-plus";
 import stimulusHMR from "vite-plugin-stimulus-hmr";
 import { voidPlugin } from "void";
 import { relaunchApps } from "./tasks/devices.ts";
-import { devPortOf, flowFolder, flowNames } from "./tasks/lib.ts";
+import { devHostOf, devPortOf, devUrlOf, flowFolder, flowNames, modes } from "./tasks/lib.ts";
 import type { Platform } from "./tasks/lib.ts";
 
 // https for `vp dev` and `vp preview`, which the phone apps need: a certificate from mkcert's local CA (mkcert comes
-// from mise), for localhost and 10.0.2.2, the Android emulator's address for this Mac. Made in .dev/certs/ the first
-// time. `vp run setup:certs` makes this Mac, its browsers and Java trust the CA; the apps trust it by themselves.
+// from mise), for each mode's name under .localhost (tasks/lib.ts, devHostOf) and for localhost itself. Made in
+// .dev/certs/ the first time, and again when the names change. `vp run setup:certs` makes this Mac, its browsers and
+// Java trust the CA; the apps trust it by themselves.
 // (Not vite-plugin-mkcert: it installs the CA in the system's trust store every time it makes a certificate, which
 // asks for a password inside the dev server and fails on GitHub's macOS runners.)
 function devHttps(): Plugin {
   const dir = fileURLToPath(new URL(".dev/certs/", import.meta.url));
   const [cert, key] = [join(dir, "dev.pem"), join(dir, "dev-key.pem")];
+  // The names the certificate on disk was made for.
+  const madeFor = join(dir, "dev.hosts");
   let noMkcert = false;
   return {
     name: "dev-https",
@@ -31,13 +34,15 @@ function devHttps(): Plugin {
       if (process.env.VITEST) {
         return;
       }
-      if (!existsSync(cert)) {
-        const hosts = ["localhost", "127.0.0.1", "::1", "10.0.2.2"];
+      const hosts = [...modes.map(devHostOf), "localhost", "127.0.0.1", "::1"];
+      const made = existsSync(madeFor) ? readFileSync(madeFor, "utf8") : "";
+      if (!existsSync(cert) || made !== hosts.join("\n")) {
         try {
           mkdirSync(dir, { recursive: true });
           execFileSync("mkcert", ["-cert-file", cert, "-key-file", key, ...hosts], {
             stdio: "ignore",
           });
+          writeFileSync(madeFor, hosts.join("\n"));
         } catch {
           noMkcert = true;
           return;
@@ -49,6 +54,19 @@ function devHttps(): Plugin {
       if (noMkcert) {
         logger.warn("No mkcert (`mise install`): serving http, which the phone apps cannot load.");
       }
+    },
+    // Vite lists every name in the certificate as this server's address. The developer is shown one, this mode's
+    // own: the address the browser and both phone apps open, whose cookies and passkeys are that name's.
+    configureServer(server) {
+      const printUrls = server.printUrls.bind(server);
+      server.printUrls = () => {
+        const all = server.resolvedUrls;
+        if (all && !noMkcert) {
+          server.resolvedUrls = { local: [`${devUrlOf(server.config.mode)}/`], network: [] };
+        }
+        printUrls();
+        server.resolvedUrls = all;
+      };
     },
   };
 }
@@ -424,8 +442,9 @@ export default defineConfig(({ mode }) => {
       stimulusHMR(),
     ],
     server: {
-      // IPv4, which the Android emulator reaches at 10.0.2.2. ("localhost" alone listens on ::1 on a Mac;
-      // browsers, curl and the iOS simulator find 127.0.0.1 from "localhost" either way.)
+      // IPv4, where `adb reverse` sends an Android emulator's port. ("localhost" alone listens on ::1 on a Mac;
+      // browsers, Node and the iOS simulator find 127.0.0.1 from a name under .localhost either way.) Vite answers
+      // to localhost and every name under .localhost by itself (server.allowedHosts).
       host: "127.0.0.1",
       // Each mode's own port, always: the apps are built with it, and a dev server that moved to the next port would
       // leave them on another mode's server. A second dev server in a mode fails instead.

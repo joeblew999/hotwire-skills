@@ -23,11 +23,12 @@ repository has the same pages and the rules for where each part goes.
   `flows:*` and `test:*`. They cost no tokens per step and run the same every time; never step through a whole flow
   with MCP.
 - **Same code, separate data.** An agent works in the developer's checkout: one code, and a change shows in both
-  their dev servers. Running, each has its own Vite mode, and so its own data (Void's `persistTo`), Vite cache
-  (`cacheDir`), port and devices: the developer `development` (`vp dev`, `vp run workspace`; port 5173, `.void/`,
-  the workspace's simulator and emulator), the agent `agent` (`vp dev --mode agent`, and `--mode agent` after any
-  task; port 5174, `.void/agent`, the test devices), the test runs `test` (port 4173, `.void/test`, emptied each
-  run). So an agent adds `--mode agent` to `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the
+  their dev servers. Running, each has its own Vite mode, and so its own address (a name under `.localhost`, with
+  cookies and passkeys of its own), data (Void's `persistTo`), Vite cache (`cacheDir`) and devices: the developer
+  `development` (`vp dev`, `vp run workspace`; `https://hotwire.localhost:5173`, `.void/`, the workspace's simulator
+  and emulator), the agent `agent` (`vp dev --mode agent`, and `--mode agent` after any task;
+  `https://agent.hotwire.localhost:5174`, `.void/agent`, the test devices), the test runs `test`
+  (`https://test.hotwire.localhost:4173`, `.void/test`, emptied each run). So an agent adds `--mode agent` to `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the
   agent's and the tests' modes are always local (`VOID_REMOTE=0`, set by `vite.config.ts`).
 - **Leave the developer's apps working.** A page change reaches their apps by itself. A change to Swift or Kotlin does
   not: their apps are the old build until built again. When such a change is done and their dev server is running,

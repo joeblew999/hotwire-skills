@@ -15,7 +15,8 @@ vp install      # the npm packages
 vp dev
 ```
 
-Open https://localhost:5173. The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and Durable
+Open https://hotwire.localhost:5173: a name under `.localhost` is your own machine to a browser, with nothing to set
+up. The dev server runs your app on Cloudflare's own runtime, with local KV, D1 and Durable
 Objects, so what works here works when deployed. It serves https with a certificate from
 [mkcert](https://github.com/FiloSottile/mkcert)'s local CA, which `vite.config.ts` makes the first time; `vp run
 setup:certs` makes your browsers trust that CA (it asks for your password once). Change a file and the page updates

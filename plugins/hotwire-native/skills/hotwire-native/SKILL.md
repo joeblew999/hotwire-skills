@@ -114,7 +114,10 @@ export default class extends BridgeComponent<HTMLElement> {
   `Hotwire.registerBridgeComponents(BridgeComponentFactory("button", ::ButtonComponent))` on Android.
 - Put bridge controllers in `controllers/bridge/`. They register as `bridge--name`.
 - In a browser, or in an app without that component, the controller doesn't load (`static get shouldLoad()`
-  asks the bridge), and the element stays as it is: a working link, button or form.
+  asks the bridge), and the element stays as it is: a working link, button or form. A controller with work to do in
+  a browser too (a passkey: WebAuthn there, the system's sheet in an app) overrides it,
+  `static get shouldLoad() { return true }`, and asks `this.enabled` which half runs: without that, its buttons do
+  nothing in a browser, and nothing says why.
 - Where the app draws the control natively, hide the web one. The bridge marks `<html
   data-bridge-components="button …">`, so:
   `[data-bridge-components~="button"] [data-controller~="bridge--button"] { display: none; }`.
@@ -130,7 +133,7 @@ export default class extends BridgeComponent<HTMLElement> {
   component, which is not one ("cannot declare conformance to 'NSObjectProtocol'"): make it a small `NSObject` the
   component keeps until it answers, as `PasskeyComponent.swift` does.
 - Native passkeys need the domain tied to the app (iOS Associated Domains `webcredentials:`, Android Digital Asset
-  Links), so they can't work against `localhost` or `10.0.2.2`: sign in with the email code there.
+  Links), so they can't work against a local dev server: sign in with the email code there.
 - Message data crosses to Swift and Kotlin as JSON. Change the web and native halves of a message
   together, because a field that only one side knows is dropped silently.
 
@@ -147,7 +150,7 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
 - Android: `native/android/` (Gradle, wrapper kept). The address is a Gradle property (`-Photwire.url`, a
   `BuildConfig` field), `Hotwire.registerFragmentDestinations(HotwireWebFragment::class,
   HotwireWebBottomSheetFragment::class)`, and the assets directory is the server's `public/`.
-- https in development: a certificate from a local CA (mkcert) for localhost, 127.0.0.1 and 10.0.2.2. The simulator
+- https in development: a certificate from a local CA (mkcert) for the names the apps open. The simulator
   trusts the CA through `xcrun simctl keychain <udid> add-root-cert`, Android debug builds through `res/raw/dev_ca.pem`
   and `network_security_config.xml`.
 - The dev server must not watch the native projects (`server.watch.ignored` in vite.config.ts; `@source not
@@ -196,12 +199,14 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
   tabs.navigatorConfigurations`, with a navigator host per tab in the layout. Each tab keeps its own stack, and
   Android hides the bar for a modal. The tabs are the web navbar's pages (`src/components/nav.tsx`), which the layout
   leaves out for the apps.
-- Local: the iOS simulator reaches the dev server at `https://localhost:5173`, the Android emulator at
-  `https://10.0.2.2:5173` (the Mac's 127.0.0.1: the dev server listens there, not only on `::1`). A phone on the
+- Local: one address for the browser and both apps, a name under `.localhost` (`https://hotwire.localhost:5173`). The
+  iOS simulator shares the Mac's network; `adb reverse tcp:5173 tcp:5173` gives the Android emulator the Mac's port
+  (on 127.0.0.1: the dev server listens there, not only on `::1`). A name for each environment keeps their cookies
+  and passkeys apart, which a port does not. A phone on the
   network needs `vp dev --host` and the computer's address. Android 1.4 opens only the start location's
   origin in the app; other origins open in a browser tab unless trusted (Android "Origin Trust").
 - Without the apps, a request with the apps' user agent shows what they would get:
-  `curl -A 'Hotwire Native iOS; bridge-components: [button];' localhost:5173/`.
+  `curl -A 'Hotwire Native iOS; bridge-components: [button];' https://hotwire.localhost:5173/`.
 
 ## Rules
 

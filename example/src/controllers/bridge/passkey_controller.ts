@@ -17,6 +17,13 @@ export default class extends BridgeComponent<HTMLElement> {
   static classes = ["hidden"];
   static component = "passkey";
 
+  // A bridge component loads only in an app that has its native half (BridgeComponent.shouldLoad): in a browser
+  // this one would never start, and its buttons would do nothing. It has a browser half too, so it always loads,
+  // and `enabled` says which half runs.
+  static get shouldLoad() {
+    return true;
+  }
+
   declare readonly hasLabelTarget: boolean;
   declare readonly labelTarget: HTMLInputElement;
   declare readonly hasStatusTarget: boolean;

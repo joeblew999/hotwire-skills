@@ -3,7 +3,7 @@
 // emulator, each with a window of its own to watch: the test runs start them and stop them after, and an agent
 // (`--mode agent`) runs its apps there. So neither touches the developer's apps, and both can work while they do.
 import { execFile, spawn } from "node:child_process";
-import { appId, devCa, mode, output, run, sleep, testRunning } from "./lib.ts";
+import { appId, devCa, devPortOf, mode, modes, output, run, sleep, testRunning } from "./lib.ts";
 
 export type Device = "workspace" | "test";
 /** This mode's devices: the developer's are the workspace's, the agent's the tests'. */
@@ -170,7 +170,18 @@ export async function emulator(device: Device): Promise<string> {
       },
     );
   }
+  await reachMac(serial);
   return serial;
+}
+
+/** An emulator's own 127.0.0.1 is the emulator, not this Mac. `adb reverse` sends each mode's port there to this
+ * Mac's, so the Android app opens the same address as the browser and the iOS app (lib.ts, devHostOf). It lasts
+ * until the emulator or adb's server stops: so it is set whenever an emulator is asked for or an app is opened. */
+async function reachMac(serial: string): Promise<void> {
+  for (const name of modes) {
+    const port = `tcp:${devPortOf(name)}`;
+    await run("adb", ["-s", serial, "reverse", port, port], { quiet: true });
+  }
 }
 
 export async function stopEmulator(serial: string): Promise<void> {
@@ -184,6 +195,7 @@ export async function launchOnSimulator(udid: string): Promise<void> {
 }
 
 export async function launchOnEmulator(serial: string): Promise<void> {
+  await reachMac(serial);
   await run("adb", ["-s", serial, "shell", "am", "force-stop", appId]);
   await run("adb", ["-s", serial, "shell", "am", "start", "-n", `${appId}/.MainActivity`], {
     quiet: true,

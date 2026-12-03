@@ -20,8 +20,9 @@ function androidApkOrigin(fingerprint: unknown): string | null {
 
 export default defineAuth(({ defaults, request, env }) => {
   const url = new URL(request.url);
-  // WebAuthn rpID must be a domain name (never an IPv4 address such as the Android emulator's 10.0.2.2).
-  const rpID = url.hostname === "10.0.2.2" ? "localhost" : url.hostname;
+  // A passkey belongs to the name the page is at, which WebAuthn requires to be a domain, never an address made of
+  // numbers: the deployed app's domain, or a dev server's own name under .localhost (tasks/lib.ts, devHostOf).
+  const rpID = url.hostname;
   const androidOrigin = androidApkOrigin(env.ANDROID_SHA256_FINGERPRINT);
   const origins = androidOrigin ? [url.origin, androidOrigin] : [url.origin];
 
