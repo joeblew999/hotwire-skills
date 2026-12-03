@@ -126,6 +126,8 @@ const apps = {
     "native/android/gradle/**",
     "native/android/app/*.kts",
     "native/android/app/src/**",
+    "native/android/keeper/*.kts",
+    "native/android/keeper/src/**",
     "public/configurations/**",
   ],
 };

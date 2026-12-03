@@ -82,13 +82,20 @@ The system gives a passkey only to an app that the page's domain names: the file
   builds it under the team the server names: `APPLE_TEAM_ID`, `XXXXXXXXXX` until you set yours. iOS says the passkey
   was asked for at the domain alone (`https://hotwire.localhost`, no port), which [`auth.ts`](../example/auth.ts)
   accepts beside the page's own origin.
-- **Android**: `/.well-known/assetlinks.json` names the app by its signing certificate
-  (`ANDROID_SHA256_FINGERPRINT`), and the device needs something that keeps passkeys, such as Google Password
-  Manager with a Google account. An emulator has none as it comes, and then Android offers only "Create passkey on
-  another device?". Not working on a dev server yet.
+- **Android**, on a dev server too. Android keeps no passkeys itself: it asks an app on the device that does, on a
+  phone usually Google Password Manager with a Google account. An emulator has none as it comes, and then Android
+  offers only "Create passkey on another device?". So the example has a keeper of its own,
+  [`native/android/keeper`](../example/native/android/keeper): a second small app in the same Gradle project, which
+  `vp run android` builds, installs beside the app and makes the emulator's keeper (the two settings that Android's
+  "Passwords, passkeys & accounts" screen writes). Android still asks in its own sheet, and the keeper then makes
+  the passkey or signs with it, without a finger: it is for an emulator, never a phone. Android says the passkey
+  was asked for by the app's signing certificate (`android:apk-key-hash:…`), which `auth.ts` accepts for the one in
+  `ANDROID_SHA256_FINGERPRINT`. A dev server takes this Mac's debug key for it, which signs every debug build
+  (`androidDebugKey` in `vite.config.ts`), unless you name one. `/.well-known/assetlinks.json` names the app by the
+  same certificate, for Google Password Manager on a real phone; the emulator's keeper does not ask for it.
 
 When the system refuses, the page shows its reason ("iOS gave no passkey (1004): Application with identifier … is
-not associated with domain …").
+not associated with domain …"; "Android gave no passkey (…): …").
 
 The account's passkeys can be renamed in place (a Turbo Frame) and removed. One that another device removed first is
 dropped from the page, as that device's broadcast would have done, instead of failing. Each change is also broadcast
@@ -107,6 +114,7 @@ vp test                                  # the routes: src/routes.test.tsx, "sig
 vp run flows:web otp-sign-in             # the flow in a browser, against your dev server
 vp run flows:web passkey                 # a passkey in a browser, with a fingerprint reader the flow touches
 vp run flows:ios passkey                 # a passkey in the iOS app, with the simulator's Face ID
+vp run flows:android passkey             # a passkey in the Android app, with the emulator's keeper
 curl https://hotwire.localhost/.well-known/apple-app-site-association   # what iOS asks, on port 443
 vp run test:all                          # it in a browser and in both apps, on the test server
 ```
@@ -118,7 +126,7 @@ code where you would, in Void's inbox: [`flows/otp.js`](../example/flows/otp.js)
 test runs' server is a dev server for this reason ([Testing](testing.md)).
 
 [`flows/passkey.yaml`](../example/flows/passkey.yaml) adds a passkey, signs out and signs in with it: in a browser
-and in the iOS app. A passkey needs a fingerprint or a face, which no flow has. So the command that runs a flow has
+and in both apps. A passkey needs a fingerprint or a face, which no flow has. So the command that runs a flow has
 a reader for its device ([`tasks/reader.ts`](../example/tasks/reader.ts)), and the flow touches it with a step of
 its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the button.
 
@@ -127,9 +135,12 @@ its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the but
 - **In the iOS app** iOS asks first in its own sheet ("Save a passkey?", then "Sign In"), which the flow presses,
   and then looks for a face. The reader tells the simulator that it knows a face, and at the touch, that it sees it.
   By hand, that is the Simulator's Features menu: Face ID, Enrolled, then Matching Face.
+- **In the Android app** Android asks in its own sheet ("Create passkey to sign in to Hotwire?", then "Use your
+  saved passkey for Hotwire", or a list to choose from when the emulator keeps several), which the flow presses.
+  The keeper asks for no finger, so the touch does nothing there. A run that stopped at the sheet leaves it up in
+  the app's place; the reader closes it before the next flow.
 
-What the flows can't check yet: a passkey in the Android app, where the flow does nothing. The emulator has
-nothing that keeps a passkey.
+What no flow checks: Google Password Manager on a real phone, with a Google account and a public domain.
 
 ## What breaks
 
@@ -137,7 +148,7 @@ nothing that keeps a passkey.
 |---|---|
 | "Sign in with Passkey" and "Add passkey" do nothing in a browser, and the console is empty | The controller is a bridge component, which loads only in an app with its native half: one with a browser half overrides `shouldLoad` |
 | In the iOS app: "iOS gave no passkey (1004): Application with identifier … is not associated with domain …" | The name did not name the app when iOS asked, which it does as the app is installed. Nothing answered on the Mac's port 443 (no dev server was running, or another program has the port), or the app was built under another team than `APPLE_TEAM_ID`. Start the dev server, then `vp run ios` |
-| In the Android app, "Add passkey" opens "Create passkey on another device?" | The device has nothing that keeps a passkey |
+| In the Android app, "Add passkey" opens "Create passkey on another device?" | The emulator has nothing that keeps a passkey: `vp run android` installs the example's keeper and chooses it ("Test passkeys" under Settings, "Passwords, passkeys & accounts") |
 | The form says the code is on its way, and none comes | Better Auth sends in the background: read the server's log |
 | "neither SEND_EMAIL nor __VOID_PROXY is available", and no inbox printed when the dev server starts | Nothing Void scans imports `void/email`: keep it in `src/` |
 | "'from' is required" in the log | No `email.from` in `void.config.ts` |

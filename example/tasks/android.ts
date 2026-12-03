@@ -24,6 +24,10 @@ import {
 
 const androidDir = join(nativeDir, "android");
 const apk = join(androidDir, "app/build/outputs/apk/debug/app-debug.apk");
+// An emulator has nothing that keeps passkeys: the example's own keeper (native/android/keeper), built with the
+// app, and its service as Android's settings name it.
+const keeperApk = join(androidDir, "keeper/build/outputs/apk/debug/keeper-debug.apk");
+const keeper = "dev.hotwireskills.keeper/dev.hotwireskills.keeper.KeeperService";
 
 /** Builds the app with its address (from Vite Task's cache when nothing changed) and installs it on that emulator.
  * Debug builds trust mkcert's CA, as a raw resource that network_security_config.xml names. */
@@ -32,6 +36,14 @@ export async function installAndroid(serial: string, url: string): Promise<void>
   copyFileSync(await devCa(), join(androidDir, "app/src/debug/res/raw/dev_ca.pem"));
   await run("vp", ["run", "build:android", `-Photwire.url=${url}`]);
   await run("adb", ["-s", serial, "install", "-r", apk], { quiet: true });
+  // The keeper becomes the emulator's: the two settings that Android's "Passwords, passkeys & accounts" screen
+  // writes (the keepers that are on, and the one that new passkeys go to).
+  await run("adb", ["-s", serial, "install", "-r", keeperApk], { quiet: true });
+  for (const setting of ["credential_service", "credential_service_primary"]) {
+    await run("adb", ["-s", serial, "shell", "settings", "put", "secure", setting, keeper], {
+      quiet: true,
+    });
+  }
 }
 
 /** This mode's app: on its dev server (or HOTWIRE_URL), on its emulator. */

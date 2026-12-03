@@ -289,20 +289,40 @@ const simulatorHears = (udid: string, ...notice: Array<string>) =>
   execFileAsync("xcrun", ["simctl", "spawn", udid, "notifyutil", ...notice]);
 
 /** A phone's own reader. iOS gives a passkey to a face or a finger the phone knows: the simulator is told it knows
- * one (until it starts again), and at a touch, that it sees it. What the app then gets, the flow checks. */
+ * one (until it starts again), and at a touch, that it sees it. An Android emulator's passkeys are kept by the
+ * example's own keeper (native/android/keeper), which asks for none: there the reader only clears what an earlier
+ * run left on the screen. What the app then gets, the flow checks. */
 async function phoneReader({ platform, id }: Phone): Promise<Reader> {
   if (platform === "ios") {
     await simulatorHears(id, "-s", "com.apple.BiometricKit.enrollmentChanged", "1");
     await simulatorHears(id, "-p", "com.apple.BiometricKit.enrollmentChanged");
+  } else {
+    // A run that stopped at Android's sheet for a passkey leaves it up, alone in the app's place: the app then
+    // never shows again. The sheet's own app is stopped.
+    await execFileAsync("adb", [
+      "-s",
+      id,
+      "shell",
+      "am",
+      "force-stop",
+      "com.android.credentialmanager",
+    ]);
   }
   return {
     async touch() {
       if (platform !== "ios") {
-        return { given: false, said: "The Android app has no reader yet." };
+        return { given: true, said: "The emulator's keeper asks for no finger." };
       }
-      // An iPhone has one or the other: a face (pearl) or a finger.
-      await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.pearl.match");
-      await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.fingerTouch.match");
+      // An iPhone has one or the other: a face (pearl) or a finger. iOS starts looking a moment after its sheet
+      // shows, later on a simulator that has just started, and a face shown before that is lost: it stays for
+      // three seconds.
+      for (let second = 0; second < 4; second++) {
+        if (second > 0) {
+          await sleep(1000);
+        }
+        await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.pearl.match");
+        await simulatorHears(id, "-p", "com.apple.BiometricKit_Sim.fingerTouch.match");
+      }
       return { given: true, said: "The simulator saw its face." };
     },
     async close() {},

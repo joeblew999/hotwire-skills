@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer as createHttpsServer } from "node:https";
-import { join, relative, sep } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join, relative, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite-plus";
+import { defineConfig, loadEnv } from "vite-plus";
 import type { Plugin, ViteDevServer } from "vite-plus";
 import stimulusHMR from "vite-plugin-stimulus-hmr";
 import { voidPlugin } from "void";
@@ -422,12 +423,52 @@ function task(...command: Array<string>) {
   return { command, cache: false };
 }
 
+// The Android app a dev server's pages run in is a debug build, which Android's tools sign with this Mac's own debug
+// key. A passkey from the app names that key as where it was asked for, and the server takes it only from the key
+// it knows (auth.ts, ANDROID_SHA256_FINGERPRINT). The key's fingerprint, read with the JDK's keytool (mise) and
+// kept in .dev/ until the key changes.
+function androidDebugKey(): string | undefined {
+  const keystore = join(homedir(), ".android/debug.keystore");
+  if (!existsSync(keystore)) {
+    return undefined;
+  }
+  const kept = fileURLToPath(new URL(".dev/android-debug-key", import.meta.url));
+  const stamp = String(statSync(keystore).mtimeMs);
+  const [at, known] = existsSync(kept) ? readFileSync(kept, "utf8").split("\n") : [];
+  if (at === stamp && known) {
+    return known;
+  }
+  try {
+    const listed = execFileSync(
+      "keytool",
+      ["-list", "-v", "-keystore", keystore, "-storepass", "android", "-alias", "androiddebugkey"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const key = /SHA256:\s*([0-9A-F:]+)/.exec(listed)?.[1];
+    if (key) {
+      mkdirSync(dirname(kept), { recursive: true });
+      writeFileSync(kept, `${stamp}\n${key}`);
+    }
+    return key;
+  } catch {
+    return undefined;
+  }
+}
+
 // Vite's mode says who runs the app, on the same code: "development" (`vp dev`) is the developer, "agent"
 // (`vp dev --mode agent`) an agent working beside them, "test" the server the test runs serve. Each has its own
 // data, port and devices (tasks/devices.ts), so they can all run at once without touching each other's.
 // VOID_REMOTE=0, Void's switch, keeps the agent's and the tests' data local whatever void.config.ts says.
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const own = mode === "agent" || mode === "test";
+  // A dev server is told the debug key, unless the shell or .env names a key (Void reads both, the shell first).
+  const named = "ANDROID_SHA256_FINGERPRINT";
+  if (command === "serve" && !process.env.VITEST && !process.env[named]) {
+    const key = loadEnv(mode, import.meta.dirname, named)[named] ?? androidDebugKey();
+    if (key) {
+      process.env[named] = key;
+    }
+  }
   if (own) {
     process.env.VOID_REMOTE = "0";
     // Cloudflare's local runtime fills request.cf from this Mac's real location (country, city, network), which the
@@ -566,11 +607,15 @@ export default defineConfig(({ mode }) => {
             // The app's assets are the server's public/ (app/build.gradle.kts).
             input: [
               "native/android/app/src/**",
+              "native/android/keeper/src/**",
               "native/android/**/*.gradle.kts",
               "native/android/gradle/**",
               "public/**",
             ],
-            output: ["native/android/app/build/outputs/apk/debug/app-debug.apk"],
+            output: [
+              "native/android/app/build/outputs/apk/debug/app-debug.apk",
+              "native/android/keeper/build/outputs/apk/debug/keeper-debug.apk",
+            ],
             untrackedEnv: ["JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT"],
           },
         },

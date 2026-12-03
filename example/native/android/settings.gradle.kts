@@ -20,4 +20,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "hotwire-example"
-include(":app")
+// The app, and a keeper of passkeys for the emulator (keeper/build.gradle.kts).
+include(":app", ":keeper")
