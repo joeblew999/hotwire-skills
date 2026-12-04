@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @plugin "daisyui";
+/* `prose`: what markdown makes, on the guide's pages (src/components/guide.tsx). */
+@plugin "@tailwindcss/typography";
 /* The phone apps' builds hold HTML of their own; they are not the web app's. */
 @source not "../native";
 

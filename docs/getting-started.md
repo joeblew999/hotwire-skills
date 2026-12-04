@@ -64,6 +64,7 @@ routes/                one file for each address: its path is the address, and i
   stats.tsx              /stats           a frame's own page
   about.tsx, theme.ts    /about, /theme   a plain page, and the form that sets its appearance
   login.tsx, account/    signing in, the account and its passkeys
+  guide/                 /guide           this guide, on the site
   *_historical_location.ts   where a form's answer sends the phone apps
   live.ts                the live stream's endpoint
   .well-known/           the files that tie the domain to the phone apps, for their passkeys
@@ -78,6 +79,7 @@ src/                   what the routes share, and the browser's code
   cookies.ts, notice.ts  the app's cookies, and the notice a form leaves for the next page
   theme.ts             the appearance chosen on the About page, from its cookie
   live.ts              the live stream that broadcasts go through
+  guide.ts             the guide's pages, read on GitHub and made HTML
   live-stream-source.ts  the element that hands broadcasts to Turbo
   messages.ts          the example's data: messages, rows in D1
   sign-in.ts, passkeys.tsx  what the sign-in forms, and the passkeys' routes, share

@@ -9,7 +9,7 @@ emulator. Each row is one step of one file, in three places.
 They are not in git: they are files of the repository's
 [`docs-media` release](https://github.com/joeblew999/hotwire-skills/releases/tag/docs-media), which each publish
 replaces, and this page links them there. There are no videos: `vp run record` in the app makes one of a flow in
-each phone app ([Getting started](getting-started.md)), and this page links none, as the iOS app's ten alone take a
+each phone app ([Getting started](getting-started.md)), and this page links none, as the iOS app's eleven alone take a
 quarter of an hour of its simulator at each publish.
 
 They are this repository's, not the app's, so their tasks are at the repository's root (`vite.config.ts` there, with
@@ -125,6 +125,15 @@ The same flow ends on "Delete this account", at the foot of the account page, wh
 | Chromium | iOS | Android |
 |---|---|---|
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-web.png" width="360" alt="The account page asking before it deletes the account: Yes, delete my account, or Keep it"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-ios.png" width="170" alt="The same question in the account tab, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-android.png" width="170" alt="The same question in the account tab, on Android"> |
+
+## The guide, on the site
+
+[`guide.yaml`](../example/flows/guide.yaml): the About page links this guide, which the app shows in its own layout
+([Pages](pages.md#this-guide-on-the-site)).
+
+| Chromium | iOS | Android |
+|---|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/guide-web.png" width="360" alt="The guide's first page on the site, under the app's navbar"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/guide-ios.png" width="170" alt="The guide's first page as a screen on the About tab, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/guide-android.png" width="170" alt="The guide's first page as a screen on the About tab, on Android"> |
 
 ## About: the appearance, and sharing and rating in the apps
 

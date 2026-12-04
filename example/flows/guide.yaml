@@ -1,0 +1,28 @@
+# The guide, on the site: the About page links it, /guide is its first page, which lists the others, and a link
+# from one page to another stays on the site. The pages are the repository's docs/, read on GitHub (src/guide.ts):
+# this flow needs the network.
+appId: ${APP}
+name: The guide is on the site
+---
+- launchApp
+# The messages page is there when its form is: in a browser, and in the app under its own bars.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 60000
+
+- tapOn: "About"
+- extendedWaitUntil:
+    visible: "Read the guide"
+    timeout: 30000
+- tapOn: "Read the guide"
+- extendedWaitUntil:
+    visible: "Hotwire on Void: the guide"
+    timeout: 30000
+- takeScreenshot: guide
+
+# A page of the guide, from the first page's list: its own heading, further down, says which.
+- tapOn: "Getting started"
+- extendedWaitUntil:
+    visible: "Create an app"
+    timeout: 30000
+- assertVisible: "All of the guide"

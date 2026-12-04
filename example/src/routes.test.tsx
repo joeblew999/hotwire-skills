@@ -24,6 +24,9 @@ const state = vi.hoisted(() => ({
   deleted: 0,
   /** The session is older than a day: Better Auth refuses to delete the account. */
   stale: false,
+  /** What the guide's pages asked GitHub for, and whether GitHub answers. */
+  asked: [] as Array<string>,
+  gitHubDown: false,
   env: { APPLE_TEAM_ID: "TEAM123456", ANDROID_SHA256_FINGERPRINT: undefined as string | undefined },
 }));
 
@@ -136,6 +139,45 @@ vi.mock("void/auth", () => {
 
 vi.mock("void/env", () => ({ env: state.env }));
 
+// GitHub, as the guide's pages ask it (src/guide.ts): the markdown files of the repository's docs/ folder.
+const guideFiles = new Map([
+  [
+    "README.md",
+    [
+      "# Hotwire on Void: the guide",
+      "",
+      "1. [Getting started](getting-started.md): create an app",
+      "2. [Signing in](sign-in.md#passkeys): email codes and passkeys",
+      "",
+      "Its skill is [`skills/hotwire/SKILL.md`](skills/hotwire/SKILL.md); see the [README](../README.md).",
+    ].join("\n"),
+  ],
+  [
+    "getting-started.md",
+    [
+      "# Getting started",
+      "",
+      "## What is where",
+      "",
+      "The app is [`example/`](../example), on [Void](https://void.cloud). Back to [the guide](README.md),",
+      "or [below](#what-is-where).",
+      "",
+      "| Command | Does |",
+      "|---|---|",
+      "| `vp dev` | Runs it |",
+    ].join("\n"),
+  ],
+]);
+vi.stubGlobal("fetch", async (url: string) => {
+  state.asked.push(url);
+  const folder = "https://raw.githubusercontent.com/joeblew999/hotwire-skills/main/docs/";
+  const file = url.startsWith(folder) ? guideFiles.get(url.slice(folder.length)) : undefined;
+  if (state.gitHubDown) {
+    return new Response("Service Unavailable", { status: 503 });
+  }
+  return file === undefined ? new Response("404: Not Found", { status: 404 }) : new Response(file);
+});
+
 vi.mock("void/live", () => ({
   defineLiveStream: () => ({
     publish: async (topic: string, payload: unknown) => {
@@ -218,6 +260,8 @@ beforeEach(() => {
   state.signedOut = 0;
   state.deleted = 0;
   state.stale = false;
+  state.asked.length = 0;
+  state.gitHubDown = false;
   state.env.ANDROID_SHA256_FINGERPRINT = undefined;
 });
 
@@ -616,6 +660,65 @@ describe("signing up with a passkey", () => {
     }
     expect(state.codesSent).toEqual([]);
     expect(state.confirmed).toEqual([]);
+  });
+});
+
+describe("the guide on the site", () => {
+  const onGitHub = "https://github.com/joeblew999/hotwire-skills";
+
+  it("shows the guide's first page at /guide, its links to other pages kept on the site", async () => {
+    const html = await page("/guide");
+    expect(html).toContain("<title>Hotwire on Void: the guide</title>");
+    expect(html).toContain('<h1 id="hotwire-on-void-the-guide">Hotwire on Void: the guide</h1>');
+    expect(html).toContain('<a href="/guide/getting-started">Getting started</a>');
+    expect(html).toContain('<a href="/guide/sign-in#passkeys">Signing in</a>');
+    // What is no page of the guide is the repository's, on GitHub.
+    expect(html).toContain(`<a href="${onGitHub}/blob/main/docs/skills/hotwire/SKILL.md">`);
+    expect(html).toContain(`<a href="${onGitHub}/blob/main/README.md">README</a>`);
+    expect(state.asked).toEqual([
+      "https://raw.githubusercontent.com/joeblew999/hotwire-skills/main/docs/README.md",
+    ]);
+  });
+
+  it("shows a page at /guide/<its name>, as GitHub shows its markdown", async () => {
+    const html = await page("/guide/getting-started");
+    expect(html).toContain("<title>Getting started</title>");
+    expect(html).toContain('<h2 id="what-is-where">What is where</h2>');
+    expect(html).toContain("<table>");
+    expect(html).toContain("<code>vp dev</code>");
+    expect(html).toContain(`<a href="${onGitHub}/blob/main/example"><code>example/</code></a>`);
+    expect(html).toContain('<a href="https://void.cloud">Void</a>');
+    expect(html).toContain('<a href="/guide">the guide</a>');
+    expect(html).toContain('<a href="#what-is-where">below</a>');
+    // And the way back to the first page, on every other one.
+    expect(html).toContain("All of the guide");
+    expect(await page("/guide")).not.toContain("All of the guide");
+  });
+
+  it("answers 404 for a page the guide has not, and never asks GitHub for a name that is no page's", async () => {
+    expect((await app.request("/guide/no-such-page")).status).toBe(404);
+    state.asked.length = 0;
+    for (const name of ["README", "sign-in.md", "..%2Fexample%2Fauth", "a%2Fb"]) {
+      expect((await app.request(`/guide/${name}`)).status, name).toBe(404);
+    }
+    expect(state.asked).toEqual([]);
+  });
+
+  it("says where the guide is when GitHub does not answer, with 502", async () => {
+    state.gitHubDown = true;
+    const response = await app.request("/guide/getting-started");
+    expect(response.status).toBe(502);
+    expect(await response.text()).toContain(`<a href="${onGitHub}/tree/main/docs" class="link">`);
+  });
+
+  it("is linked from the navbar and from the About page, which the phone apps show too", async () => {
+    expect(await page("/")).toMatch(/<a href="\/guide"[^>]*>Guide<\/a>/);
+    expect(await page("/guide")).toMatch(
+      /<a href="\/guide" class="menu-active" aria-current="page">Guide<\/a>/,
+    );
+    const about = await page("/about", { "User-Agent": NATIVE });
+    expect(about).toContain('<a href="/guide" class="link">Read the guide</a>');
+    expect(about).not.toContain(">Guide</a>");
   });
 });
 

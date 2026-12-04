@@ -14,10 +14,13 @@
     "@joemasilotti/bridge-components": "^0.13.2",
     "better-auth": "^1.7.29",
     "hono": "4.13.19",
+    "marked": "^18.4.0",
+    "marked-gfm-heading-id": "^4.1.4",
     "stimulus-vite-helpers": "^3.1.0"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.2.0",
+    "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@types/hotwired__turbo": "^8.0.17",
     "daisyui": "^5.8.3",

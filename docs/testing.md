@@ -75,6 +75,7 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 | `passkey.yaml` | In a browser and both apps: "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the example's test keeper of passkeys (`native/android/keeper`), which asks for no finger |
 | `passkey-sign-up.yaml` | Signed out, "Sign up with Passkey" makes an account for the address in the email field and signs it in; the account says "Not confirmed" until the code from Void's inbox confirms the address, where there is an inbox; signed out, the passkey signs in; "Delete this account" asks first, in the page, and then the account is gone | The same sheets and reader as `passkey.yaml`: the two share them (`parts/passkey-make.yaml`, `parts/passkey-use.yaml`) |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
+| `guide.yaml` | The About page links the guide; `/guide` is its first page, read on GitHub, and a link to another page stays on the site | A screen on the About tab's stack |
 
 How one file runs in three places:
 
@@ -138,10 +139,10 @@ of. Until one of those files changes, the pass is replayed, with its screenshots
 |---|---|---|
 | `src/sign-in.ts` | `otp-sign-in` | `otp-sign-in` |
 | `routes/messages/new.tsx` | `new-message` | `new-message` |
-| `routes/about.tsx` | `about`, `navigation`, `live-updates`: the three that open About | All ten: an app loads every tab's page when it opens |
-| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All ten: every page has these | All ten |
-| Swift (`native/ios/App/`) | None | iOS's ten, none of Android's |
-| A path configuration (`public/configurations/`) | None | All ten of both |
+| `routes/about.tsx` | `about`, `guide`, `navigation`, `live-updates`: the four that open About | All eleven: an app loads every tab's page when it opens |
+| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All eleven: every page has these | All eleven |
+| Swift (`native/ios/App/`) | None | iOS's eleven, none of Android's |
+| A path configuration (`public/configurations/`) | None | All eleven of both |
 | `flows/about.yaml` | `about` | `about` |
 | `flows/parts/field.yaml` | The seven that use a field | The same seven |
 | `flows/parts/passkey-make.yaml` | `passkey`, `passkey-sign-up` | The same two |

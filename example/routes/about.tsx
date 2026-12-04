@@ -31,6 +31,12 @@ function About({ theme }: { theme: Theme | null }) {
           the script stayed loaded.
         </p>
         <p>
+          How each part of this app is built, page by page:{" "}
+          <a href="/guide" class="link">
+            Read the guide
+          </a>
+        </p>
+        <p>
           <a href="/" class="link">
             Back to the messages
           </a>

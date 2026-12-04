@@ -118,6 +118,9 @@ or its last segment has a dot.
   unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
   What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`. Better Auth's `testUtils` is that
   test's own (a signed-in account to start from): never in `auth.ts`, and never behind a route, local or deployed.
+- The site shows the guide at `/guide` (`src/guide.ts`), read from GitHub's main branch: a page links another as a
+  file beside it (`sign-in.md#passkeys`), never by a site address, so the link works on GitHub, in the plugin and
+  on the site.
 - "Delete account" is Better Auth's `/delete-user` behind `POST /account/delete`; the page asks first in its own
   frame, never in a dialog of the system's. What else an account owns is decided in `databaseHooks.user.delete`
   (`auth.ts`): its passkeys go, its messages stay without its name.

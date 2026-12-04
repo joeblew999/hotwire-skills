@@ -61,6 +61,17 @@ export function Navbar(props: { path: string }) {
               </a>
             </li>
           ))}
+          {/* The guide (routes/guide/) is no tab of the phone apps, so it is not in `pages`: a wide screen has
+              its link here, and every screen has one on the About page. */}
+          <li>
+            <a
+              href="/guide"
+              class={props.path.startsWith("/guide") ? "menu-active" : undefined}
+              aria-current={props.path.startsWith("/guide") ? "page" : undefined}
+            >
+              Guide
+            </a>
+          </li>
         </ul>
       </div>
     </nav>

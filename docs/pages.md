@@ -69,6 +69,24 @@ They are plain links, so Turbo Drive follows them like any other. The server mar
 `data-turbo-permanent`: Turbo would keep the first page's bar, and its mark with it. A new top-level page is an entry
 in `pages` and a tab in each app.
 
+## This guide, on the site
+
+The app shows this guide: `/guide` is its first page and `/guide/<page>` each other one
+([`routes/guide/`](../example/routes/guide/index.tsx)), in the app's layout, linked from the navbar and from the
+About page. [`src/guide.ts`](../example/src/guide.ts) reads a page's markdown where it is published, on GitHub, as
+the repository's main branch has it, and makes it HTML with [marked](https://marked.js.org), with the ids on
+headings that GitHub gives them. So the site shows the guide as it is now, without a deploy, and a copy of the
+example carries no file of the guide's. Tailwind's typography plugin styles it (`prose`).
+
+A link in a page goes where it should from the site (`guideHref`): `sign-in.md#passkeys` to `/guide/sign-in#passkeys`,
+and a file that is no page of the guide (`../example/auth.ts`, a skill) to GitHub. So pages link each other as
+files in one folder, which works on GitHub, in the installed plugin, and here. Cloudflare keeps GitHub's answer for
+five minutes; when GitHub does not answer, the page says where the guide is, with 502. An app with a guide of its
+own changes `guide` in that file; one without takes the file, the routes and the two links out.
+
+The guide is no tab of the phone apps, so it is not in `pages`: an app opens it from the About page, as a screen
+on that tab's stack.
+
 daisyUI has more for navigation, all plain HTML that Turbo needs nothing for: `breadcrumbs`, `tabs` (with a Turbo
 Frame, the tab's content loads without the rest of the page), `pagination`, and `drawer` for a side menu.
 
