@@ -956,6 +956,10 @@ describe("the bridge components (joemasilotti/bridge-components)", () => {
     expect(html).toMatch(
       /<li id="message_[^"]+" class="list-row" data-message-filter-target="item" data-text="findable">/,
     );
+    // The message has the row to itself, and its time is under it: a long one leaves no room beside it.
+    expect(html).toMatch(
+      /<span class="list-col-grow">findable<\/span><div class="list-col-wrap flex items-center gap-2">/,
+    );
     expect(html).toContain('data-message-filter-target="empty" hidden=""');
   });
 

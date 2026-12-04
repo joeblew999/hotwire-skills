@@ -114,10 +114,14 @@ export default class extends BridgeComponent<HTMLElement> {
   `Hotwire.registerBridgeComponents(BridgeComponentFactory("button", ::ButtonComponent))` on Android.
 - Put bridge controllers in `controllers/bridge/`. They register as `bridge--name`.
 - In a browser, or in an app without that component, the controller doesn't load (`static get shouldLoad()`
-  asks the bridge), and the element stays as it is: a working link, button or form. A controller with work to do in
-  a browser too (a passkey: WebAuthn there, the system's sheet in an app) overrides it,
+  reads the app's user agent), and the element stays as it is: a working link, button or form. A controller with
+  work to do in a browser too (a passkey: WebAuthn there, the system's sheet in an app) overrides it,
   `static get shouldLoad() { return true }`, and asks `this.enabled` which half runs: without that, its buttons do
   nothing in a browser, and nothing says why.
+- `this.enabled` is false until the app has registered its bridge, which on an app's first page is after
+  `connect()`. So what such a controller does as it connects asks the user agent
+  (`static get inApp() { return super.shouldLoad }`), never `this.enabled`: or the browser's half starts in the
+  app. Messages sent that early are kept and sent when the bridge is ready.
 - Where the app draws the control natively, hide the web one. The bridge marks `<html
   data-bridge-components="button …">`, so:
   `[data-bridge-components~="button"] [data-controller~="bridge--button"] { display: none; }`.

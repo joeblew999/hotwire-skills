@@ -7,7 +7,7 @@ import { authClient } from "../../auth-client.ts";
 // - In Hotwire Native iOS/Android (when the native "passkey" component is registered), fetches WebAuthn
 //   options inside the WebView so cookies stay unified, delegates the biometric prompt over the bridge,
 //   verifies the assertion/attestation back in the WebView, and completes with a Turbo visit.
-export default class extends BridgeComponent<HTMLElement> {
+export default class PasskeyController extends BridgeComponent<HTMLElement> {
   static targets = ["label", "status", "submit"];
   static values = {
     mode: { type: String, default: "authenticate" },
@@ -22,6 +22,13 @@ export default class extends BridgeComponent<HTMLElement> {
   // and `enabled` says which half runs.
   static get shouldLoad() {
     return true;
+  }
+
+  // Whether the page is in an app that has the native half. The app's user agent says so from the start, which is
+  // what BridgeComponent.shouldLoad reads; `enabled` is false until the app has registered its bridge, and on an
+  // app's first page that is after the controllers connect.
+  static get inApp() {
+    return super.shouldLoad;
   }
 
   declare readonly hasLabelTarget: boolean;
@@ -43,7 +50,10 @@ export default class extends BridgeComponent<HTMLElement> {
     this.#disconnected = false;
     this.setBusy(false);
     this.clearStatus();
-    if (this.autofillValue && !this.enabled && this.modeValue === "authenticate") {
+    // The browser's own autofill of passkeys is for a browser. Started in the Android app's web view, it left the
+    // app closed the next time `vp run android` installed and opened it: the home screen, under Android's "Sign in
+    // another way".
+    if (this.autofillValue && !PasskeyController.inApp && this.modeValue === "authenticate") {
       void this.startConditionalAutofill();
     }
   }

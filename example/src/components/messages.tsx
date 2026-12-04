@@ -10,8 +10,10 @@ export function MessageItem({ message }: { message: Message }) {
       data-message-filter-target="item"
       data-text={message.body}
     >
-      <span>{message.body}</span>
-      <div class="flex items-center gap-2">
+      {/* daisyUI's list row gives its second part what the first leaves, which for a long message is nothing: the
+          time then breaks at every letter. So the message takes the row, and who and when wrap under it. */}
+      <span class="list-col-grow">{message.body}</span>
+      <div class="list-col-wrap flex items-center gap-2">
         {message.author ? <span class="badge badge-ghost badge-xs">{message.author}</span> : null}
         <time class="text-base-content/60 text-xs" datetime={new Date(message.at).toISOString()}>
           {new Date(message.at).toUTCString()}
