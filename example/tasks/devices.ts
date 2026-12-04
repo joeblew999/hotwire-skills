@@ -2,11 +2,21 @@
 // They are this project's alone: none is Xcode's own, another project's or another mode's. The task that first needs
 // one makes it, a task that starts one for its own run stops it after, and `vp run teardown` deletes them by that
 // name. So nothing is installed or running that no task has asked for, and what is removed is never in doubt.
-// The developer's show in the workspace, with the apps on their dev server; an agent's (`--mode agent`) and the test
-// runs' have windows of their own to watch.
+// Every run shows them, to watch: a simulator in Device Hub, an emulator in a window of its own. A headless run
+// (`--headless`, lib.ts) starts the emulator with no window and does not open Device Hub.
 import { execFile, spawn } from "node:child_process";
 import { arch } from "node:os";
-import { appId, devCa, devPortOf, modes, output, run, sleep, testRunning } from "./lib.ts";
+import {
+  appId,
+  devCa,
+  devPortOf,
+  headless,
+  modes,
+  output,
+  run,
+  sleep,
+  testRunning,
+} from "./lib.ts";
 
 /** A mode's devices, both by this one name, as its address is named (lib.ts, devHostOf): the developer's "hotwire",
  * the others' with their mode. */
@@ -117,6 +127,9 @@ export async function simulator(name: string): Promise<string> {
     }
   }
   await run("xcrun", ["simctl", "keychain", found.udid, "add-root-cert", await devCa()]);
+  if (!headless) {
+    await showSimulator();
+  }
   return found.udid;
 }
 
@@ -214,6 +227,7 @@ export async function emulator(name: string): Promise<string> {
       String(portOf(name)),
       "-no-snapshot-save",
       "-no-boot-anim",
+      ...(headless ? ["-no-window"] : []),
     ];
     spawn("emulator", flags, { detached: true, stdio: "ignore" }).unref();
   }

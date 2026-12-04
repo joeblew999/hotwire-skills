@@ -4,12 +4,13 @@
 // messages they send stay in that dev server's data. A phone app that is running, as the workspace's is, is used as
 // it is, with no build. One that is not is started for the run, as `vp run ios` and `vp run android` do, and its
 // device stopped after: and not at all when every flow's pass is replayed.
-//   vp run flows:web                          the flows a change touched, in Chromium, headless
+//   vp run flows:web                          the flows a change touched, in Chromium, in a window to watch
 //   vp run flows:ios                          the same flows, in the iOS app on the simulator
 //   vp run flows:android new-message          one flow (flows/new-message.yaml), in the Android app on the emulator
 //   vp run flows:ios new-message --watch      that flow now, and again whenever its file is saved
 //   vp run flows:web --mode agent             against the agent's dev server, and on its devices
-//   vp run --no-cache flows:web               every flow in the browser, whatever changed
+//   vp run flows:ios --headless               with no window: Device Hub is not opened (any flows:* or test:*)
+//   vp run flows:web --no-cache               every flow in the browser, whatever changed
 // A deployed app is no dev server: HOTWIRE_URL names its address, as it does for `vp run ios` and `vp run android`,
 // which build the apps for it. One flow then runs against it as it is, and no pass is kept, as no server here notes
 // the files the flow was made of. A flow that signs in, as each one that writes a message does, is not run there:

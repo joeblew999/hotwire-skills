@@ -19,7 +19,7 @@ vp dev             # https://hotwire.localhost:5173
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `vp dev`                              | Runs the app locally on Cloudflare's runtime, over https                                                                     |
 | `vp run workspace`                    | On a Mac, after `vp run setup`: the dev server, the web app and both phone apps side by side                                 |
-| `vp run ci`                           | What CI runs (`.github/workflows/check.yml`): `vp check`, `vp test`, `vp build`, `vp run test:browser`                       |
+| `vp run ci`                           | What CI runs (`.github/workflows/check.yml`): `vp check`, `vp test`, `vp build`, `vp run test:web --headless`                |
 | `vp run test:all`                     | On a Mac, before a pull request: what CI runs, then the same flows in both phone apps, each only when a file it uses changed |
 | `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account                                                                                           |
 | `vp run`                              | Lists the other tasks (`vite.config.ts`)                                                                                     |

@@ -35,7 +35,7 @@ Native path configurations and bridge components. Read [Getting started](docs/ge
 | `vp dev` | Runs the app locally on Cloudflare's runtime, over https |
 | `vp check` | Formatting, lint and types |
 | `vp test` | Tests what the server answers to Turbo and the phone apps |
-| `vp run test:browser` | Tests Turbo, Stimulus and live updates in Chromium, with the Maestro flows that also run in both phone apps: only those a change touched ([Testing](docs/testing.md#only-the-flows-a-change-touched)) |
+| `vp run test:web` | Tests Turbo, Stimulus and live updates in Chromium, with the Maestro flows that also run in both phone apps: only those a change touched ([Testing](docs/testing.md#only-the-flows-a-change-touched)) |
 | `vp build` | Production build |
 | `vp run ci` | All four of those: what the app's CI runs on every pull request |
 | `vp run deploy --platform cloudflare` | Deploys to your Cloudflare account |

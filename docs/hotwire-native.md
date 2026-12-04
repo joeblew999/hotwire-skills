@@ -221,7 +221,7 @@ vp run test:all          # everything: what CI runs, then iOS and Android
 ```
 
 serve the web app in Vite's test mode, with data of its own, install each app pointed at it, and run the
-[Maestro](https://maestro.dev) flows in [`flows/`](../example/flows) in it: the same files that `vp run test:browser`
+[Maestro](https://maestro.dev) flows in [`flows/`](../example/flows) in it: the same files that `vp run test:web`
 runs in Chromium, as the pages are the same ([Testing](testing.md#one-set-of-flows-for-the-browser-and-both-apps)).
 What only the apps have is in those files too, as steps for the apps alone: the web navbar is gone and the tabs
 switch, signing in from the messages is a modal, the native "New" button opens the form as the modal the path
@@ -237,7 +237,9 @@ prompt, which shows only in an app installed from it, and the toast's text, whic
 Each mode has a simulator and an emulator of its own, both under one name: yours `hotwire`, an agent's
 `hotwire-agent`, the tests' `hotwire-test`. None is Xcode's own or another project's. The task that first needs one
 makes it, and a task that starts one for its run stops it after, so a phone runs only while something uses it: a
-test run starts the tests' simulator, then stops it before it starts their emulator. When every flow's last pass
+test run starts the tests' simulator, then stops it before it starts their emulator. Every run shows its phone, to
+watch: the simulator in Device Hub, the emulator in its window. With `--headless` after the task's name, the emulator
+has no window and Device Hub is not opened ([Testing](testing.md#only-the-flows-a-change-touched)). When every flow's last pass
 still stands, it starts nothing and replays them
 ([only the flows a change touched](testing.md#only-the-flows-a-change-touched): a change to the app's Swift or Kotlin
 runs all of that app's flows). Your workspace's apps, devices and data are never touched, so the tests can run while

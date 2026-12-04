@@ -45,6 +45,10 @@ export const mode =
 export const taskArgs = process.argv
   .slice(2)
   .filter((_, i, all) => all[i - 1] !== "--mode" && all[i] !== "--mode");
+/** Every flow, whatever changed: `--no-cache` after the task's name (`vp run flows:web --no-cache`). Vite Task's own
+ * `--no-cache` before the name covers only that run, and the flows run in a second one (runFlows): there it reaches
+ * none of them, and every flow whose pass still stands is replayed. So the task passes it on. */
+export const noCache = taskArgs.includes("--no-cache");
 /** Each mode's dev server port, which vite.config.ts sets strictly: a second dev server in a mode fails, rather than
  * moving to the next port, where the apps would not find it. */
 export function devPortOf(name: string): number {
@@ -378,7 +382,15 @@ function isReader(loaded: unknown): loaded is { startReader: typeof startReader 
   return typeof loaded === "object" && loaded !== null && "startReader" in loaded;
 }
 
-/** One flow in Chromium, headless, against a server. Maestro's command line runs a flow in a browser when its
+/** Whether this run is headless: `--headless` after the task's name, in any mode. Every run shows by default, to
+ * watch: the browser flows in a Chrome window, the apps on a simulator in Device Hub and an emulator in its window
+ * (devices.ts). Headless, Chromium has no window, the emulator none, and Device Hub is not opened (it lists any
+ * simulator that runs once it is open). `vp run ci` passes it, as CI has no screen; an agent passes it, so its runs
+ * take no window and no focus on the developer's screen, unless the developer wants to watch. */
+export const headless = taskArgs.includes("--headless");
+
+/** One flow in Chromium against a server, with a window unless the run is headless. Maestro's command line runs a
+ * flow in a browser when its
  * header has `url`, and on a phone when it has not (`maestro.cli.util.FileUtils.isWebFlow`): one file cannot say
  * both. So the flows' header is the apps' (`appId: \${APP}`), and a browser gets the flow through a file that has
  * `url` and runs it, made here. */
@@ -393,7 +405,14 @@ export async function webFlow(
   writeFileSync(file, `url: \${APP}\n---\n- runFlow:\n    file: ${flowFile(name)}\n`);
   return withReader(undefined, (reader) =>
     maestro(
-      ["--platform", "web", "--headless", ...flowEnv(url, url), ...reader, ...extra],
+      [
+        "--platform",
+        "web",
+        ...(headless ? ["--headless"] : []),
+        ...flowEnv(url, url),
+        ...reader,
+        ...extra,
+      ],
       file,
       output,
     ),
@@ -417,7 +436,8 @@ export async function runFlows(
 ): Promise<boolean> {
   const runner = await serveFlows(on);
   try {
-    await run("vp", ["run", "--concurrency-limit", "1", flowTask(platform, name)], {
+    const flags = ["--concurrency-limit", "1", ...(noCache ? ["--no-cache"] : [])];
+    await run("vp", ["run", ...flags, flowTask(platform, name)], {
       env: { ...process.env, FLOWS_MODE: on, FLOWS_RUNNER: runner.url },
     });
     return true;
@@ -527,6 +547,9 @@ export async function flowsKept(
   name: string | undefined,
   on = mode,
 ): Promise<boolean> {
+  if (noCache) {
+    return false;
+  }
   const answer = await output("vp", ["run", "--dry-run", "--json", flowTask(platform, name)], {
     ...process.env,
     FLOWS_MODE: on,

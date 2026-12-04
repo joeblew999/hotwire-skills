@@ -5,7 +5,7 @@
 // flow is a task of its own (flow.ts): a flow whose last pass still stands is replayed, and when they all are, no
 // server or simulator is started.
 import { join } from "node:path";
-import { launchOnSimulator, showSimulator, simulator, stopSimulator } from "./devices.ts";
+import { launchOnSimulator, simulator, stopSimulator } from "./devices.ts";
 import {
   answers,
   devUrl,
@@ -47,9 +47,6 @@ export async function installIos(name: string, url: string): Promise<string> {
 export async function runIos(): Promise<void> {
   const url = process.env.HOTWIRE_URL ?? devUrl;
   const udid = await installIos(mode, url);
-  if (mode === "development") {
-    await showSimulator();
-  }
   await launchOnSimulator(udid);
   console.log(`The iOS app is running in the simulator, against ${url}`);
 }

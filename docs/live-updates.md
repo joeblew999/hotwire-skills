@@ -73,7 +73,7 @@ ids and no templates. The cost is one request per open page.
 
 ## Check
 
-`flows/live-updates.yaml` checks this, in a browser (`vp run test:browser`) and in both apps
+`flows/live-updates.yaml` checks this, in a browser (`vp run test:web`) and in both apps
 ([Testing](testing.md)). By hand: open the app in two browser windows that don't share cookies (one of them private),
 post a message in one, and it appears in the other, once.
 

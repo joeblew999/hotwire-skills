@@ -211,8 +211,8 @@ In the app's directory, after `mise install` and `vp install` once. `getting-sta
 | `vp dev` | The dev server, https://hotwire.localhost:5173, on Cloudflare's runtime. An agent beside a developer: `vp dev --mode agent` (https://agent.hotwire.localhost:5174) |
 | `vp run workspace` | The developer's: the dev server, the web app and both phone apps side by side. A server-code change morphs every open page; a saved controller is swapped in place |
 | `vp check`, `vp test`, `vp build` | Formatting, lint and types; the routes' tests, in Node; the production build |
-| `vp run test:browser` | The flows in `flows/`, in Chromium, against a test server with data of its own: those a change touched since their last pass. `test:ios` and `test:android` run the same flows in the apps, on a Mac |
+| `vp run test:web` | The flows in `flows/`, in Chromium, against a test server with data of its own: those a change touched since their last pass. `test:ios` and `test:android` run the same flows in the apps, on a Mac |
 | `vp run flows:web`, `flows:ios`, `flows:android` | The flows a change touched, against the running dev server, with no build |
-| `vp run ci` | What CI runs: check, test, build, test:browser |
+| `vp run ci` | What CI runs: check, test, build, test:web, headless. Every other flows or test run shows in its windows unless `--headless` follows the task's name |
 | `vp run test:all` | Everything, on a Mac, before a pull request: `ci`, then the same flows in both phone apps |
 | `vp run deploy --platform cloudflare` | Deploys; writes `void.lock.json`, which an app commits. `vp exec cf workers delete <name> --force` takes it down |

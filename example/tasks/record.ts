@@ -20,7 +20,7 @@ import {
   withReader,
 } from "./lib.ts";
 
-const [name] = taskArgs;
+const name = taskArgs.find((arg) => !arg.startsWith("--"));
 const videosDir = join(devDir, "videos");
 const flows = flowNames().filter((flow) => !name || flow === name);
 if (flows.length === 0) {

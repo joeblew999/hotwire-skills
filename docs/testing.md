@@ -37,7 +37,7 @@ What the browser does, and what the phone apps do, is checked by [Maestro](https
 all three. Only what the apps draw themselves differs: their bars, tabs, buttons, sheets and alerts.
 
 ```sh
-vp run test:browser      # the flows in Chromium
+vp run test:web          # the flows in Chromium
 vp run test:ios          # the same flows in the iOS app, on a Mac
 vp run test:android      # and in the Android app, on a Mac
 vp run test:all          # everything: what CI runs (`vp run ci`), then iOS and Android
@@ -83,7 +83,7 @@ How one file runs in three places:
 
 - **The header is `appId: ${APP}`**, and the tasks give `APP`: the server's address in a browser, the app's id on a
   phone. `launchApp` opens either. Maestro's command line runs a flow in a browser only when its header says `url`,
-  and then nowhere else, so `flows:web` and `test:browser` run each flow through a two-line file with that header,
+  and then nowhere else, so `flows:web` and `test:web` run each flow through a two-line file with that header,
   which they make in `.dev/flows-web/`.
 - **`APP_URL` is the server as the Mac reaches it**, for a flow's scripts: `otp.js` reads the sign-in code from
   Void's inbox, and `send.js` posts a message as someone else's browser would. Writing takes an account, so that
@@ -175,7 +175,7 @@ Nobody lists a flow's files. Three things that are already there find them:
   `package-lock.json`, `mise.toml`, and `.env` when you have one) and, for a phone app's flow, the app's own code.
   Those are then the pass's inputs.
 
-The flow itself runs in the command you ran (`vp run flows:web`, `vp run test:browser`…), which the flow's task asks
+The flow itself runs in the command you ran (`vp run flows:web`, `vp run test:web`…), which the flow's task asks
 for it. Vite Task tracks every process a cached task starts, and on Linux Chrome does not start under that
 ("session not created: Chrome instance exited"): so a flow's task starts nothing, and reads.
 
@@ -185,9 +185,27 @@ empty. To see what would run, without running it, and to run everything whatever
 ```sh
 FLOWS_MODE=test vp run --dry-run flow:web    # each flow in the browser: "cache hit", or the file that changed
 FLOWS_MODE=test vp run --dry-run flow:ios    # and in the iOS app
-vp run --no-cache test:browser               # every flow, in the browser
+vp run test:web --no-cache                   # every flow, in the browser
 vp cache clean                               # forget every pass
 ```
+
+`--no-cache` goes after the task's name, where the task passes it on to its flows. Before the name it is Vite Task's
+own, which covers only the task you named: the flows run in a second `vp run`, so there every pass that still stands
+is replayed, with its old time and screenshots.
+
+Every run shows, to watch: the browser flows in a Chrome window, the apps on a simulator in Device Hub and an
+emulator in its window. `--headless` after the task's name hides a run, in any mode: Chromium with no window, the
+emulator with none, Device Hub not opened (once open, it lists any simulator that runs).
+
+| Command | Headless |
+|---|---|
+| `vp run flows:<platform>`, `vp run test:<platform>`, in any mode | No |
+| The same with `--headless` | Yes |
+| `vp run ci` | Yes: it passes `--headless`, as CI has no screen |
+| `vp run test:all` | No. An argument after a task of several commands reaches only its last, so it takes none |
+
+An agent passes `--headless`, so its runs take no window and no focus on your screen; ask it to leave it off to
+watch what it does.
 
 A file that no flow's pass was made of is a page no flow checks: change it, and the dry run says nothing would run.
 
@@ -266,7 +284,7 @@ when it names another mode's folder. Before any of the others, start your dev se
 [`.github/workflows/check.yml`](../example/.github/workflows/check.yml) runs on every pull request and on main, on a
 Linux runner, in a few minutes. mise loads the tools from `mise.toml` (Node, Vite+, and for the flows Java, Maestro
 and mkcert), then it runs what you run: `vp install --frozen-lockfile`, `vp run setup:certs`, and `vp run ci`, which
-is `vp check`, `vp test`, `vp build` and `vp run test:browser`. When a flow fails, the run keeps `.dev/maestro/` as an
+is `vp check`, `vp test`, `vp build` and `vp run test:web --headless`. When a flow fails, the run keeps `.dev/maestro/` as an
 artifact. Every flow runs there, in Chromium: a runner starts with no pass kept. Vite+ can
 [restore them between runs](https://viteplus.dev/guide/github-actions-cache), which this workflow does not do.
 

@@ -50,10 +50,10 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 | `vp run teardown` | Setup's opposite: all that stopped, then every mode's simulator and emulator deleted with all they hold, the local data, `.dev/` and the apps' builds removed, the commit hook turned off. Each part runs alone (`teardown:ios`, `teardown:android`, `teardown:data`, `teardown:hooks`), and `--dry-run` after any says what would go. It leaves what other projects on your Mac may use, and names the command for each: `vp run teardown:certs` (mkcert's CA no longer trusted) and `vp run teardown:sdk` (the Android SDK packages) |
 | `vp run seed` | Your local data emptied and started again from `db/seed.ts`, by Void's own `void db seed`, with the dev server stopped. Accounts go too: an account is made by signing in |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
-| `vp run test:browser` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
-| `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:browser` |
+| `vp run test:web` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium, against a test server with data of its own: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)). `test:ios` and `test:android` run them in the phone apps |
+| `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:web --headless` |
 | `vp run test:all` | Everything, on a Mac, before a pull request: what CI runs, then the same flows in both phone apps (`test:ios`, `test:android`) |
-| `vp run flows:web`, `flows:ios`, `flows:android` | The flows your changes touched, against the dev server you keep running, with no build |
+| `vp run flows:web`, `flows:ios`, `flows:android` | The flows your changes touched, against the dev server you keep running, with no build. Every run shows, in a Chrome window, the simulator and the emulator; `--headless` after the name hides it, here and on `test:*` |
 | `vp run record` | A video of each flow in both phone apps, in `.dev/videos/` |
 
 The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, which git ignores.
