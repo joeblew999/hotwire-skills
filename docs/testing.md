@@ -65,13 +65,13 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 
 | Flow | Checks, in all three | What differs in the apps |
 |---|---|---|
-| `navigation.yaml` | The top-level pages open under the same names: About, and back to the messages | Native tabs, not links. The web navbar is gone, and the link to the form is a native New button |
-| `inline-form.yaml` | The message appears in place, under the form, and the form empties; an empty message shows its error | The "Message sent." notice is a native toast, which Maestro can't read: the flow asserts it in a browser |
-| `new-message.yaml` | The form on its own page: an empty message shows its error; a message is in the list afterwards, and the footer shows the D1 bookmark the cookie carried | The page is a modal, which the native New button opens, with a native Send; sending closes it and reloads the list |
-| `live-updates.yaml` | A message from another browser (`send.js`, a plain form post) reaches the open page once, and still does after leaving the page and coming back; the page that sends shows its own message once | Leaving is another tab, not a visit |
+| `navigation.yaml` | The top-level pages open under the same names: About, and back to the messages | Native tabs, not links, and the web navbar is gone |
+| `inline-form.yaml` | Signed in (`parts/writer.yaml`), the message appears in place, under the form, and the form empties; an empty message shows its error | Signing in is a modal over the messages. The "Message sent." notice is a native toast, which Maestro can't read: the flow asserts it in a browser |
+| `new-message.yaml` | The form on its own page, a signed-in person's: an empty message shows its error; a message is in the list afterwards, and the footer shows the D1 bookmark the cookie carried. A browser asks for the page signed out, is sent to sign in, and comes back to it | Signing in is a modal over the messages, which load again with a native New button. The form is a modal too, with a native Send; sending closes it and reloads the list |
+| `live-updates.yaml` | A message from someone else (`parts/sender.yaml`, then `send.js`, a plain form post with their session) reaches the open page once, and still does after leaving the page and coming back; the page that sends shows its own message once | Leaving is another tab, not a visit |
 | `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view | |
-| `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match | A native search bar, not the page's field |
-| `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. That messages still arrive live once signed in is checked in a browser only: an app's Messages tab keeps the page it loaded before |
+| `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match. The page reads signed out or in | A native search bar, not the page's field |
+| `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. The Messages tab still offers signing in, as it keeps the page it loaded: its button says who is signed in, and "Continue" loads the tab again, with the form. That messages still arrive live once signed in is checked in a browser |
 | `passkey.yaml` | In a browser and both apps: a code signs in, "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it; "Delete this account" asks first, in the page, and then the account is gone. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the example's test keeper of passkeys (`native/android/keeper`), which asks for no finger |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
 | `guide.yaml` | The About page links the guide; `/guide` is its first page, read on GitHub, and a link to another page stays on the site | A screen on the About tab's stack |
@@ -82,18 +82,26 @@ How one file runs in three places:
   phone. `launchApp` opens either. Maestro's command line runs a flow in a browser only when its header says `url`,
   and then nowhere else, so `flows:web` and `test:browser` run each flow through a two-line file with that header,
   which they make in `.dev/flows-web/`.
-- **`APP_URL` is the server as the Mac reaches it**, for a flow's scripts: `send.js` posts a message as another
-  browser would, and `otp.js` reads the sign-in code from Void's inbox.
+- **`APP_URL` is the server as the Mac reaches it**, for a flow's scripts: `otp.js` reads the sign-in code from
+  Void's inbox, and `send.js` posts a message as someone else's browser would. Writing takes an account, so that
+  someone signs in first, on Better Auth's own routes (`parts/sender.yaml`: `ask.js`, `otp.js`, `session.js`), and
+  `send.js` sends their session's cookie.
 - **What only one of them has is a step under `runFlow: when:`**: `platform: Web`, `platform: iOS`,
   `platform: Android`, or `true: ${maestro.platform != 'web'}` for both apps. That is for what the apps draw
   themselves; a step on the page is everyone's.
 - **A field is found by its label** (`aria-label`), through [`flows/parts/field.yaml`](../example/flows/parts/field.yaml):
-  Maestro reads the label as the field's `id` in a browser, and as its text in the apps. `parts/type.yaml` types into
-  one, inside a `retry` that checks the field holds the whole text: a new device's keyboard drops the first letters
-  while it first opens. `parts/sign-out.yaml` signs out, and `parts/appearance.yaml` waits after the appearance
-  changes ([Hotwire Native](hotwire-native.md#testing-the-apps)).
-- **A flow can start from where a failed run left it.** Against a dev server the data and the app stay: the sign-in
-  flow signs out first when it finds the app signed in.
+  Maestro reads the label as the field's `id` in a browser, and as its text in the apps. A field with an `id` of its
+  own is found by that instead, and one with a space in it ("Login email") cannot be typed into: Maestro looks it
+  up with XPath's `id()`, which reads two ids. `parts/type.yaml` types into a field, inside a `retry` that checks
+  the field holds the whole text: a new device's keyboard drops the first letters while it first opens.
+  `parts/sign-out.yaml` signs out, and `parts/appearance.yaml` waits after the appearance changes
+  ([Hotwire Native](hotwire-native.md#testing-the-apps)).
+- **Every flow starts at the messages, signed in or out** (`parts/messages.yaml`: the form, or the button that
+  stands in its place). A flow that writes signs in from there when it has to (`parts/writer.yaml`, with
+  `parts/sign-in.yaml` on the sign-in page), and leaves the app signed in: a phone app keeps its session from one
+  flow to the next, a browser starts each flow without one.
+- **A flow can start from where another left it.** Against a dev server the data and the app stay: the sign-in
+  flows sign out first when they find the app signed in.
 
 A flow sees the page as a person does: what shows, never the page's JavaScript.
 
@@ -139,7 +147,7 @@ of. Until one of those files changes, the pass is replayed, with its screenshots
 
 | You change | Flows that run again in the browser | In each phone app |
 |---|---|---|
-| `src/sign-in.ts` | `otp-sign-in` | `otp-sign-in` |
+| `src/sign-in.ts` | The six that sign in or send a message: all but `about`, `guide`, `navigation` and `stats-frame` | The same six |
 | `routes/messages/new.tsx` | `new-message` | `new-message` |
 | `routes/about.tsx` | `about`, `guide`, `navigation`, `live-updates`: the four that open About | All ten: an app loads every tab's page when it opens |
 | `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All ten: every page has these | All ten |
@@ -148,7 +156,8 @@ of. Until one of those files changes, the pass is replayed, with its screenshots
 | `flows/about.yaml` | `about` | `about` |
 | `flows/parts/field.yaml` | The six that use a field | The same six |
 | `flows/parts/passkey-make.yaml` | `passkey` | `passkey` |
-| `flows/send.js` | `live-updates`, `otp-sign-in`, `search-messages` | The same three |
+| `flows/send.js`, `flows/parts/sender.yaml` | `live-updates`, `otp-sign-in`, `search-messages` | The same three |
+| `flows/parts/messages.yaml` | All ten: each starts with it | All ten |
 | A guide page, `routes.test.tsx`, a page no flow opens | None | None |
 
 Nobody lists a flow's files. Three things that are already there find them:
@@ -210,8 +219,9 @@ HOTWIRE_URL=https://<your app> vp run flows:web guide
 No server here notes the files that flow was made of, so no pass is kept: it runs each time, and what it makes (a
 message) stays in the deployed app's data. The app has no route for tests ([Signing in](sign-in.md#checking-it)),
 and a deployed app has no inbox either: it sends real email. So the task refuses a flow that reads a code
-(`otp.js`: `otp-sign-in`, `passkey`), which would have the app send one to an address no one has, and then wait
-for a code it cannot read. Signing in on a deployed app is yours to do, with an address of your own
+(`otp.js`, in the flow or in a part of it: the two that sign in, and the four that send a message), which would
+have the app send one to an address no one has, and then wait for a code it cannot read. `guide`, `about`,
+`navigation` and `stats-frame` sign no one in. Signing in on a deployed app is yours to do, with an address of your own
 ([Deploying](deploying.md#checking-the-deployed-app)). In a phone app the flow runs in the app the device has:
 build it for that address first (`HOTWIRE_URL=… vp run ios`).
 

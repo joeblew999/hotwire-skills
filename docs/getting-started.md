@@ -112,7 +112,8 @@ The folders are Void's own ([its project structure](https://void.cloud/reference
    `routes/messages/index.tsx` answers `/messages`. It calls the handler the file exports for the request's method,
    `GET` or `POST`.
 2. The handler renders a page, answers a form, or answers a frame, always with HTML. Who is signed in comes from
-   `void/auth`: `getUser()`, `requireAuth(c)`, and `getAuth(c)` for Better Auth itself.
+   `void/auth`: `getUser()` where anyone may ask, and `getAuth(c)` for Better Auth itself. A page for a signed-in
+   person starts with `signedIn(c)` ([Signing in](sign-in.md#a-page-for-a-signed-in-person)).
 3. A path with no route gets the file of its name in `public/` (`public/favicon.svg` answers `/favicon.svg`). One
    with neither goes to `src/main.ssr.tsx`, Void's own renderer, which answers "not found":
 

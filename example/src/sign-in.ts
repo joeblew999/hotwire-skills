@@ -1,12 +1,36 @@
 import type { Context } from "hono";
 import type { CloudEnv } from "void";
-import { getAuth } from "void/auth";
+import { getAuth, requireAuth } from "void/auth";
+import type { AuthUser } from "void/auth";
+import { isNative } from "./turbo.tsx";
 
-// What the email code's two forms share (routes/account/otp/): docs/sign-in.md.
+// Who may ask a route, and what the email code's two forms share (routes/account/otp/): docs/sign-in.md.
 
-// Where a form may send the user next: a path on this site, or the fallback. The path is read as a browser reads it, so
+/**
+ * The signed-in person, on a page or a form that needs one: the first line of its handler.
+ *
+ *     const user = signedIn(c);
+ *
+ * Signed out, Void's `requireAuth` stops the handler there and sends the visitor to sign in (routes/login.tsx). A
+ * browser comes back to the page it asked for. The phone apps show signing in as a modal over the page they were
+ * on, and reload that page after, so they are given no address to come back to; nor is a form, whose POST is not
+ * sent again.
+ */
+export function signedIn(c: Context<CloudEnv>): AuthUser {
+  const { pathname, search } = new URL(c.req.url);
+  const back = c.req.method === "GET" && !isNative(c);
+  return requireAuth(c, {
+    throwRedirect: back ? `/login?redirect=${encodeURIComponent(pathname + search)}` : "/login",
+  });
+}
+
+// Where the user may be sent next: a path on this site, or the fallback. The path is read as a browser reads it, so
 // `//host`, `/\host` or `/<tab>/host`, which a browser takes for another site, are not one.
-function safeRedirect(c: Context, raw: FormDataEntryValue | null, fallback: string): string {
+export function safeRedirect(
+  c: Context,
+  raw: FormDataEntryValue | null | undefined,
+  fallback: string,
+): string {
   const value = typeof raw === "string" ? raw.trim() : "";
   if (!value.startsWith("/")) {
     return fallback;

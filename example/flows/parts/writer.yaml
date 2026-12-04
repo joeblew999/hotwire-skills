@@ -1,0 +1,15 @@
+# The messages page with its form, which is a signed-in person's. Signed out, "Sign in to write a message" stands
+# where the form would: it opens signing in (parts/sign-in.yaml), and the messages come back with the form, as the
+# page a browser returns to and as the page under the modal in the phone apps, loaded again. Signed in already, as
+# the phone apps stay after an earlier flow, there is nothing to do.
+appId: ${APP}
+---
+- runFlow:
+    when:
+      visible: "Sign in to write a message"
+    commands:
+      - tapOn: "Sign in to write a message"
+      - runFlow: sign-in.yaml
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 30000

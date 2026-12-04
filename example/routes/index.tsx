@@ -6,7 +6,8 @@ import { listMessages } from "../src/messages.ts";
 import type { Message } from "../src/messages.ts";
 import { takeNotice } from "../src/notice.ts";
 
-// GET /: the messages, with the form that sends one in place (routes/messages/index.tsx answers it).
+// GET /: the messages, which anyone reads, and for a signed-in person the form that sends one in place
+// (routes/messages/index.tsx answers it). Signed out, the way to signing in stands where the form would.
 export const GET = defineHandler(async (c) =>
   c.html(
     <Layout c={c} title="Messages" notice={takeNotice(c)}>
@@ -30,31 +31,34 @@ function Home({ messages, userEmail }: { messages: Array<Message>; userEmail: st
           <div class="flex items-center justify-between">
             <h1 class="card-title">Messages</h1>
             {/* A native top-bar button in the phone apps (bridge component "button"). */}
-            <a
-              href="/messages/new"
-              class="btn btn-sm"
-              data-controller="bridge--button"
-              data-bridge-title="New"
-            >
-              New message
-            </a>
-          </div>
-          <p class="text-base-content/60 text-xs">
             {userEmail ? (
-              <>
+              <a
+                href="/messages/new"
+                class="btn btn-sm"
+                data-controller="bridge--button"
+                data-bridge-title="New"
+              >
+                New message
+              </a>
+            ) : null}
+          </div>
+          {/* Above the list, which is newest first: a message appears just under the form that sent it. */}
+          {userEmail ? (
+            <>
+              <p class="text-base-content/60 text-xs">
                 Posting as <strong>{userEmail}</strong> ·{" "}
                 <a href="/account" class="link">
                   Account
                 </a>
-              </>
-            ) : (
-              <a href="/login" class="link">
-                Sign in with Passkey or Email OTP
-              </a>
-            )}
-          </p>
-          {/* Above the list, which is newest first: a message appears just under the form that sent it. */}
-          <MessageForm />
+              </p>
+              <MessageForm />
+            </>
+          ) : (
+            // A page of its own in a browser, which comes back here; a modal over this page in the phone apps.
+            <a href="/login" class="btn btn-primary btn-block">
+              Sign in to write a message
+            </a>
+          )}
           {/* The search field; in the phone apps a native search bar instead (bridge component "search"). */}
           <label class="input input-sm w-full" data-controller="bridge--search">
             <svg

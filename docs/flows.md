@@ -39,9 +39,10 @@ Native](hotwire-native.md#tabs)).
 
 ## The inline form
 
-[`inline-form.yaml`](../example/flows/inline-form.yaml): the message appears in place, from the form's Turbo Stream
-answer, and the form empties ([Forms](forms.md)). The "Message sent." notice that came with it is on the page in a
-browser, and a native toast in the apps.
+[`inline-form.yaml`](../example/flows/inline-form.yaml): signed in, as writing takes an account
+([Signing in](sign-in.md#a-page-for-a-signed-in-person)), the message appears in place, from the form's Turbo
+Stream answer, and the form empties ([Forms](forms.md)). The "Message sent." notice that came with it is on the
+page in a browser, and a native toast in the apps.
 
 | Chromium | iOS | Android |
 |---|---|---|
@@ -50,7 +51,8 @@ browser, and a native toast in the apps.
 ## The form on its own page
 
 [`new-message.yaml`](../example/flows/new-message.yaml): a page that a link opens in a browser, and a modal that a
-native button opens in the apps, with a native Send. An empty message gets the server's 422 and its error. A message
+native button opens in the apps, with a native Send. It is a signed-in person's: a browser that asks for it signed
+out signs in first and comes back to it, and in the apps signing in is a modal over the messages. An empty message gets the server's 422 and its error. A message
 closes the form: a browser is redirected to the messages with the notice, the apps close the modal, reload the list
 and show the notice as a native toast. The footer shows the D1 bookmark the list was read at
 ([Forms](forms.md#seeing-your-own-message)); the test runs' data center is Cloudflare's local placeholder, DFW.
@@ -64,8 +66,8 @@ and show the notice as a native toast. The footer shows the D1 bookmark the list
 
 ## Live updates
 
-[`live-updates.yaml`](../example/flows/live-updates.yaml): a message from another browser reaches the open page, once
-([Live updates](live-updates.md)).
+[`live-updates.yaml`](../example/flows/live-updates.yaml): a message from someone else, signed in elsewhere, reaches
+the open page, once ([Live updates](live-updates.md)).
 
 | Chromium | iOS | Android |
 |---|---|---|
@@ -94,7 +96,8 @@ Native](hotwire-native.md#bridge-components)).
 
 [`otp-sign-in.yaml`](../example/flows/otp-sign-in.yaml): a wrong code shows Better Auth's error, and the code from the
 email in Void's inbox signs in ([Signing in](sign-in.md)). Signing out is a button in a browser; in the apps it is in
-a native menu, and asks first in a native alert.
+a native menu, and asks first in a native alert. In the apps the Messages tab, loaded before signing in, still
+offers it: its button says who is signed in, and "Continue" loads the tab again, with the form.
 
 | Chromium | iOS | Android |
 |---|---|---|

@@ -5,17 +5,16 @@ appId: ${APP}
 name: The search filters the messages
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 - evalScript: ${output.text = 'findme ' + Date.now()}
-# Another browser sends it; it arrives live.
+# Someone else, signed in, sends it; it arrives live. The page itself may be anyone's: reading takes no account.
+- runFlow: parts/sender.yaml
 - runScript:
     file: send.js
     env:
       TEXT: ${output.text}
+      COOKIE: ${output.cookie}
 - extendedWaitUntil:
     visible: ${output.text}
     timeout: 30000

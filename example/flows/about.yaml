@@ -7,10 +7,7 @@ appId: ${APP}
 name: The About page sets the appearance, and the apps share and rate from it
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 - tapOn: "About"
 - extendedWaitUntil:
@@ -72,9 +69,7 @@ name: The About page sets the appearance, and the apps share and rate from it
 # The choice is kept when the app, or the browser's page, starts again: the check that holds in all three, as what
 # Maestro reads of the Android app's page is only sure again once the app has started again (parts/appearance.yaml).
 - launchApp
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 - tapOn: "About"
 - extendedWaitUntil:
     visible: "Dark, chosen here."
@@ -86,9 +81,7 @@ name: The About page sets the appearance, and the apps share and rate from it
     env:
       SAYS: "Following the device."
 - launchApp
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 - tapOn: "About"
 - extendedWaitUntil:
     visible: "Following the device."

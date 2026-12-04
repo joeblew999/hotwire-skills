@@ -4,10 +4,7 @@ appId: ${APP}
 name: The top-level pages open from the navbar and from the tabs
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 - tapOn: "About"
 - extendedWaitUntil:
@@ -15,20 +12,15 @@ name: The top-level pages open from the navbar and from the tabs
     timeout: 30000
 - takeScreenshot: navigation
 - tapOn: "Messages"
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 30000
-# A browser has the web navbar, and a link to the form's page.
+- runFlow: parts/messages.yaml
+# A browser has the web navbar; the apps leave it out, for their own bars.
 - runFlow:
     when:
       platform: Web
     commands:
       - assertVisible: "Hotwire on Void"
-      - assertVisible: "New message"
-# The apps leave the navbar out, and show that link as a native button in their top bar (bridge component "button").
 - runFlow:
     when:
       true: ${maestro.platform != 'web'}
     commands:
       - assertNotVisible: "Hotwire on Void"
-      - assertVisible: "New"

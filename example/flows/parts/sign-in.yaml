@@ -1,0 +1,34 @@
+# Signs in on the sign-in page (routes/login.tsx), which the flow has opened: a page of its own in a browser, a
+# modal in the phone apps. An email address, then the code from the email in Void's inbox (otp.js). What comes next
+# is the flow's to wait for: the page that asked for signing in, in a browser; the page under the modal, loaded
+# again, in the apps. An address for each platform, as their runs share a server's data.
+appId: ${APP}
+---
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000
+- evalScript: ${output.email = maestro.platform + '@example.com'}
+- runFlow:
+    file: type.yaml
+    env:
+      FIELD: "Login email"
+      TEXT: ${output.email}
+# Enter sends the form, as a keyboard's Go key does: a phone's keyboard can cover the button.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Verify code"
+    timeout: 30000
+# Better Auth sends the email just after answering: until it is in the inbox, look again.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          file: field.yaml
+          env:
+            FIELD: "Login code"
+      - runScript:
+          file: ../otp.js
+          env:
+            EMAIL: ${output.email}
+# Six digits send the form by themselves (otp_input_controller.ts).
+- inputText: ${output.otp}

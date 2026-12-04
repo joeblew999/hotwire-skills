@@ -17,6 +17,7 @@ is the most common mistake.
 
 ```tsx
 export const POST = defineHandler(async (c) => {
+  const user = signedIn(c); // writing takes an account: signed out, to signing in (see Signing in)
   const form = await c.req.formData();
   const body = String(form.get("body") ?? "").trim();
   const standalone = form.has("standalone");
@@ -27,7 +28,7 @@ export const POST = defineHandler(async (c) => {
     // standalone: the whole page again, status 422
   }
 
-  const message = await createMessage(body, getUser());
+  const message = await createMessage(body, user);
   // … broadcast it (see Live updates), then:
   if (inline) return streamResponse(c, <>{prepend}{newForm}</>);
   return refreshOrRedirect(c, "/");

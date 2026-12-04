@@ -22,8 +22,10 @@ export function AuthPanel(props: {
   standalone?: boolean;
 }) {
   const { step, email = "", error, notice, redirectTo, resetHref, standalone = false } = props;
-  const emailId = standalone ? "Login email" : "Email";
-  const codeId = standalone ? "Login code" : "Code";
+  // What each field is called, by its `aria-label`, which is also how a flow finds it. Not by an `id`: Maestro
+  // finds an element that has one with XPath's id(), which reads "Login email" as two ids.
+  const emailLabel = standalone ? "Login email" : "Email";
+  const codeLabel = standalone ? "Login code" : "Code";
 
   return (
     <section id="auth_panel" class="card bg-base-100 shadow-sm">
@@ -69,14 +71,13 @@ export function AuthPanel(props: {
               <input type="hidden" name="reset_href" value={resetHref} />
               {standalone ? <input type="hidden" name="standalone" value="1" /> : null}
               <input
-                id={emailId}
                 name="email"
                 type="email"
                 value={email}
                 required
                 autocomplete="username webauthn"
                 placeholder="you@example.com"
-                aria-label={emailId}
+                aria-label={emailLabel}
                 class={`input w-full ${error ? "input-error" : ""}`}
               />
               {error ? (
@@ -109,7 +110,6 @@ export function AuthPanel(props: {
               <input type="hidden" name="reset_href" value={resetHref} />
               {standalone ? <input type="hidden" name="standalone" value="1" /> : null}
               <input
-                id={codeId}
                 name="otp"
                 type="text"
                 inputmode="numeric"
@@ -117,7 +117,7 @@ export function AuthPanel(props: {
                 maxlength={6}
                 autocomplete="one-time-code"
                 placeholder="123456"
-                aria-label={codeId}
+                aria-label={codeLabel}
                 autofocus
                 required
                 data-controller="otp-input"

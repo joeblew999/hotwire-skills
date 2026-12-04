@@ -25,14 +25,13 @@ export async function forgetAuthor(userId: string): Promise<void> {
   await db.update(messages).set({ userId: null, author: null }).where(eq(messages.userId, userId));
 }
 
-export async function createMessage(body: string, user?: MessageAuthor | null): Promise<Message> {
-  const author = user?.name?.trim() || null;
+export async function createMessage(body: string, user: MessageAuthor): Promise<Message> {
   const message: Message = {
     id: crypto.randomUUID(),
     body,
     at: Date.now(),
-    userId: user?.id ?? null,
-    author,
+    userId: user.id,
+    author: user.name?.trim() || null,
   };
   await db.insert(messages).values(message);
   return message;

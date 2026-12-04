@@ -513,6 +513,8 @@ export default defineConfig(({ mode, command }) => {
             READER: "readonly",
             EMAIL: "readonly",
             TEXT: "readonly",
+            OTP: "readonly",
+            COOKIE: "readonly",
           },
         },
         // The tasks run in Node and talk to the terminal.

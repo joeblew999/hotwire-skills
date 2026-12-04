@@ -5,10 +5,7 @@ appId: ${APP}
 name: The guide is on the site
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 - tapOn: "About"
 - extendedWaitUntil:

@@ -96,8 +96,8 @@ HOTWIRE_URL=https://<your app> vp run flows:web guide   # a flow that signs no o
 HOTWIRE_URL=https://<your app> vp run ios               # the iOS app, built for that address
 ```
 
-No pass is kept. A flow that signs in is refused there (`otp-sign-in`, `passkey`): it reads the code in a dev
-server's inbox, and a deployed app sends it as real email, which a flow has no mailbox for, to an address no one
+No pass is kept. A flow that signs in is refused there (`otp-sign-in`, `passkey`, and each one that sends a
+message): it reads the code in a dev server's inbox, and a deployed app sends it as real email, which a flow has no mailbox for, to an address no one
 has ([Testing](testing.md#the-deployed-app)). So sign in there yourself, with an address of your own: the code that
 arrives is the check of the email, and "Add passkey" after it the check of the passkey.
 
@@ -127,7 +127,9 @@ Deleting the Worker also deletes the Durable Objects it defines, and with them t
 
 ## Before you deploy a public app
 
-The example lets anyone post without signing in, and every message is a D1 write. D1's free-tier write
-limit is shared by the whole Cloudflare account, so an open form can use it up for your other apps too. Ask for
-sign-in before the form takes a message (`requireAuth`, [Signing in](sign-in.md)), or add a rate limit, before
-you deploy a form for real.
+The example takes a message from a signed-in person only
+([Signing in](sign-in.md#a-page-for-a-signed-in-person)), and an account takes an address that gets the code. A
+form that writes for anyone is another matter: every message is a D1 write, and D1's free-tier write limit is
+shared by the whole Cloudflare account, so an open form can use it up for your other apps too. Give a form of your
+own the same guard, or a rate limit, before you deploy it for real. Scanners find a new name fast: within minutes
+of its certificate, the example's was asked for `/.ssh/id_rsa` and `/wp-admin/`.

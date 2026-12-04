@@ -16,8 +16,8 @@
 // A flow that fails is not kept: it runs again next time.
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { request } from "node:http";
-import { dirname, join, relative } from "node:path";
-import { fail, flowFile, flowNames, isPlatform, mode, root, taskArgs } from "./lib.ts";
+import { join, relative } from "node:path";
+import { fail, flowFile, flowFiles, flowNames, isPlatform, mode, root, taskArgs } from "./lib.ts";
 import type { FlowRun } from "./lib.ts";
 
 const [platform, name] = taskArgs;
@@ -83,22 +83,6 @@ if (used.worker === 0) {
 if (used.changed.length > 0) {
   // The flow may have seen either version: its pass is of no file as it is now.
   fail(`Changed while the flow ${name} ran, so it runs again: ${used.changed.join(", ")}.`);
-}
-
-/** A flow's file and, through it, each file it names: a script (runScript) or another flow (runFlow). */
-function flowFiles(file: string, found = new Set<string>()): Set<string> {
-  if (found.has(file) || !existsSync(file)) {
-    return found;
-  }
-  found.add(file);
-  if (file.endsWith(".yaml")) {
-    for (const [, named] of readFileSync(file, "utf8").matchAll(
-      /:\s*([\w./-]+\.(?:js|yaml))\s*$/gm,
-    )) {
-      flowFiles(join(dirname(file), named), found);
-    }
-  }
-  return found;
 }
 
 /** What a flow hangs on whichever pages it opens: the tools' versions (Maestro's among them), the dependencies', the

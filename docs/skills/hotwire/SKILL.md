@@ -99,7 +99,8 @@ or its last segment has a dot.
 **Sign-in**
 
 - Sign-in is Void's auth and Void's email. `auth.ts` configures Better Auth (`void/auth`); its forms are Turbo forms
-  in `routes/account/` and `routes/login.tsx`. Who is signed in: `getUser()`, `requireAuth(c)`, `getAuth(c)`.
+  in `routes/account/` and `routes/login.tsx`. Who is signed in: `getUser()` where anyone may ask, `signedIn(c)`
+  where only a signed-in person may, `getAuth(c)` for Better Auth itself.
 - `void/email` is imported from `src/` (Void scans `src/`, `routes/` and `middleware/`, never the root `auth.ts`),
   which `auth.ts` loads inside the hook. The sender is `email.from` in `void.config.ts`.
 - On a dev server mail lands in Void's inbox (`/__void/inbox`), where the flows read the code (`flows/otp.js`): never
@@ -113,6 +114,12 @@ or its last segment has a dot.
   of its own. The iOS app gets a passkey on a dev server because the server's name names the app, on port 443; the
   Android app because `vp run android` adds the example's test keeper of passkeys (`native/android/keeper`) for a
   name on this Mac, and only for one, and the dev server takes this Mac's debug key as the app's (`sign-in.md`).
+- A page or a form for a signed-in person starts its handler with `const user = signedIn(c)` (`src/sign-in.ts`,
+  Void's `requireAuth`): never `getUser()` and a redirect of its own, never `requireAuth(c)` alone, which answers
+  `401`. A new route file is named open in `src/routes.test.tsx`, or it must redirect a signed-out visitor to
+  `/login`. The page shows the way to signing in where the form would be. Never answer a page the phone apps open
+  as a modal with a redirect to a historical location: answer with a page and a link to it (`routes/login.tsx`).
+- A field a flow types into is named by its `aria-label` alone: no `id` with a space in it.
 - An account is made by an email code alone, and a passkey is added signed in: never set the passkey plugin's
   `requireSession: false`, and never make a user in its hooks. The address is proven before anything is tied to it,
   and the code is the way back in. Keep `hooks.before` in `auth.ts`: a session must be fresh to add a passkey.
@@ -177,7 +184,7 @@ or its last segment has a dot.
 | What only the apps do | Path configuration, `isNative(c)`, a bridge component: joemasilotti/bridge-components' first (`src/controllers/index.ts`), your own only for what it lacks | A test with the apps' user agent; steps for the apps in the page's flow (`runFlow: when:`) |
 | A notice after a form | `leaveNotice(c, text)` before the redirect, `takeNotice(c)` in the page it goes to; in a stream, `<Notice>` into `#notices` | A test of the cookie; the flow asserts the text (a native toast in the apps) |
 | A table | `db/schema.ts`, then `vp exec void db generate`; queries with `db` from `void/db` | A test with `void/db` mocked; the dev server logs "Applied 1 migration(s)" when it starts |
-| A page for signed-in users | `requireAuth(c, { throwRedirect: "/account" })` from `void/auth`; a change to `auth.ts`'s plugins, then `vp exec void db generate` | A test with `void/auth` mocked; `flows/otp-sign-in.yaml` signs in |
+| A page for signed-in users | `const user = signedIn(c)` (`src/sign-in.ts`) as the handler's first line; the way to signing in on the page that links it; a change to `auth.ts`'s plugins, then `vp exec void db generate` | `src/routes.test.tsx` asks it signed out (every address is open or guarded); a flow signs in with `parts/writer.yaml` or `parts/sign-in.yaml`, as `flows/new-message.yaml` does |
 | An email | A function in `src/email.ts` with `sendEmail`; on a dev server it lands in Void's inbox | A flow that reads it there with Void's token (`flows/otp.js`) |
 | JSON, a download, a webhook | A file in `routes/` with `defineHandler` | `curl` |
 

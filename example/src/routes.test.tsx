@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { CloudEnv, TypedHandler } from "void";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -120,9 +122,13 @@ vi.mock("void/auth", () => {
     getAuth: () => ({ api, handler }),
     getUser: () => state.user,
     getSession: () => (state.user ? { session: { id: "s1", userId: state.user.id } } : null),
-    requireAuth: () => {
+    // As Void's own: signed out, it throws the redirect it was given, 302 for a page and 303 for a form.
+    requireAuth: (c: Context, options?: { throwRedirect?: string }) => {
       if (!state.user) {
-        throw new Error("signed out");
+        const status = c.req.method === "GET" || c.req.method === "HEAD" ? 302 : 303;
+        throw options?.throwRedirect === undefined
+          ? new HTTPException(401, { message: "Unauthorized" })
+          : new HTTPException(status, { res: c.redirect(options.throwRedirect, status) });
       }
       return state.user;
     },
@@ -197,6 +203,8 @@ function address(file: string): string {
   return `/${segments.map((segment) => segment.replace(/^\[(.+)\]$/, ":$1")).join("/")}`;
 }
 const app = new Hono<CloudEnv>();
+/** Each address the app serves, as "GET /about". */
+const served: Array<string> = [];
 const files = import.meta.glob<Record<string, TypedHandler | undefined>>(
   "../routes/**/*.{ts,tsx}",
   {
@@ -210,6 +218,7 @@ for (const file of Object.keys(files).sort((a, b) => (order(a) < order(b) ? -1 :
   for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
     const handler = module[method];
     if (handler) {
+      served.push(`${method} ${address(file)}`);
       app.on(method, address(file), async (c) => {
         const answer = await handler(c);
         if (isResponse(answer)) {
@@ -228,6 +237,7 @@ app.notFound((c) => render(c, { css: "", preloads: "", body: "" }));
 
 const TURBO_STREAM = "text/vnd.turbo-stream.html";
 const NATIVE = "Mozilla/5.0 Hotwire Native iOS; Turbo Native iOS; bridge-components: [button];";
+const ada: User = { id: "u1", email: "ada@example.com", name: "Ada" };
 
 function post(fields: Record<string, string>, headers: Record<string, string> = {}) {
   return app.request("/messages", { method: "POST", body: new URLSearchParams(fields), headers });
@@ -320,6 +330,7 @@ describe("pages", () => {
   });
 
   it("says in its footer where it was served from and at which D1 bookmark", async () => {
+    state.user = ada;
     await post({ body: "one" }, { Accept: TURBO_STREAM });
     const html = await (await app.request("/")).text();
     expect(html).toContain('<footer id="edge"');
@@ -345,6 +356,7 @@ describe("pages", () => {
     // Twice: the navbar's link and the dock's. The messages' links are not marked.
     expect(about.match(/<a href="\/about"[^>]*aria-current="page"/g)).toHaveLength(2);
     expect(about).not.toMatch(/<a href="\/"[^>]*aria-current/);
+    state.user = ada;
     const form = await (await app.request("/messages/new")).text();
     expect(form.match(/<a href="\/"[^>]*aria-current="page"/g)).toHaveLength(2);
   });
@@ -357,6 +369,10 @@ describe("pages", () => {
 });
 
 describe("the inline form (Turbo Streams)", () => {
+  beforeEach(() => {
+    state.user = ada;
+  });
+
   it("prepends the message, replaces the form, and broadcasts the prepend", async () => {
     const response = await post({ body: "hello" }, { Accept: `${TURBO_STREAM}, text/html` });
     expect(response.status).toBe(200);
@@ -397,6 +413,10 @@ describe("the inline form (Turbo Streams)", () => {
 });
 
 describe("the form on its own page (redirects)", () => {
+  beforeEach(() => {
+    state.user = ada;
+  });
+
   it("redirects a browser to the messages with 303", async () => {
     const response = await post({ body: "hi", standalone: "1" }, { Accept: TURBO_STREAM });
     expect(response.status).toBe(303);
@@ -427,8 +447,131 @@ describe("the form on its own page (redirects)", () => {
   });
 });
 
+describe("a page for a signed-in person (signedIn, src/sign-in.ts)", () => {
+  // What anyone may ask, signed out. Every other address the app serves is a signed-in person's: a new route file
+  // is one or the other, and says so here.
+  const open = [
+    "GET /",
+    "GET /.well-known/apple-app-site-association",
+    "GET /.well-known/assetlinks.json",
+    "GET /about",
+    "GET /account",
+    "POST /account/otp/send",
+    "POST /account/otp/verify",
+    "POST /account/sign-out",
+    "GET /guide",
+    "GET /guide/:page",
+    "GET /live",
+    "POST /live",
+    "GET /login",
+    "GET /recede_historical_location",
+    "GET /refresh_historical_location",
+    "GET /resume_historical_location",
+    "GET /stats",
+    "POST /theme",
+  ];
+
+  it("sends a signed-out visitor to sign in, from every address that is not open to anyone", async () => {
+    expect(open.filter((route) => !served.includes(route))).toEqual([]);
+    const guarded = served.filter((route) => !open.includes(route));
+    expect(guarded).toEqual(
+      expect.arrayContaining(["POST /messages", "GET /messages/new", "POST /account/delete"]),
+    );
+    for (const route of guarded) {
+      const [method, path] = route.split(" ");
+      const response = await app.request(path.replaceAll(/:\w+/g, "x"), { method });
+      const location = response.headers.get("Location") ?? "";
+      // A page is come back to; a form is not sent again.
+      expect([route, response.status, location]).toEqual(
+        method === "GET"
+          ? [route, 302, `/login?redirect=${encodeURIComponent(path.replaceAll(/:\w+/g, "x"))}`]
+          : [route, 303, "/login"],
+      );
+    }
+  });
+
+  it("stores and broadcasts nothing for a signed-out writer", async () => {
+    const response = await post({ body: "hello" }, { Accept: TURBO_STREAM });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/login");
+    expect(state.rows).toEqual([]);
+    expect(state.published).toEqual([]);
+  });
+
+  it("gives the phone apps no address to come back to: signing in is a modal over the page they are on", async () => {
+    const response = await app.request("/messages/new?draft=1", {
+      headers: { "User-Agent": NATIVE },
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/login");
+    const browser = await app.request("/messages/new?draft=1");
+    expect(browser.headers.get("Location")).toBe("/login?redirect=%2Fmessages%2Fnew%3Fdraft%3D1");
+  });
+
+  it("shows the messages to anyone, with the way to signing in where the form would be", async () => {
+    state.rows.push({ id: "m1", body: "readable", at: 1 });
+    const html = await page("/");
+    expect(html).toContain("readable");
+    expect(html).toContain(
+      '<a href="/login" class="btn btn-primary btn-block">Sign in to write a message</a>',
+    );
+    expect(html).not.toContain('id="message_form"');
+    expect(html).not.toContain('href="/messages/new"');
+    state.user = ada;
+    const signedIn = await page("/");
+    expect(signedIn).toContain('id="message_form"');
+    expect(signedIn).toContain("Posting as <strong>ada@example.com</strong>");
+    expect(signedIn).not.toContain("Sign in to write a message");
+  });
+
+  it("comes back from signing in to the page that asked, on this site only", async () => {
+    const html = await page("/login?redirect=%2Fmessages%2Fnew");
+    expect(html).toContain('<input type="hidden" name="redirect" value="/messages/new"/>');
+    expect(html).toContain(
+      '<input type="hidden" name="reset_href" value="/login?redirect=%2Fmessages%2Fnew"/>',
+    );
+    expect(html).toContain('data-bridge--passkey-redirect-url-value="/messages/new"');
+    for (const elsewhere of [
+      "//evil.example/x",
+      "https://evil.example/x",
+      String.raw`/\evil.example`,
+    ]) {
+      const other = await page(`/login?redirect=${encodeURIComponent(elsewhere)}`);
+      expect(other).toContain('<input type="hidden" name="redirect" value="/"/>');
+    }
+    // The phone apps close the modal and reload what is under it, whatever asked.
+    const native = await page("/login?redirect=%2Fmessages%2Fnew", { "User-Agent": NATIVE });
+    expect(native).toContain(
+      '<input type="hidden" name="redirect" value="/refresh_historical_location"/>',
+    );
+  });
+
+  it("sends someone signed in already straight to the page that asked", async () => {
+    state.user = ada;
+    const asked = await app.request("/login?redirect=%2Fmessages%2Fnew");
+    expect(asked.status).toBe(303);
+    expect(asked.headers.get("Location")).toBe("/messages/new");
+    const plain = await app.request("/login");
+    expect(plain.headers.get("Location")).toBe("/account");
+  });
+
+  it("tells someone signed in already so, in the phone apps' modal, with a link that closes it", async () => {
+    // No redirect: the modal's own web view would follow it, to a page without Turbo.
+    state.user = ada;
+    const response = await app.request("/login", { headers: { "User-Agent": NATIVE } });
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("You are signed in as <strong>ada@example.com</strong>.");
+    expect(html).toContain(
+      '<a href="/refresh_historical_location" class="btn btn-primary">Continue</a>',
+    );
+    expect(html).not.toContain('id="auth_panel"');
+  });
+});
+
 describe("the stats frame", () => {
   it("answers a frame request with the frame alone", async () => {
+    state.user = ada;
     await post({ body: "one" }, { Accept: TURBO_STREAM });
     const response = await app.request("/stats", { headers: { "Turbo-Frame": "stats" } });
     const html = await response.text();
@@ -638,7 +781,6 @@ describe("the guide on the site", () => {
 });
 
 describe("deleting the account", () => {
-  const ada = { id: "u1", email: "ada@example.com", name: "Ada" };
   const FRAME = { "Turbo-Frame": "delete_account" };
 
   it("has its link at the foot of the account page, in a frame; signed out there is none", async () => {
@@ -695,14 +837,13 @@ describe("deleting the account", () => {
     expect(state.deleted).toBe(0);
   });
 
-  it("signed out, asks nothing and deletes nothing: the account page", async () => {
-    for (const response of [
-      await app.request("/account/delete"),
-      await form("/account/delete", {}),
-    ]) {
-      expect(response.status).toBe(303);
-      expect(response.headers.get("Location")).toBe("/account");
-    }
+  it("signed out, asks nothing and deletes nothing: signing in first", async () => {
+    const asked = await app.request("/account/delete");
+    expect(asked.status).toBe(302);
+    expect(asked.headers.get("Location")).toBe("/login?redirect=%2Faccount%2Fdelete");
+    const sent = await form("/account/delete", {});
+    expect(sent.status).toBe(303);
+    expect(sent.headers.get("Location")).toBe("/login");
     expect(state.deleted).toBe(0);
   });
 });
@@ -803,6 +944,7 @@ const assetLinks = (fingerprints: Array<string>) => [
 
 describe("the bridge components (joemasilotti/bridge-components)", () => {
   it("gives the messages a native New button and search bar, and the web a search field that filters them", async () => {
+    state.user = ada;
     await post({ body: "findable" }, { Accept: TURBO_STREAM });
     const html = await page("/");
     expect(html).toContain('data-controller="bridge--button" data-bridge-title="New"');
@@ -818,6 +960,7 @@ describe("the bridge components (joemasilotti/bridge-components)", () => {
   });
 
   it("taps the phone on sending, and sends the form on its own page from the native top bar", async () => {
+    state.user = ada;
     const inline = await page("/");
     expect(inline).toContain('data-controller="reset-form bridge--haptic"');
     expect(inline).toContain("turbo:submit-start-&gt;bridge--haptic#vibrate");
@@ -848,6 +991,10 @@ describe("the bridge components (joemasilotti/bridge-components)", () => {
 });
 
 describe("the notice after sending", () => {
+  beforeEach(() => {
+    state.user = ada;
+  });
+
   it("comes with the inline form's streams", async () => {
     const streams = await (await post({ body: "hi" }, { Accept: TURBO_STREAM })).text();
     expect(streams).toContain(

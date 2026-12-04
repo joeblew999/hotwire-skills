@@ -1,13 +1,13 @@
-# A message from another browser (send.js) reaches the open page over its live connection, once: also after leaving
-# the page and coming back, and after the page has sent one of its own (docs/live-updates.md).
+# A message from someone else (parts/sender.yaml, send.js) reaches the open page over its live connection, once:
+# also after leaving the page and coming back, and after the page has sent one of its own, signed in
+# (parts/writer.yaml; docs/live-updates.md).
 appId: ${APP}
 name: Live updates reach an open page once
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
+- runFlow: parts/writer.yaml
+- runFlow: parts/sender.yaml
 
 - retry:
     maxRetries: 3
@@ -17,6 +17,7 @@ name: Live updates reach an open page once
           file: send.js
           env:
             TEXT: ${output.first}
+            COOKIE: ${output.cookie}
       - extendedWaitUntil:
           visible: ${output.first}
           timeout: 5000
@@ -30,9 +31,7 @@ name: Live updates reach an open page once
     visible: "Appearance"
     timeout: 30000
 - tapOn: "Messages"
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 30000
+- runFlow: parts/messages.yaml
 - retry:
     maxRetries: 3
     commands:
@@ -41,6 +40,7 @@ name: Live updates reach an open page once
           file: send.js
           env:
             TEXT: ${output.second}
+            COOKIE: ${output.cookie}
       - extendedWaitUntil:
           visible: ${output.second}
           timeout: 5000
@@ -65,6 +65,7 @@ name: Live updates reach an open page once
     file: send.js
     env:
       TEXT: ${output.next}
+      COOKIE: ${output.cookie}
 - extendedWaitUntil:
     visible: ${output.next}
     timeout: 5000

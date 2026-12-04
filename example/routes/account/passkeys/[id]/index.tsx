@@ -1,5 +1,5 @@
 import { defineHandler } from "void";
-import { getAuth, requireAuth } from "void/auth";
+import { getAuth } from "void/auth";
 import {
   AccountSignedIn,
   PasskeyRenameForm,
@@ -7,11 +7,12 @@ import {
 } from "../../../../src/components/account.tsx";
 import { Layout } from "../../../../src/components/layout.tsx";
 import { goneOrThrow, listPasskeys, passkeyRemoved } from "../../../../src/passkeys.tsx";
+import { signedIn } from "../../../../src/sign-in.ts";
 import { acceptsStream, broadcast, Stream, streamResponse } from "../../../../src/turbo.tsx";
 
 // POST /account/passkeys/:id: renames a passkey, in place on this page and on the user's other open pages.
 export const POST = defineHandler(async (c) => {
-  const user = requireAuth(c, { throwRedirect: "/account" });
+  const user = signedIn(c);
   // Always there: the folder is [id].
   const id = c.req.param("id") ?? "";
   const form = await c.req.formData();

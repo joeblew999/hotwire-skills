@@ -1,17 +1,13 @@
 import { defineHandler } from "void";
-import { getUser } from "void/auth";
 import { AccountSignedIn, DeleteAccount } from "../../src/components/account.tsx";
 import { Layout } from "../../src/components/layout.tsx";
 import { listPasskeys } from "../../src/passkeys.tsx";
-import { authErrorMessage, authRoute } from "../../src/sign-in.ts";
+import { authErrorMessage, authRoute, signedIn } from "../../src/sign-in.ts";
 import { acceptsStream, frameRequest, Stream, streamResponse } from "../../src/turbo.tsx";
 
 // GET /account/delete: asks before the account is deleted, in the account page's own frame when that frame asked.
 export const GET = defineHandler(async (c) => {
-  const user = getUser();
-  if (!user) {
-    return c.redirect("/account", 303);
-  }
+  const user = signedIn(c);
   if (frameRequest(c) === "delete_account") {
     return c.html(<DeleteAccount step="confirm" />);
   }
@@ -30,10 +26,7 @@ export const GET = defineHandler(async (c) => {
 // this browser out: back to the account page, which offers signing in. What Better Auth refuses (a session older
 // than a day) is said where the question was.
 export const POST = defineHandler(async (c) => {
-  const user = getUser();
-  if (!user) {
-    return c.redirect("/account", 303);
-  }
+  const user = signedIn(c);
   try {
     await authRoute(c, "/delete-user", {});
   } catch (error) {

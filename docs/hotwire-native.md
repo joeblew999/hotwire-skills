@@ -197,7 +197,8 @@ serve the web app in Vite's test mode, with data of its own, install each app po
 [Maestro](https://maestro.dev) flows in [`flows/`](../example/flows) in it: the same files that `vp run test:browser`
 runs in Chromium, as the pages are the same ([Testing](testing.md#one-set-of-flows-for-the-browser-and-both-apps)).
 What only the apps have is in those files too, as steps for the apps alone: the web navbar is gone and the tabs
-switch, the native "New" button opens the form as the modal the path configuration says, its native Send sends, and
+switch, signing in from the messages is a modal, the native "New" button opens the form as the modal the path
+configuration says, its native Send sends, and
 the modal closes with the message listed and the notice as a native toast, of which the flow takes a screenshot.
 The search is the native search bar, "Sign out" is in the native menu with its alert, and About opens the share
 sheet and the review prompt (iOS) and turns the app's own bars dark and back.

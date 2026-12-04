@@ -222,6 +222,22 @@ export const isPlatform = (name: string | undefined): name is Platform =>
  * are the same HTML in all three. What a flow shares with others is in flows/parts/. */
 export const flowsDir = join(root, "flows");
 export const flowFile = (name: string) => join(flowsDir, `${name}.yaml`);
+
+/** A flow's file and, through it, each file it names: a script (runScript) or another flow (runFlow). */
+export function flowFiles(file: string, found = new Set<string>()): Set<string> {
+  if (found.has(file) || !existsSync(file)) {
+    return found;
+  }
+  found.add(file);
+  if (file.endsWith(".yaml")) {
+    for (const [, named] of readFileSync(file, "utf8").matchAll(
+      /:\s*([\w./-]+\.(?:js|yaml))\s*$/gm,
+    )) {
+      flowFiles(join(dirname(file), named), found);
+    }
+  }
+  return found;
+}
 /** Each flow's name: its file's, without the extension. */
 export function flowNames(): Array<string> {
   return readdirSync(flowsDir)

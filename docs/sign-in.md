@@ -11,6 +11,7 @@ sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, th
 | Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
 | The forms and the passkey list | [`routes/account/`](../example/routes/account) and [`routes/login.tsx`](../example/routes/login.tsx); what they share is [`src/sign-in.ts`](../example/src/sign-in.ts), [`src/passkeys.tsx`](../example/src/passkeys.tsx) and [`src/components/account.tsx`](../example/src/components/account.tsx) |
 | Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
+| A page for a signed-in person | `signedIn(c)` in [`src/sign-in.ts`](../example/src/sign-in.ts), the first line of its route; `/login` brings the visitor back |
 | An account is made by a code alone, and a passkey is a signed-in person's | [`auth.ts`](../example/auth.ts): the passkey plugin's `registration`, and `hooks.before` |
 | Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
 | The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
@@ -132,6 +133,43 @@ That order is what makes the rest hold:
 So the app needs email that arrives: on a dev server Void's inbox has it, and deployed it is real email, from a
 domain of yours ([Deploying](deploying.md#email-from-your-own-domain)).
 
+## A page for a signed-in person
+
+Anyone reads the messages; writing one takes an account. A route that is a signed-in person's says so in its first
+line, with `signedIn` from [`src/sign-in.ts`](../example/src/sign-in.ts):
+
+```tsx
+// routes/messages/index.tsx
+export const POST = defineHandler(async (c) => {
+  const user = signedIn(c);
+  // …
+  const message = await createMessage(body, user);
+```
+
+`signedIn` is Void's `requireAuth` with the example's sign-in page: it gives the user, or stops the handler there
+and sends the visitor to sign in.
+
+| Signed out, asked by | The answer |
+|---|---|
+| A browser, for a page | `302` to `/login?redirect=<the page>`; signing in goes to that page. The address is kept only as a path on this site (`safeRedirect`) |
+| A phone app | `302` to `/login`, with no address to come back to: the apps show signing in as a modal over the page they are on ("Sign in to write a message" opens it), and signing in closes the modal and loads that page again (`/refresh_historical_location`) |
+| A form (`POST`) | `303` to `/login`, and nothing is stored. A form is not sent again after signing in |
+
+The pages say it too: signed out, the messages have "Sign in to write a message" where the form would be, and no
+link to the form's page.
+
+No address is left open by forgetting it: [`src/routes.test.tsx`](../example/src/routes.test.tsx) lists the
+addresses anyone may ask, and asks every other route file, signed out, for its redirect to `/login`. A new route
+fails that test until it calls `signedIn`, or is named in the list.
+
+In a phone app each tab keeps the page it loaded. So after signing in on the Account tab, the Messages tab still
+offers signing in. Its button opens the modal for someone signed in already, and the server cannot answer that
+with a redirect: the iOS app's modal then showed "Error loading page: the page could not be loaded because Turbo is
+not present". A modal's first page is loaded by a web view of its own, which follows the redirect by itself to
+`/refresh_historical_location`, a page without Turbo. So `/login` answers the apps with a page that says who is
+signed in, and "Continue", a link to `/refresh_historical_location`: a visit Turbo asks the app about, which closes
+the modal and loads the tab again.
+
 ## Deleting the account
 
 "Delete this account", at the foot of the account page, asks first, in the page: its link loads the question into
@@ -154,6 +192,8 @@ page.
 ```sh
 vp test                                  # the routes (src/routes.test.tsx), and auth.ts on the real Better Auth (src/auth.test.ts)
 vp run flows:web otp-sign-in             # the flow in a browser, against your dev server
+vp run flows:web new-message             # a signed-out browser asks for the form's page, signs in, and is on it
+vp run flows:ios new-message             # in the iOS app: signing in as a modal over the messages, then the form
 vp run flows:web passkey                 # a passkey in a browser, with a fingerprint reader the flow touches
 vp run flows:ios passkey                 # a passkey in the iOS app, with the simulator's Face ID
 vp run flows:android passkey             # a passkey in the Android app, with the test keeper
@@ -166,6 +206,14 @@ signs out: in a browser, and on the Account tab of both apps, where "Sign out" i
 code where you would, in Void's inbox: [`flows/otp.js`](../example/flows/otp.js) gets the inbox with Void's token
 (`.void/dev-trigger-token`, which the tasks pass to Maestro), and takes the newest code sent to the address. The
 test runs' server is a dev server for this reason ([Testing](testing.md)).
+
+A page for a signed-in person is checked where the example has one, the form that sends a message.
+[`flows/new-message.yaml`](../example/flows/new-message.yaml) asks for the form's page signed out, in a browser,
+is sent to sign in, and comes back to the form. In the apps "Sign in to write a message" opens signing in as a
+modal, and the messages load again with their form
+([`flows/parts/writer.yaml`](../example/flows/parts/writer.yaml),
+[`sign-in.yaml`](../example/flows/parts/sign-in.yaml)). `otp-sign-in.yaml`, in the apps, then meets the Messages tab
+that still offers signing in, and its "Continue".
 
 [`flows/passkey.yaml`](../example/flows/passkey.yaml) signs in with a code, adds a passkey, signs out, signs in
 with the passkey, and deletes the account: in a browser and in both apps, and nothing of a run stays on the server.
@@ -224,4 +272,7 @@ and either app on a phone.
 | `getOTP` of Better Auth's test helpers gives 43 characters, not the 6-digit code | The app keeps its codes hashed (`storeOTP: "hashed"`), and `getOTP` gives what is kept: read the email, as `src/auth.test.ts` does (what `src/email.ts` is given) |
 | In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |
 | "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |
-| In the phone apps, signed in on Account, the Messages tab still says "Sign in with Passkey or Email OTP" | Each tab is a web view with the page it loaded, and nothing tells it that the session changed: it shows it when it loads again. The flow checks the signed-in messages in a browser only |
+| In the phone apps, signed in on Account, the Messages tab still says "Sign in to write a message" | Each tab is a web view with the page it loaded, and nothing tells it that the session changed: it shows it when it loads again. The button says who is signed in, and "Continue" loads the tab again ([above](#a-page-for-a-signed-in-person)) |
+| In the iOS app's modal: "Error loading page. The page could not be loaded because Turbo is not present." | The modal's first page answered with a redirect to a historical location, which the modal's own web view followed: answer with a page, and a link to that location (`routes/login.tsx`) |
+| `vp test` fails at "sends a signed-out visitor to sign in, from every address that is not open to anyone", with a new route's address | The route answered a signed-out visitor. It is a signed-in person's: start it with `signedIn(c)`. Or it is for anyone: name it in the test's list |
+| `401` "Unauthorized" for a signed-out visitor | `requireAuth(c)` without `throwRedirect`: use `signedIn(c)` |

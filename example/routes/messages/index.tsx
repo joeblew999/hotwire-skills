@@ -1,10 +1,10 @@
 import { defineHandler } from "void";
-import { getUser } from "void/auth";
 import { Edge } from "../../src/components/edge.tsx";
 import { Layout, Notice } from "../../src/components/layout.tsx";
 import { MessageForm, MessageItem, NewMessage } from "../../src/components/messages.tsx";
 import { createMessage } from "../../src/messages.ts";
 import { leaveNotice } from "../../src/notice.ts";
+import { signedIn } from "../../src/sign-in.ts";
 import {
   acceptsStream,
   broadcast,
@@ -15,9 +15,11 @@ import {
 
 const sent = "Message sent.";
 
-// POST /messages: both forms send here. The one among the messages is answered with streams, which change the page
-// in place; the one on its own page (`standalone`) with a redirect.
+// POST /messages: both forms send here, from a signed-in person (anyone reads the messages; no one writes one
+// without an account). The one among the messages is answered with streams, which change the page in place; the one
+// on its own page (`standalone`) with a redirect.
 export const POST = defineHandler(async (c) => {
+  const user = signedIn(c);
   const form = await c.req.formData();
   const body = String(form.get("body") ?? "").trim();
   const standalone = form.has("standalone");
@@ -43,7 +45,7 @@ export const POST = defineHandler(async (c) => {
     );
   }
 
-  const message = await createMessage(body, getUser());
+  const message = await createMessage(body, user);
   const prepend = (
     <Stream action="prepend" target="messages">
       <MessageItem message={message} />

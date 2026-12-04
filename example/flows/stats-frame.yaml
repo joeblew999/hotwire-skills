@@ -3,10 +3,7 @@ appId: ${APP}
 name: The stats frame loads when it comes into view
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 # Under the list, which is 50 messages at most: a dev server that has them all is a long way down on a phone. At
 # Maestro's own speed: a faster swipe (speed 100) does not move the page in the Android app.

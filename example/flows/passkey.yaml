@@ -7,9 +7,7 @@ appId: ${APP}
 name: Sign in with a passkey
 ---
 - launchApp
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Send code|Passkeys"

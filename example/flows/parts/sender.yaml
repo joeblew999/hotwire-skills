@@ -1,0 +1,26 @@
+# Someone else, signed in, with no browser: what send.js needs to send a message as another person would, now that
+# writing takes an account. They ask for a code and sign in with it on Better Auth's own routes (ask.js,
+# session.js), which the sign-in forms call for a browser; the code is in Void's inbox, as every code is (otp.js).
+# Their session's cookie stays in output.cookie, for send.js.
+appId: ${APP}
+---
+- evalScript: ${output.sender = 'sender-' + maestro.platform + '@example.com'}
+- runScript:
+    file: ../ask.js
+    env:
+      EMAIL: ${output.sender}
+# Better Auth sends the email just after answering: until it is in the inbox, look again, a moment later.
+- retry:
+    maxRetries: 3
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - runScript:
+          file: ../otp.js
+          env:
+            EMAIL: ${output.sender}
+- runScript:
+    file: ../session.js
+    env:
+      EMAIL: ${output.sender}
+      OTP: ${output.otp}

@@ -1,0 +1,8 @@
+# Waits for the messages page, in a browser, and in the app under its own bars: its form, or, signed out, the button
+# that stands where the form would. The phone apps keep whoever an earlier flow signed in, so a flow starts with
+# either. This is the one place that says how the page is known.
+appId: ${APP}
+---
+- extendedWaitUntil:
+    visible: "Send|Sign in to write a message"
+    timeout: 60000

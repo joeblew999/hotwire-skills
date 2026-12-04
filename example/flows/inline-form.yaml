@@ -1,14 +1,12 @@
-# The form above the messages (src/components/messages.tsx): the server's Turbo Stream answer puts the message in
-# the list and a notice on the page, in place, and the form is emptied. An empty message gets the form back with
-# its error.
+# The form above the messages (src/components/messages.tsx), which a signed-in person has (parts/writer.yaml): the
+# server's Turbo Stream answer puts the message in the list and a notice on the page, in place, and the form is
+# emptied. An empty message gets the form back with its error.
 appId: ${APP}
 name: The inline form adds a message in place
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
+- runFlow: parts/writer.yaml
 
 - evalScript: ${output.text = 'in place ' + Date.now()}
 - runFlow:

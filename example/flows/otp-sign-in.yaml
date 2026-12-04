@@ -7,20 +7,25 @@ appId: ${APP}
 name: Sign in with an email code
 ---
 - launchApp
-# The messages page is there when its form is: in a browser, and in the app under its own bars.
-- extendedWaitUntil:
-    visible: "Send"
-    timeout: 60000
+- runFlow: parts/messages.yaml
 
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Send code|Passkeys"
     timeout: 30000
-# A run that stopped half way leaves the app signed in: it signs out first.
+# A flow before this one, or a run that stopped half way, leaves the app signed in: it signs out first, and starts
+# again, so that each tab of a phone app has the page a signed-out person gets.
 - runFlow:
     when:
       visible: "Passkeys"
-    file: parts/sign-out.yaml
+    commands:
+      - runFlow: parts/sign-out.yaml
+      - launchApp
+      - runFlow: parts/messages.yaml
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Send code"
+          timeout: 30000
 # An address for each platform, as their runs share a server's data.
 - evalScript: ${output.email = maestro.platform + '@example.com'}
 - runFlow:
@@ -62,8 +67,7 @@ name: Sign in with an email code
 - assertVisible: .*${output.email}
 - assertVisible: "No passkeys yet.*"
 - takeScreenshot: otp-sign-in
-# Signed in, a message from another browser still reaches the messages page. In a browser only: in the apps each
-# tab keeps the page it has, so the Messages tab still shows the one from before signing in, until it loads again.
+# Signed in, a message from someone else (parts/sender.yaml) still reaches the messages page. In a browser only.
 - runFlow:
     when:
       platform: Web
@@ -72,6 +76,7 @@ name: Sign in with an email code
       - extendedWaitUntil:
           visible: "Posting as.*"
           timeout: 15000
+      - runFlow: parts/sender.yaml
       - retry:
           maxRetries: 3
           commands:
@@ -80,9 +85,32 @@ name: Sign in with an email code
                 file: send.js
                 env:
                   TEXT: ${output.text}
+                  COOKIE: ${output.cookie}
             - extendedWaitUntil:
                 visible: ${output.text}
                 timeout: 5000
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Passkeys"
+          timeout: 15000
+# In the apps each tab keeps the page it loaded: the Messages tab, loaded signed out, still offers signing in. Its
+# button has no one left to sign in: the modal it opens says who is signed in, and "Continue" closes it and loads
+# the tab again, with the form (routes/login.tsx).
+- runFlow:
+    when:
+      true: ${maestro.platform != 'web'}
+    commands:
+      - tapOn: "Messages"
+      - assertVisible: "Sign in to write a message"
+      - tapOn: "Sign in to write a message"
+      - extendedWaitUntil:
+          visible: "Continue"
+          timeout: 30000
+      - takeScreenshot: signed-in-already
+      - tapOn: "Continue"
+      - extendedWaitUntil:
+          visible: "Send"
+          timeout: 30000
       - tapOn: "Account"
       - extendedWaitUntil:
           visible: "Passkeys"
