@@ -4,6 +4,7 @@
 // Maestro flows' (flows/passkey-sign-up.yaml); src/routes.test.tsx has the app's own routes, with Better Auth faked.
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { testUtils } from "better-auth/plugins";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -38,24 +39,29 @@ type Tables = {
   passkey: Array<{ userId: string; name?: string }>;
 };
 
-/** The app's Better Auth, on tables of its own. */
+/** The app's Better Auth, on tables of its own, and Better Auth's test helpers (its testUtils plugin), which make a
+ * user and a session with no sign-in. They are this instance's only, never auth.ts's: whoever reaches them is
+ * anyone they like. */
 async function start() {
   const tables: Tables = { user: [], session: [], account: [], verification: [], passkey: [] };
   const { default: config } = await import("../auth.ts");
-  const auth = betterAuth(
-    config({
-      defaults: {
-        baseURL: origin,
-        secret: "a-secret-for-the-tests-of-auth-ts-only",
-        trustedOrigins: [origin],
-        database: memoryAdapter(tables),
-      },
-      env: {},
-      dialect: "sqlite",
-      request: new Request(`${origin}/account`),
-    }),
-  );
-  return { auth, tables };
+  const options = config({
+    defaults: {
+      baseURL: origin,
+      secret: "a-secret-for-the-tests-of-auth-ts-only",
+      trustedOrigins: [origin],
+      database: memoryAdapter(tables),
+    },
+    env: {},
+    dialect: "sqlite",
+    request: new Request(`${origin}/account`),
+  });
+  const auth = betterAuth({
+    ...options,
+    plugins: [...options.plugins, testUtils()],
+  });
+  const { test: helpers } = await auth.$context;
+  return { auth, tables, helpers };
 }
 
 /** What these tests read of an answer of Better Auth's. */
@@ -94,9 +100,13 @@ function read(status: number, body: unknown): Answer {
   return answer;
 }
 
-/** One visitor: a browser's cookies, kept from answer to request. */
-function visitor(auth: Awaited<ReturnType<typeof start>>["auth"]) {
+/** One visitor: a browser's cookies, kept from answer to request. `cookie` is what it starts with (signedIn). */
+function visitor(auth: Awaited<ReturnType<typeof start>>["auth"], cookie = "") {
   const cookies = new Map<string, string>();
+  if (cookie) {
+    const [name, ...value] = cookie.split("=");
+    cookies.set(name, value.join("="));
+  }
   return {
     async ask(path: string, body?: Sent): Promise<Answer> {
       const headers = new Headers({ Origin: origin });
@@ -309,6 +319,14 @@ async function signInWithCode(page: Visitor, email: string) {
   return page.ask("/sign-in/email-otp", { email, otp: state.codes.get(email) });
 }
 
+/** The page of an account that is signed in already, for a test of what comes after signing in: the test helpers
+ * make the account, its address confirmed, and its session, with no code and no email. */
+async function signedIn({ auth, helpers }: Awaited<ReturnType<typeof start>>, email: string) {
+  const account = await helpers.saveUser(helpers.createUser({ email, name: "" }));
+  const headers = await helpers.getAuthHeaders({ userId: account.id });
+  return visitor(auth, headers.get("cookie") ?? "");
+}
+
 const user = async (page: Visitor) => (await page.ask("/get-session")).user;
 
 beforeEach(() => {
@@ -421,9 +439,9 @@ describe("an account made with a passkey, and its address", () => {
 
 describe("a passkey added to an account, signed in", () => {
   test("is the account's own, and its open pages are told", async () => {
-    const { auth, tables } = await start();
-    const page = visitor(auth);
-    await signInWithCode(page, "ada@example.com");
+    const app = await start();
+    const { tables } = app;
+    const page = await signedIn(app, "ada@example.com");
 
     const options = await page.ask("/passkey/generate-register-options?name=Laptop");
     const added = await page.ask("/passkey/verify-registration", {
@@ -437,9 +455,9 @@ describe("a passkey added to an account, signed in", () => {
   });
 
   test("never makes another account, whatever address the request carries", async () => {
-    const { auth, tables } = await start();
-    const page = visitor(auth);
-    await signInWithCode(page, "ada@example.com");
+    const app = await start();
+    const { tables } = app;
+    const page = await signedIn(app, "ada@example.com");
 
     const added = await signUp(page, "eve@example.com", await device());
     expect(added.status).toBe(200);
@@ -448,9 +466,9 @@ describe("a passkey added to an account, signed in", () => {
   });
 
   test("needs a session no older than a day", async () => {
-    const { auth, tables } = await start();
-    const page = visitor(auth);
-    await signInWithCode(page, "ada@example.com");
+    const app = await start();
+    const { tables } = app;
+    const page = await signedIn(app, "ada@example.com");
     tables.session[0].createdAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
 
     const options = await page.ask("/passkey/generate-register-options");

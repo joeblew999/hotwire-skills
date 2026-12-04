@@ -205,7 +205,8 @@ HOTWIRE_URL=https://<your app> vp run flows:web passkey-sign-up
 ```
 
 No server here notes the files that flow was made of, so no pass is kept: it runs each time, and what it makes (an
-account, a message) stays in the deployed app's data. A deployed app has no inbox either: the task gives the flow an
+account, a message) stays in the deployed app's data: the app has no route for tests that would take it away
+([Signing in](sign-in.md#checking-it)). A deployed app has no inbox either: the task gives the flow an
 empty `INBOX_TOKEN`, and a flow leaves out what reads a code there, as `passkey-sign-up.yaml` leaves out confirming
 the address (`runFlow: when: true: ${INBOX_TOKEN != ''}`). A flow that is nothing without the inbox, such as
 `otp-sign-in.yaml`, is a dev server's only. In a phone app the flow runs in the app the device has: build it for

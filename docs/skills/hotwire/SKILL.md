@@ -116,7 +116,8 @@ or its last segment has a dot.
 - Signing up with a passkey is the passkey plugin's registration with `requireSession: false`: `resolveUser` and
   `afterVerification` in `auth.ts` make the account, unverified. Keep its two hooks: a sign-in code that proves an
   unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
-  What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`.
+  What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`. Better Auth's `testUtils` is that
+  test's own (a signed-in account to start from): never in `auth.ts`, and never behind a route, local or deployed.
 - After a deploy, check the deployed app with the same flow: `HOTWIRE_URL=https://… vp run flows:web
   passkey-sign-up`, and in the iOS app built for that address (`deploying.md`). The Android test keeper is for a
   name on this Mac only: never make it a deployed app's keeper.

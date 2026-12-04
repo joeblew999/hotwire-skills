@@ -171,6 +171,13 @@ tables in memory, with a passkey the test makes as a device does (a key pair, an
 signing up, the address that has an account, the sign-in code that takes an unconfirmed account and its passkeys,
 confirming from the account, and the session that is too old to add a passkey.
 
+Where a test is about what comes after signing in, its account and session come from Better Auth's own test helpers
+(`testUtils`, in `better-auth/plugins`: `createUser`, `saveUser`, `getAuthHeaders`), with no code and no email. The
+test adds that plugin to its own instance, and `auth.ts` never has it: the helpers make a session for any account,
+and Better Auth's source says to keep them out of an app's config. So no server has them, local or deployed, and no
+route stands in for them, with a secret or without: a flow signs up and signs in as anyone does, and reads a code
+where the email goes, in Void's inbox.
+
 - **In a browser** the reader is Chrome's own virtual authenticator. The page's request waits for the touch, as it
   would at a real reader, and never reaches your Mac's Touch ID.
 - **In the iOS app** iOS asks first in its own sheet ("Save a passkey?", then "Sign In"), which the flow presses,
@@ -204,6 +211,7 @@ phone.
 | No limit on sending codes, deployed | The route calls `getAuth(c).api`, which skips it: call Better Auth's route (`authRoute`) |
 | "Missing Better Auth secret" from `vp preview` | A production build needs `BETTER_AUTH_SECRET` in `.env`; a dev server has Void's own |
 | A passkey changed on one device doesn't show on another | The page doesn't follow `user:<id>`, or `src/live.ts` refuses it |
+| `getOTP` of Better Auth's test helpers gives 43 characters, not the 6-digit code | The app keeps its codes hashed (`storeOTP: "hashed"`), and `getOTP` gives what is kept: read the email, as `src/auth.test.ts` does (what `src/email.ts` is given) |
 | In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |
 | "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |
 | In the phone apps, signed in on Account, the Messages tab still says "Sign in with Passkey or Email OTP" | Each tab is a web view with the page it loaded, and nothing tells it that the session changed: it shows it when it loads again. The flow checks the signed-in messages in a browser only |
