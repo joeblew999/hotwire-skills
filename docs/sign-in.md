@@ -1,6 +1,6 @@
 # Signing in
 
-No passwords: a code by email, or a passkey. Both come from [Better Auth](https://www.better-auth.com), which Void
+No passwords: a code by email, or a passkey, and either one makes the account. Both come from [Better Auth](https://www.better-auth.com), which Void
 sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, the session cookie), and which
 [`auth.ts`](../example/auth.ts) configures. The pages are Turbo forms, like any other ([Forms](forms.md)).
 
@@ -10,6 +10,7 @@ sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, th
 | Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
 | The forms and the passkey list | [`routes/account/`](../example/routes/account) and [`routes/login.tsx`](../example/routes/login.tsx); what they share is [`src/sign-in.ts`](../example/src/sign-in.ts), [`src/passkeys.tsx`](../example/src/passkeys.tsx) and [`src/components/account.tsx`](../example/src/components/account.tsx) |
 | Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
+| Signing up with a passkey, and confirming the address after | [`auth.ts`](../example/auth.ts): the passkey plugin's `registration`, and two hooks; [`routes/account/confirm/`](../example/routes/account/confirm) |
 | Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
 | The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
 
@@ -82,17 +83,20 @@ The system gives a passkey only to an app that the page's domain names: the file
   builds it under the team the server names: `APPLE_TEAM_ID`, `XXXXXXXXXX` until you set yours. iOS says the passkey
   was asked for at the domain alone (`https://hotwire.localhost`, no port), which [`auth.ts`](../example/auth.ts)
   accepts beside the page's own origin.
-- **Android**, on a dev server too. Android keeps no passkeys itself: it asks an app on the device that does, on a
-  phone usually Google Password Manager with a Google account. An emulator has none as it comes, and then Android
-  offers only "Create passkey on another device?". So the example has a keeper of its own,
-  [`native/android/keeper`](../example/native/android/keeper): a second small app in the same Gradle project, which
-  `vp run android` builds, installs beside the app and makes the emulator's keeper (the two settings that Android's
-  "Passwords, passkeys & accounts" screen writes). Android still asks in its own sheet, and the keeper then makes
-  the passkey or signs with it, without a finger: it is for an emulator, never a phone. Android says the passkey
-  was asked for by the app's signing certificate (`android:apk-key-hash:…`), which `auth.ts` accepts for the one in
-  `ANDROID_SHA256_FINGERPRINT`. A dev server takes this Mac's debug key for it, which signs every debug build
-  (`androidDebugKey` in `vite.config.ts`), unless you name one. `/.well-known/assetlinks.json` names the app by the
-  same certificate, for Google Password Manager on a real phone; the emulator's keeper does not ask for it.
+- **Android**, on a dev server too. Android keeps no passkeys itself: it asks the keepers the device has on, and
+  an emulator comes with one, Google Password Manager. That one gives a passkey only to an app the domain names in
+  `/.well-known/assetlinks.json`, a file Google must be able to retrieve
+  ([Android's prerequisites](https://developer.android.com/identity/credential-manager/prerequisites)), which it
+  can't from a name on your Mac. So for a name on your Mac, and only for one, the example has a keeper of its own
+  for tests, [`native/android/keeper`](../example/native/android/keeper): a second small app in the same Gradle
+  project, which `vp run android` builds, installs, and sends new passkeys to, beside the emulator's own keeper
+  (the two settings that Android's "Passwords, passkeys & accounts" screen writes). Android still asks in its own
+  sheet; the test keeper then makes the passkey or signs with it, without a finger and without reading
+  `assetlinks.json`. Android says the passkey was asked for by the app's signing certificate
+  (`android:apk-key-hash:…`), which `auth.ts` accepts for the one in `ANDROID_SHA256_FINGERPRINT`: a wrong one fails
+  on a dev server as it would deployed. A dev server takes this Mac's debug key for it, which signs every debug
+  build (`androidDebugKey` in `vite.config.ts`), unless you name one. `/.well-known/assetlinks.json` names the app
+  by the same certificate.
 
 When the system refuses, the page shows its reason ("iOS gave no passkey (1004): Application with identifier … is
 not associated with domain …"; "Android gave no passkey (…): …").
@@ -107,14 +111,41 @@ connection across Turbo visits, so one opened signed out can't follow `user:<id>
 who each page is for (`<meta name="live-owner">`), and
 [`src/live-stream-source.ts`](../example/src/live-stream-source.ts) opens the connection again when that changes.
 
+## Signing up with a passkey
+
+Signed out, "Sign up with Passkey" makes an account for the address in the email field, with a passkey the device
+makes, and signs it in: no email, no code. It is the passkey plugin's own registration, with `requireSession: false`
+in [`auth.ts`](../example/auth.ts):
+
+- The page sends the address as the plugin's `context`, and asks for a session
+  (`authClient.passkey.addPasskey({ context, createSession: true })`; in the apps, the same two requests by `fetch`).
+- `resolveUser` says who the passkey is for. It refuses what is no address, and an address that has an account
+  ("That address has an account: sign in to it."), which tells anyone whether an address has one, as sign-up forms do.
+- `afterVerification` makes the user once the passkey is checked, and the plugin signs it in.
+
+Nothing proves the address is theirs, so the account is `emailVerified: false`. The account page says "Not
+confirmed" and asks: `POST /account/confirm/send` emails a code to the account's own address, never one the form
+names, and `POST /account/confirm/verify` confirms it with Better Auth's `/api/auth/email-otp/verify-email`. Signed
+in, so the passkey stays.
+
+Until then the account is whoever proves the address. When a sign-in code proves an unverified address, Better Auth
+ends the account's sessions, as the person with the mailbox may not be who made the account. Its passkey plugin
+leaves the passkeys, so `databaseHooks.user.update.after` in `auth.ts` removes them: otherwise someone could make an
+account for your address before you do, and keep a passkey to it after you sign in.
+
+With `requireSession` off, the plugin no longer asks that a signed-in person's session be fresh (a day, Better
+Auth's `freshAge`) before it adds a passkey to their account. `hooks.before` in `auth.ts` asks it again ("Sign in
+again to add a passkey."), as a passkey outlives the session that added it.
+
 ## Checking it
 
 ```sh
-vp test                                  # the routes: src/routes.test.tsx, "signing in…" and "the account's passkeys"
+vp test                                  # the routes (src/routes.test.tsx), and auth.ts on the real Better Auth (src/auth.test.ts)
 vp run flows:web otp-sign-in             # the flow in a browser, against your dev server
 vp run flows:web passkey                 # a passkey in a browser, with a fingerprint reader the flow touches
 vp run flows:ios passkey                 # a passkey in the iOS app, with the simulator's Face ID
-vp run flows:android passkey             # a passkey in the Android app, with the emulator's keeper
+vp run flows:android passkey             # a passkey in the Android app, with the test keeper
+vp run flows:web passkey-sign-up         # signing up with a passkey; flows:ios and flows:android too
 curl https://hotwire.localhost/.well-known/apple-app-site-association   # what iOS asks, on port 443
 vp run test:all                          # it in a browser and in both apps, on the test server
 ```
@@ -130,6 +161,16 @@ and in both apps. A passkey needs a fingerprint or a face, which no flow has. So
 a reader for its device ([`tasks/reader.ts`](../example/tasks/reader.ts)), and the flow touches it with a step of
 its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the button.
 
+[`flows/passkey-sign-up.yaml`](../example/flows/passkey-sign-up.yaml) signs up with a passkey, confirms the address
+with the code in Void's inbox, signs out and signs in with the passkey, in the same three places. The two flows
+share what the system asks and the touch ([`flows/parts/passkey-make.yaml`](../example/flows/parts/passkey-make.yaml),
+[`passkey-use.yaml`](../example/flows/parts/passkey-use.yaml)).
+
+[`src/auth.test.ts`](../example/src/auth.test.ts) asks `auth.ts` itself, on Better Auth as it is installed with its
+tables in memory, with a passkey the test makes as a device does (a key pair, and what WebAuthn has a device send):
+signing up, the address that has an account, the sign-in code that takes an unconfirmed account and its passkeys,
+confirming from the account, and the session that is too old to add a passkey.
+
 - **In a browser** the reader is Chrome's own virtual authenticator. The page's request waits for the touch, as it
   would at a real reader, and never reaches your Mac's Touch ID.
 - **In the iOS app** iOS asks first in its own sheet ("Save a passkey?", then "Sign In"), which the flow presses,
@@ -137,10 +178,12 @@ its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the but
   By hand, that is the Simulator's Features menu: Face ID, Enrolled, then Matching Face.
 - **In the Android app** Android asks in its own sheet ("Create passkey to sign in to Hotwire?", then "Use your
   saved passkey for Hotwire", or a list to choose from when the emulator keeps several), which the flow presses.
-  The keeper asks for no finger, so the touch does nothing there. A run that stopped at the sheet leaves it up in
+  The test keeper asks for no finger, so the touch does nothing there. A run that stopped at the sheet leaves it up in
   the app's place; the reader closes it before the next flow.
 
-What no flow checks: Google Password Manager on a real phone, with a Google account and a public domain.
+What no flow checks, and nothing has yet: the deployed app's passkeys in the phone apps, where Apple's servers
+read the domain's file for iOS, and Google Password Manager, with a Google account, keeps Android's
+([Deploying](deploying.md#email-and-passkeys)).
 
 ## What breaks
 
@@ -148,7 +191,10 @@ What no flow checks: Google Password Manager on a real phone, with a Google acco
 |---|---|
 | "Sign in with Passkey" and "Add passkey" do nothing in a browser, and the console is empty | The controller is a bridge component, which loads only in an app with its native half: one with a browser half overrides `shouldLoad` |
 | In the iOS app: "iOS gave no passkey (1004): Application with identifier … is not associated with domain …" | The name did not name the app when iOS asked, which it does as the app is installed. Nothing answered on the Mac's port 443 (no dev server was running, or another program has the port), or the app was built under another team than `APPLE_TEAM_ID`. Start the dev server, then `vp run ios` |
-| In the Android app, "Add passkey" opens "Create passkey on another device?" | The emulator has nothing that keeps a passkey: `vp run android` installs the example's keeper and chooses it ("Test passkeys" under Settings, "Passwords, passkeys & accounts") |
+| In the Android app on a dev server, "Add passkey" opens "Create passkey on another device?" | Nothing on the emulator keeps a passkey for a name on your Mac: `vp run android` installs the example's test keeper and sends new passkeys to it ("Test passkeys" under Settings, "Passwords, passkeys & accounts") |
+| "That address has an account: sign in to it." under "Sign up with Passkey" | The address signed up or signed in before: sign in with its passkey, or with a code |
+| After signing in with a code, the account's passkeys are gone | The account was made with a passkey and its address never confirmed: a sign-in code then takes the account, by design. Confirm the address from the account page |
+| "Sign in again to add a passkey." | The session is older than a day (Better Auth's `freshAge`) |
 | The form says the code is on its way, and none comes | Better Auth sends in the background: read the server's log |
 | "neither SEND_EMAIL nor __VOID_PROXY is available", and no inbox printed when the dev server starts | Nothing Void scans imports `void/email`: keep it in `src/` |
 | "'from' is required" in the log | No `email.from` in `void.config.ts` |

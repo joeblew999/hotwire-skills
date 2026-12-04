@@ -1,6 +1,19 @@
 import { passkey } from "@better-auth/passkey";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { defineAuth } from "void/auth";
+
+/** The address someone signing up with a passkey typed, which the page sends as the passkey plugin's `context`. */
+function signUpEmail(context: string | null | undefined): string {
+  const email = (context ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new APIError("BAD_REQUEST", { message: "Enter a valid email address." });
+  }
+  return email;
+}
+
+const taken = () =>
+  new APIError("BAD_REQUEST", { message: "That address has an account: sign in to it." });
 
 function androidApkOrigin(fingerprint: unknown): string | null {
   if (typeof fingerprint !== "string" || fingerprint.trim() === "") {
@@ -35,22 +48,89 @@ export default defineAuth(({ defaults, request, env }) => {
     appName: "Hotwire on Void",
     // Passwordless: Email OTP for sign-in and recovery, Passkeys for one-tap biometric login.
     emailAndPassword: { enabled: false },
+    hooks: {
+      // With requireSession off, the passkey plugin no longer asks that a signed-in person's session be fresh
+      // (Better Auth's freshAge, a day) before it adds a passkey to their account. It still must be: a passkey
+      // outlives the session that added it.
+      before: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path !== "/passkey/generate-register-options" &&
+          ctx.path !== "/passkey/verify-registration"
+        ) {
+          return;
+        }
+        const session = await getSessionFromCtx(ctx);
+        const freshAge = ctx.context.sessionConfig.freshAge * 1000;
+        if (
+          session &&
+          freshAge !== 0 &&
+          Date.now() - new Date(session.session.createdAt).getTime() >= freshAge
+        ) {
+          throw new APIError("FORBIDDEN", { message: "Sign in again to add a passkey." });
+        }
+      }),
+    },
+    databaseHooks: {
+      user: {
+        update: {
+          // An account made with a passkey has an address that no one has proven. When a sign-in code proves it,
+          // whoever has the mailbox may not be who made the account: Better Auth ends the account's sessions and
+          // marks the address verified (its only change to a user on that route), and the passkeys made before
+          // go too. Confirming the address from the account page, signed in, keeps them.
+          async after(user, ctx) {
+            if (ctx?.path === "/sign-in/email-otp") {
+              await ctx.context.adapter.deleteMany({
+                model: "passkey",
+                where: [{ field: "userId", value: user.id }],
+              });
+            }
+          },
+        },
+      },
+    },
     plugins: [
       passkey({
         rpName: "Hotwire on Void",
         rpID,
         origin: origins,
         registration: {
-          async afterVerification({ user }) {
-            // Notify every open web or mobile session for this user so passkey lists update live.
-            const { live } = await import("./src/live.ts");
-            await live.publish(
-              `user:${user.id}`,
-              '<turbo-stream action="refresh"></turbo-stream>',
-              {
-                type: "turbo-stream",
-              },
+          // Signed out, a passkey makes the account ("Sign up with Passkey", docs/sign-in.md): the plugin then asks
+          // who the passkey is for (resolveUser), and once the passkey is checked, afterVerification makes the
+          // account, which the plugin signs in (the page asks it to: createSession).
+          requireSession: false,
+          async resolveUser({ ctx, context }) {
+            const email = signUpEmail(context);
+            if (await ctx.context.internalAdapter.findUserByEmail(email)) {
+              throw taken();
+            }
+            // No account yet, so no id: this one only names the request, until the passkey is checked.
+            return { id: `signup:${crypto.randomUUID()}`, name: email, displayName: email };
+          },
+          async afterVerification({ ctx, user, context }) {
+            if (await ctx.context.internalAdapter.findUserById(user.id)) {
+              // An account's own new passkey: every open web or mobile session of it updates its passkey list.
+              const { live } = await import("./src/live.ts");
+              await live.publish(
+                `user:${user.id}`,
+                '<turbo-stream action="refresh"></turbo-stream>',
+                {
+                  type: "turbo-stream",
+                },
+              );
+              return;
+            }
+            // A new account. Nothing proves the address is this person's, so it is not verified: the account page
+            // asks them to confirm it with a code, and until then a sign-in code to that address takes the account
+            // over (databaseHooks, below).
+            const email = signUpEmail(context);
+            if (await ctx.context.internalAdapter.findUserByEmail(email)) {
+              throw taken();
+            }
+            const made = await ctx.context.internalAdapter.createUser(
+              { email, name: "", emailVerified: false },
+              { method: "passkey" },
             );
+            return { userId: made.id };
           },
         },
       }),

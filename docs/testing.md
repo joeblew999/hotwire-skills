@@ -72,7 +72,8 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 | `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view | |
 | `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match | A native search bar, not the page's field |
 | `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. That messages still arrive live once signed in is checked in a browser only: an app's Messages tab keeps the page it loaded before |
-| `passkey.yaml` | In a browser and both apps: "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the emulator's keeper of passkeys (`native/android/keeper`), which asks for no finger |
+| `passkey.yaml` | In a browser and both apps: "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the example's test keeper of passkeys (`native/android/keeper`), which asks for no finger |
+| `passkey-sign-up.yaml` | Signed out, "Sign up with Passkey" makes an account for the address in the email field and signs it in; the account says "Not confirmed" until the code from Void's inbox confirms the address; signed out, the passkey signs in | The same sheets and reader as `passkey.yaml`: the two share them (`parts/passkey-make.yaml`, `parts/passkey-use.yaml`) |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
 
 How one file runs in three places:
@@ -137,12 +138,13 @@ of. Until one of those files changes, the pass is replayed, with its screenshots
 |---|---|---|
 | `src/sign-in.ts` | `otp-sign-in` | `otp-sign-in` |
 | `routes/messages/new.tsx` | `new-message` | `new-message` |
-| `routes/about.tsx` | `about`, `navigation`, `live-updates`: the three that open About | All eight: an app loads every tab's page when it opens |
-| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All eight: every page has these | All eight |
-| Swift (`native/ios/App/`) | None | iOS's eight, none of Android's |
-| A path configuration (`public/configurations/`) | None | All eight of both |
+| `routes/about.tsx` | `about`, `navigation`, `live-updates`: the three that open About | All ten: an app loads every tab's page when it opens |
+| `src/components/layout.tsx`, a Stimulus controller, `src/app.css` | All ten: every page has these | All ten |
+| Swift (`native/ios/App/`) | None | iOS's ten, none of Android's |
+| A path configuration (`public/configurations/`) | None | All ten of both |
 | `flows/about.yaml` | `about` | `about` |
-| `flows/parts/field.yaml` | The five that use a field | The same five |
+| `flows/parts/field.yaml` | The seven that use a field | The same seven |
+| `flows/parts/passkey-make.yaml` | `passkey`, `passkey-sign-up` | The same two |
 | `flows/send.js` | `live-updates`, `otp-sign-in`, `search-messages` | The same three |
 | A guide page, `routes.test.tsx`, a page no flow opens | None | None |
 

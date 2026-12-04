@@ -9,7 +9,7 @@ emulator. Each row is one step of one file, in three places.
 They are not in git: they are files of the repository's
 [`docs-media` release](https://github.com/joeblew999/hotwire-skills/releases/tag/docs-media), which each publish
 replaces, and this page links them there. There are no videos: `vp run record` in the app makes one of a flow in
-each phone app ([Getting started](getting-started.md)), and this page links none, as the iOS app's eight alone take a
+each phone app ([Getting started](getting-started.md)), and this page links none, as the iOS app's ten alone take a
 quarter of an hour of its simulator at each publish.
 
 They are this repository's, not the app's, so their tasks are at the repository's root (`vite.config.ts` there, with
@@ -103,12 +103,21 @@ a native menu, and asks first in a native alert.
 
 [`passkey.yaml`](../example/flows/passkey.yaml), in a browser and in both apps: "Add passkey" makes a passkey, and
 after signing out "Sign in with Passkey" signs in with it, each time when the flow touches its device's reader: a
-fingerprint reader in the browser, the simulator's Face ID in the iOS app; the Android emulator's keeper of
+fingerprint reader in the browser, the simulator's Face ID in the iOS app; the Android emulator's test keeper of
 passkeys asks for none ([Signing in](sign-in.md#checking-it)).
 
 | Chromium, a passkey added | Chromium, signed in with it | iOS, signed in with it | Android, signed in with it |
 |---|---|---|---|
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-added-web.png" width="360" alt="The account page with one passkey in its list"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-web.png" width="360" alt="The account page after signing in with the passkey"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-ios.png" width="170" alt="The account tab of the iOS app after signing in with the passkey"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-in-android.png" width="170" alt="The account tab of the Android app after signing in with the passkey"> |
+
+[`passkey-sign-up.yaml`](../example/flows/passkey-sign-up.yaml), in a browser and in both apps: signed out, "Sign up
+with Passkey" makes an account for the address in the email field, with a passkey the device makes, and signs it
+in. The account says its address is not confirmed, until a code sent there confirms it
+([Signing in](sign-in.md#signing-up-with-a-passkey)).
+
+| Chromium | iOS | Android |
+|---|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-web.png" width="360" alt="The account page after signing up with a passkey: not confirmed, with one passkey"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-ios.png" width="170" alt="The account tab after signing up with a passkey, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-android.png" width="170" alt="The account tab after signing up with a passkey, on Android"> |
 
 ## About: the appearance, and sharing and rating in the apps
 

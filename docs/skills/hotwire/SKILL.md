@@ -108,11 +108,15 @@ or its last segment has a dot.
   passing on the cookie it sets: only those routes are rate-limited, and `getAuth(c).api` skips the limit.
 - A form's redirect is a path read with `new URL` against the request and kept only on the same origin
   (`safeRedirect`).
-- A passkey is checked by `flows/passkey.yaml`, in a browser and in both apps: the flow touches its device's
-  reader (`flows/touch.js`, `tasks/reader.ts`), never a page or a test with an authenticator of its own. The iOS
-  app gets a passkey on a dev server because the server's name names the app, on port 443; the Android app because
-  `vp run android` gives the emulator the example's keeper of passkeys (`native/android/keeper`) and the dev
-  server takes this Mac's debug key as the app's (`sign-in.md`).
+- A passkey is checked by `flows/passkey.yaml` and `flows/passkey-sign-up.yaml`, in a browser and in both apps:
+  the flow touches its device's reader (`flows/touch.js`, `tasks/reader.ts`), never a page with an authenticator
+  of its own. The iOS app gets a passkey on a dev server because the server's name names the app, on port 443; the
+  Android app because `vp run android` adds the example's test keeper of passkeys (`native/android/keeper`) for a
+  name on this Mac, and only for one, and the dev server takes this Mac's debug key as the app's (`sign-in.md`).
+- Signing up with a passkey is the passkey plugin's registration with `requireSession: false`: `resolveUser` and
+  `afterVerification` in `auth.ts` make the account, unverified. Keep its two hooks: a sign-in code that proves an
+  unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
+  What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`.
 - A signed-in page follows `user:<id>`, and the live connection is opened again when `<meta name="live-owner">`
   changes, as Void ties a connection to whoever opened it. Never show a user's email address on a public page or
   topic.

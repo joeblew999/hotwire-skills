@@ -178,7 +178,7 @@ browsers too, and asks for your password once.
 | The project | `native/ios/project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes the Xcode project from it, so none is kept | `native/android/`: a Gradle project, with its wrapper |
 | The app | `App/AppDelegate.swift`, `App/SceneDelegate.swift` | `ExampleApplication.kt`, `MainActivity.kt` |
 | The bridge components | joemasilotti/bridge-components' Swift package, in `project.yml`; `App/PasskeyComponent.swift` | Its JitPack library, in `app/build.gradle.kts`; `PasskeyComponent.kt` |
-| What keeps a passkey ([Signing in](sign-in.md#passkeys)) | The simulator's own Passwords | `keeper/`, a second app that `vp run android` installs on the emulator |
+| What keeps a passkey ([Signing in](sign-in.md#passkeys)) | The simulator's own Passwords | The emulator's own keeper, Google Password Manager; for a name on your Mac, which Google can't read, `keeper/`: a second app, for tests, that `vp run android` installs beside it |
 | The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
 | The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |
 

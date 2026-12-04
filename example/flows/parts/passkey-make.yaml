@@ -1,0 +1,30 @@
+# The device makes a passkey, after a button on the page asked for one ("Add passkey", "Sign up with Passkey"). The
+# phone apps ask the system, which asks first in a sheet of its own: the flow presses it. Then the device's reader
+# answers, when the flow touches it (touch.js): the command that runs the flow has one for its device
+# (tasks/reader.ts). In a browser that is a fingerprint reader the page's request waits for. iOS looks for the
+# face, which the simulator is told it sees. On an Android emulator the passkey is kept by the example's test
+# keeper (native/android/keeper), which asks for no finger: there the touch does nothing.
+appId: ${APP}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Create passkey to sign in to.*"
+          timeout: 15000
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Save a passkey\\?"
+          timeout: 15000
+      - tapOn:
+          text: "Add Passkey"
+          below: "Save a passkey\\?"
+      - extendedWaitUntil:
+          visible: "Face ID"
+          timeout: 15000
+- runScript: ../touch.js

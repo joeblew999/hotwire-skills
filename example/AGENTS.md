@@ -34,8 +34,8 @@ repository has the same pages and the rules for where each part goes.
 - **Leave the developer's apps working.** A page change reaches their apps by itself. A change to Swift or Kotlin does
   not: their apps are the old build until built again. When such a change is done and their dev server is running,
   run `vp run ios` and `vp run android` without the mode too, so their simulator and emulator have it.
-- **A change comes with its proof.** What the server answers gets a test in `src/routes.test.tsx`; what a page does
-  gets a Maestro flow in `flows/`.
+- **A change comes with its proof.** What the server answers gets a test in `src/routes.test.tsx` (what `auth.ts`
+  answers, in `src/auth.test.ts`); what a page does gets a Maestro flow in `flows/`.
 - **One flow, three places.** The pages are the same HTML in the browser and in both phone apps, so a flow is
   written once and runs in all three (`flows:web`, `flows:ios`, `flows:android`). Only what the apps draw themselves
   (their bars, tabs, native buttons, sheets and alerts) is a step for one platform, under `runFlow: when:` in the

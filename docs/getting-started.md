@@ -84,8 +84,9 @@ src/                   what the routes share, and the browser's code
   email.ts             the email the app sends (the sign-in code), with Void's email
   auth-client.ts       Better Auth in the browser, for passkeys
   routes.test.tsx      the server tests
+  auth.test.ts         auth.ts on the real Better Auth: signing up with a passkey
 flows/                 the Maestro flows: each written once, for the browser and both phone apps
-native/                the iOS and Android apps, and a keeper of passkeys for the Android emulator
+native/                the iOS and Android apps, and a test keeper of passkeys for the Android emulator
 tasks/                 the code of the tasks in vite.config.ts (vp run), in TypeScript
 mise.toml              the tools (Node, Vite+, mkcert, Java, XcodeGen, Maestro, Android's), and nothing else
 auth.ts                sign-in: Better Auth's email codes and passkeys (Signing in)

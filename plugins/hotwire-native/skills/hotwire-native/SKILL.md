@@ -137,8 +137,9 @@ export default class extends BridgeComponent<HTMLElement> {
   server too: `?mode=developer` on the entitlement makes the simulator ask the Mac itself, on port 443 whatever the
   pages' port, for an app built under the team the file names. iOS says the passkey was asked for at
   `https://<domain>`, without a port, which the server must accept. Android: Digital Asset Links
-  (`/.well-known/assetlinks.json`), and an app on the device that keeps passkeys (a credential provider), which an
-  emulator lacks as it comes: the example installs a small one of its own there. Android says the passkey was asked
+  (`/.well-known/assetlinks.json`, which Google must be able to retrieve), and an app on the device that keeps
+  passkeys (a credential provider): Google Password Manager, which can't read a name on your Mac, so for one the
+  example installs a small test provider of its own beside it. Android says the passkey was asked
   for by the app's signing certificate (`android:apk-key-hash:<its SHA-256, base64url>`), which the server must
   accept: for a debug build, the debug key's.
 - Show the system's own reason when it gives no passkey (`localizedFailureReason`, the exception's message): a

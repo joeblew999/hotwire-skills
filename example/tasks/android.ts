@@ -14,6 +14,7 @@ import {
   fail,
   flowsKept,
   nativeDir,
+  output,
   pruneFlowOutput,
   run,
   runFlows,
@@ -24,10 +25,38 @@ import {
 
 const androidDir = join(nativeDir, "android");
 const apk = join(androidDir, "app/build/outputs/apk/debug/app-debug.apk");
-// An emulator has nothing that keeps passkeys: the example's own keeper (native/android/keeper), built with the
-// app, and its service as Android's settings name it.
+// Android keeps no passkeys itself: it asks the keepers the device has on (its settings' "Passwords, passkeys &
+// accounts", which write the two settings below). An emulator comes with Google Password Manager, and that is what
+// a deployed app's passkeys are kept by. It gives one only for a domain Google's own servers can read
+// (/.well-known/assetlinks.json), which a name on this Mac is not: for those alone the example has a keeper of its
+// own for tests (native/android/keeper), built with the app.
 const keeperApk = join(androidDir, "keeper/build/outputs/apk/debug/keeper-debug.apk");
-const keeper = "dev.hotwireskills.keeper/dev.hotwireskills.keeper.KeeperService";
+const keeperApp = "dev.hotwireskills.keeper";
+const keeper = `${keeperApp}/${keeperApp}.KeeperService`;
+const googles =
+  "com.google.android.gms/com.google.android.gms.auth.api.credentials.credman.service.PasswordAndPasskeyService";
+
+/** The emulator's keepers of passkeys, for an app at that address. A name on this Mac: the test keeper is installed
+ * and new passkeys go to it, beside the keepers the emulator had. Any other address: the test keeper is taken off,
+ * so nothing stands between the app and the emulator's own keeper. */
+async function keepPasskeys(serial: string, url: string): Promise<void> {
+  const settings = ["-s", serial, "shell", "settings"];
+  const on = await output("adb", [...settings, "get", "secure", "credential_service"]);
+  const others = on.split(":").filter((name) => name.includes("/") && name !== keeper);
+  if (others.length === 0) {
+    others.push(googles);
+  }
+  const local = new URL(url).hostname.endsWith(".localhost");
+  if (local) {
+    await run("adb", ["-s", serial, "install", "-r", keeperApk], { quiet: true });
+  } else {
+    await run("adb", ["-s", serial, "uninstall", keeperApp], { quiet: true }).catch(() => {});
+  }
+  const put = (setting: string, value: string) =>
+    run("adb", [...settings, "put", "secure", setting, value], { quiet: true });
+  await put("credential_service", [...others, ...(local ? [keeper] : [])].join(":"));
+  await put("credential_service_primary", local ? keeper : others[0]);
+}
 
 /** Builds the app with its address (from Vite Task's cache when nothing changed) and installs it on that emulator.
  * Debug builds trust mkcert's CA, as a raw resource that network_security_config.xml names. */
@@ -36,14 +65,7 @@ export async function installAndroid(serial: string, url: string): Promise<void>
   copyFileSync(await devCa(), join(androidDir, "app/src/debug/res/raw/dev_ca.pem"));
   await run("vp", ["run", "build:android", `-Photwire.url=${url}`]);
   await run("adb", ["-s", serial, "install", "-r", apk], { quiet: true });
-  // The keeper becomes the emulator's: the two settings that Android's "Passwords, passkeys & accounts" screen
-  // writes (the keepers that are on, and the one that new passkeys go to).
-  await run("adb", ["-s", serial, "install", "-r", keeperApk], { quiet: true });
-  for (const setting of ["credential_service", "credential_service_primary"]) {
-    await run("adb", ["-s", serial, "shell", "settings", "put", "secure", setting, keeper], {
-      quiet: true,
-    });
-  }
+  await keepPasskeys(serial, url);
 }
 
 /** This mode's app: on its dev server (or HOTWIRE_URL), on its emulator. */
