@@ -115,6 +115,9 @@ or its last segment has a dot.
   of its own. The iOS app gets a passkey on a dev server because the server's name names the app, on port 443; the
   Android app because `vp run android` adds the example's test keeper of passkeys (`native/android/keeper`) for a
   name on this Mac, and only for one, and the dev server takes this Mac's debug key as the app's (`sign-in.md`).
+- Only a tap asks for a passkey. Never start the browser's passkey autofill as a page loads
+  (`autocomplete="… webauthn"`, `signIn.passkey({ autoFill: true })`): a tap must cancel that request first, and
+  Safari on an iPhone then never opens its passkey sheet; under Turbo it outlives its page (`sign-in.md`).
 - A page or a form for a signed-in person starts its handler with `const user = signedIn(c)` (`src/sign-in.ts`,
   Void's `requireAuth`): never `getUser()` and a redirect of its own, never `requireAuth(c)` alone, which answers
   `401`. A new route file is named open in `src/routes.test.tsx`, or it must redirect a signed-out visitor to

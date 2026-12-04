@@ -3,32 +3,27 @@ import { visit } from "@hotwired/turbo";
 import { authClient } from "../../auth-client.ts";
 
 // Handles Passkey sign-in and registration:
-// - In a browser, uses Better Auth's WebAuthn client (plus Conditional UI autofill on email inputs).
+// - In a browser, uses Better Auth's WebAuthn client. Only a tap asks for a passkey: the page starts no request of
+//   its own as it loads (the browser's passkey "autofill"). A tap had to cancel that one first, and Safari on an
+//   iPhone then never showed its passkey sheet: the button stayed grey, with no error. The request also outlived
+//   the page under Turbo, so "Add passkey" on the next page hung the same way.
 // - In Hotwire Native iOS/Android (when the native "passkey" component is registered), fetches WebAuthn
 //   options inside the WebView so cookies stay unified, delegates the biometric prompt over the bridge,
 //   verifies the assertion/attestation back in the WebView, and completes with a Turbo visit.
-export default class PasskeyController extends BridgeComponent<HTMLElement> {
+export default class extends BridgeComponent<HTMLElement> {
   static targets = ["label", "status", "submit"];
   static values = {
-    mode: { type: String, default: "authenticate" },
     redirectUrl: { type: String, default: "/account" },
-    autofill: { type: Boolean, default: false },
   };
   static classes = ["hidden"];
   static component = "passkey";
 
   // A bridge component loads only in an app that has its native half (BridgeComponent.shouldLoad): in a browser
   // this one would never start, and its buttons would do nothing. It has a browser half too, so it always loads,
-  // and `enabled` says which half runs.
+  // and `enabled` says which half runs. It is asked at a tap, never as the controller connects: in an app it is
+  // false until the app has registered its bridge, which on an app's first page is after the controllers connect.
   static get shouldLoad() {
     return true;
-  }
-
-  // Whether the page is in an app that has the native half. The app's user agent says so from the start, which is
-  // what BridgeComponent.shouldLoad reads; `enabled` is false until the app has registered its bridge, and on an
-  // app's first page that is after the controllers connect.
-  static get inApp() {
-    return super.shouldLoad;
   }
 
   declare readonly hasLabelTarget: boolean;
@@ -36,9 +31,7 @@ export default class PasskeyController extends BridgeComponent<HTMLElement> {
   declare readonly hasStatusTarget: boolean;
   declare readonly statusTarget: HTMLElement;
   declare readonly submitTargets: Array<HTMLButtonElement>;
-  declare readonly modeValue: string;
   declare readonly redirectUrlValue: string;
-  declare readonly autofillValue: boolean;
   declare readonly hasHiddenClass: boolean;
   declare readonly hiddenClass: string;
 
@@ -50,12 +43,6 @@ export default class PasskeyController extends BridgeComponent<HTMLElement> {
     this.#disconnected = false;
     this.setBusy(false);
     this.clearStatus();
-    // The browser's own autofill of passkeys is for a browser. Started in the Android app's web view, it left the
-    // app closed the next time `vp run android` installed and opened it: the home screen, under Android's "Sign in
-    // another way".
-    if (this.autofillValue && !PasskeyController.inApp && this.modeValue === "authenticate") {
-      void this.startConditionalAutofill();
-    }
   }
 
   disconnect() {
@@ -126,27 +113,6 @@ export default class PasskeyController extends BridgeComponent<HTMLElement> {
       if (!this.#disconnected) {
         this.setBusy(false);
       }
-    }
-  }
-
-  private async startConditionalAutofill() {
-    if (
-      typeof PublicKeyCredential === "undefined" ||
-      typeof PublicKeyCredential.isConditionalMediationAvailable !== "function"
-    ) {
-      return;
-    }
-    try {
-      const available = await PublicKeyCredential.isConditionalMediationAvailable();
-      if (!available || this.#disconnected) {
-        return;
-      }
-      const { error } = await authClient.signIn.passkey({ autoFill: true });
-      if (!this.#disconnected && !error) {
-        this.finish();
-      }
-    } catch {
-      // Passive autofill fails silently when aborted by Turbo navigation or unsupported.
     }
   }
 

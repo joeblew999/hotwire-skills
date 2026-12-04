@@ -119,9 +119,8 @@ export default class extends BridgeComponent<HTMLElement> {
   `static get shouldLoad() { return true }`, and asks `this.enabled` which half runs: without that, its buttons do
   nothing in a browser, and nothing says why.
 - `this.enabled` is false until the app has registered its bridge, which on an app's first page is after
-  `connect()`. So what such a controller does as it connects asks the user agent
-  (`static get inApp() { return super.shouldLoad }`), never `this.enabled`: or the browser's half starts in the
-  app. Messages sent that early are kept and sent when the bridge is ready.
+  `connect()`. So such a controller asks it when its button is tapped, never as it connects: or the browser's
+  half starts in the app. Messages sent that early are kept and sent when the bridge is ready.
 - Where the app draws the control natively, hide the web one. The bridge marks `<html
   data-bridge-components="button …">`, so:
   `[data-bridge-components~="button"] [data-controller~="bridge--button"] { display: none; }`.

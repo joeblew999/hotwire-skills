@@ -592,8 +592,12 @@ describe("signing in with an email code", () => {
     const html = await (await app.request("/account")).text();
     expect(html).toContain('id="auth_panel"');
     expect(html).toContain('data-controller="bridge--passkey"');
-    // Passkey autofill: the browser offers saved passkeys in the email field.
-    expect(html).toContain('autocomplete="username webauthn"');
+    // Only a tap asks for a passkey. The page starts no passkey request of its own as it loads (the browser's
+    // autofill of passkeys, `autocomplete="… webauthn"`): a tap had to cancel it, and Safari on an iPhone then
+    // never showed its passkey sheet.
+    expect(html).toContain('data-action="click-&gt;bridge--passkey#authenticate"');
+    expect(html).toContain('autocomplete="username"');
+    expect(html).not.toContain("webauthn");
     expect(html).toContain('action="/account/otp/send"');
   });
 

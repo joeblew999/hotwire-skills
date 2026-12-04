@@ -61,17 +61,18 @@ write the auth tables' schema, and under the tests `void/email`'s address checke
 ## Passkeys
 
 In a browser, the passkey controller uses Better Auth's WebAuthn client ([`src/auth-client.ts`](../example/src/auth-client.ts)).
-The email field's `autocomplete="username webauthn"` lets the browser offer saved passkeys as you click into it.
+Only a tap asks for a passkey: "Sign in with Passkey", or "Add passkey" on the account page. The page starts no
+passkey request of its own as it loads (the browser's passkey autofill, `autocomplete="username webauthn"`): see
+[what breaks](#what-breaks).
 The dev server's name (`hotwire.localhost`) is a domain to WebAuthn, which an address made of numbers is not, so a
 passkey can be tried on a dev server, by hand: add one on the account page, sign out, and sign in with it, with the
 Mac's Touch ID or a phone.
 
 In the phone apps the same controller is a bridge component, `passkey`. A bridge component's controller loads only
 in an app that has its native half; this one has work to do in a browser too, so it says
-`static get shouldLoad() { return true }`, and `this.enabled` tells it which half runs. That is false until the
-app has registered its bridge, which on an app's first page is after the controller connects: so what it starts as
-it connects, the browser's passkey autofill, asks the app's user agent instead (`static get inApp() { return
-super.shouldLoad }`). Its web half fetches the options from Better
+`static get shouldLoad() { return true }`, and `this.enabled` tells it which half runs. It asks at the tap, never
+as it connects: in an app that is false until the app has registered its bridge, which on an app's first page is
+after the controllers connect. Its web half fetches the options from Better
 Auth in the web view, where the session cookie is; the native half asks the system for the passkey
 (AuthenticationServices on iOS, Credential Manager on Android); the web half posts the answer back to Better Auth.
 
@@ -265,7 +266,8 @@ and either app on a phone.
 |---|---|
 | "Sign in with Passkey" and "Add passkey" do nothing in a browser, and the console is empty | The controller is a bridge component, which loads only in an app with its native half: one with a browser half overrides `shouldLoad` |
 | In the iOS app: "iOS gave no passkey (1004): Application with identifier … is not associated with domain …" | The name did not name the app when iOS asked, which it does as the app is installed. Nothing answered on the Mac's port 443 (no dev server was running, or another program has the port), or the app was built under another team than `APPLE_TEAM_ID`. Start the dev server, then `vp run ios` |
-| After `vp run android`, the emulator shows its home screen under "Sign in another way", and the app is not open | The browser's passkey autofill was started in the app's web view, where `this.enabled` is still false as a first page's controllers connect. What a controller with two halves does as it connects asks the user agent (`inApp` in `passkey_controller.ts`) |
+| In Safari on an iPhone, "Sign in with Passkey" or "Add passkey" goes grey, and the passkey sheet never opens | The page started the browser's passkey autofill as it loaded (`autocomplete="username webauthn"`, and a request with `mediation: "conditional"`). A tap must cancel that request before it asks, and Safari can stay on the cancelled one ([WebKit 305363](https://bugs.webkit.org/show_bug.cgi?id=305363), [273712](https://bugs.webkit.org/show_bug.cgi?id=273712)): every tap then hangs until Safari is closed and opened again. Under Turbo the request also outlives its page, so the next page's button hangs too. The example starts none: only a tap asks |
+| After `vp run android`, the emulator shows its home screen under "Sign in another way", and the app is not open | The same autofill, started in the app's web view: `this.enabled` is still false there as a first page's controllers connect, so the browser's half ran in the app |
 | In the Android app on a dev server, "Add passkey" opens "Create passkey on another device?" | Nothing on the emulator keeps a passkey for a name on your Mac: `vp run android` installs the example's test keeper and sends new passkeys to it ("Test passkeys" under Settings, "Passwords, passkeys & accounts") |
 | `401` from `/api/auth/passkey/generate-register-options` | Signed out: an account is made by an email code, and a passkey added to it after |
 | "Sign in again to add a passkey." | The session is older than a day (Better Auth's `freshAge`) |

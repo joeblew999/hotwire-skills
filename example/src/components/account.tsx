@@ -43,9 +43,7 @@ export function AuthPanel(props: {
             <div
               class="space-y-2"
               data-controller="bridge--passkey"
-              data-bridge--passkey-mode-value="authenticate"
               data-bridge--passkey-redirect-url-value={redirectTo}
-              data-bridge--passkey-autofill-value="true"
               data-bridge--passkey-hidden-class="hidden"
             >
               <button
@@ -75,7 +73,7 @@ export function AuthPanel(props: {
                 type="email"
                 value={email}
                 required
-                autocomplete="username webauthn"
+                autocomplete="username"
                 placeholder="you@example.com"
                 aria-label={emailLabel}
                 class={`input w-full ${error ? "input-error" : ""}`}
@@ -362,7 +360,6 @@ export function AccountSignedIn(props: {
           <div
             class="space-y-2"
             data-controller="bridge--passkey"
-            data-bridge--passkey-mode-value="register"
             data-bridge--passkey-redirect-url-value="/account"
             data-bridge--passkey-hidden-class="hidden"
           >
