@@ -39,29 +39,34 @@ name: Sign up with a passkey
 - assertVisible: "Confirm your address"
 - takeScreenshot: passkey-sign-up
 
-# The address, confirmed from the account with a code sent there: the passkey stays.
-- tapOn: "Confirm address"
-- extendedWaitUntil:
-    visible: "Confirm code"
-    timeout: 30000
-# Better Auth sends the email just after answering: until it is in the inbox, look again.
-- retry:
-    maxRetries: 3
+# The address, confirmed from the account with a code sent there: the passkey stays. Where the flow can read the
+# email, which is a dev server's inbox: a deployed app has none (tasks/lib.ts, inboxEnv), and this part is left out.
+- runFlow:
+    when:
+      true: ${INBOX_TOKEN != ''}
     commands:
-      - runFlow:
-          file: parts/field.yaml
-          env:
-            FIELD: "Confirmation"
-      - runScript:
-          file: otp.js
-          env:
-            EMAIL: ${output.email}
-- inputText: ${output.otp}
-- extendedWaitUntil:
-    visible: "Verified"
-    timeout: 30000
-- assertNotVisible: "Confirm your address"
-- assertVisible: "(Device|Synced) passkey.*"
+      - tapOn: "Confirm address"
+      - extendedWaitUntil:
+          visible: "Confirm code"
+          timeout: 30000
+      # Better Auth sends the email just after answering: until it is in the inbox, look again.
+      - retry:
+          maxRetries: 3
+          commands:
+            - runFlow:
+                file: parts/field.yaml
+                env:
+                  FIELD: "Confirmation"
+            - runScript:
+                file: otp.js
+                env:
+                  EMAIL: ${output.email}
+      - inputText: ${output.otp}
+      - extendedWaitUntil:
+          visible: "Verified"
+          timeout: 30000
+      - assertNotVisible: "Confirm your address"
+      - assertVisible: "(Device|Synced) passkey.*"
 
 # Signed out, the passkey signs in: no email, no code.
 - runFlow:
@@ -73,6 +78,5 @@ name: Sign up with a passkey
     visible: "(Device|Synced) passkey.*"
     timeout: 30000
 - assertVisible: .*${output.email}
-- assertVisible: "Verified"
 - runFlow:
     file: parts/sign-out.yaml

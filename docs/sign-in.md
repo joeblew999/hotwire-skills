@@ -181,9 +181,10 @@ confirming from the account, and the session that is too old to add a passkey.
   The test keeper asks for no finger, so the touch does nothing there. A run that stopped at the sheet leaves it up in
   the app's place; the reader closes it before the next flow.
 
-What no flow checks, and nothing has yet: the deployed app's passkeys in the phone apps, where Apple's servers
-read the domain's file for iOS, and Google Password Manager, with a Google account, keeps Android's
-([Deploying](deploying.md#email-and-passkeys)).
+The same flow runs against a deployed app, in a browser and in the iOS app, where Apple's servers read the
+domain's file ([Deploying](deploying.md#checking-the-deployed-app)). What nothing has checked yet: a passkey kept
+by Google Password Manager, with a Google account, in the Android app on a deployed address; and either app on a
+phone.
 
 ## What breaks
 

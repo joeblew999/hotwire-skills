@@ -117,6 +117,9 @@ or its last segment has a dot.
   `afterVerification` in `auth.ts` make the account, unverified. Keep its two hooks: a sign-in code that proves an
   unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
   What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`.
+- After a deploy, check the deployed app with the same flow: `HOTWIRE_URL=https://… vp run flows:web
+  passkey-sign-up`, and in the iOS app built for that address (`deploying.md`). The Android test keeper is for a
+  name on this Mac only: never make it a deployed app's keeper.
 - A signed-in page follows `user:<id>`, and the live connection is opened again when `<meta name="live-owner">`
   changes, as Void ties a connection to whoever opened it. Never show a user's email address on a public page or
   topic.

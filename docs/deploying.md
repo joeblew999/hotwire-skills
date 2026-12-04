@@ -43,10 +43,36 @@ a minute ([Void's auth guide](https://void.cloud/guide/auth)). Only Better Auth'
 the example's sign-in forms call those ([Signing in](sign-in.md#the-email-code)). Each Worker instance keeps its
 own count.
 
-Passkeys in a browser work on the deployed address as they do on a dev server. In the phone apps they need the
-domain to name the app ([Signing in](sign-in.md#passkeys)): `vp exec void secret put APPLE_TEAM_ID` and
-`ANDROID_SHA256_FINGERPRINT` (the signing certificate's) for the files in `routes/.well-known/`. The iOS app's
-entitlement takes the domain from the address it is built with. None of this has been deployed from the example yet.
+Signing up with a passkey needs no email ([Signing in](sign-in.md#signing-up-with-a-passkey)), so it works on a
+deploy that has no mail domain yet; only confirming the address waits for one.
+
+## Checking the deployed app
+
+A deployed app is no dev server, so its address is given: `HOTWIRE_URL`, to the flows and to the tasks that build
+the phone apps.
+
+```sh
+HOTWIRE_URL=https://<your app> vp run flows:web passkey-sign-up   # in a browser
+HOTWIRE_URL=https://<your app> vp run ios                         # the iOS app, built for that address…
+HOTWIRE_URL=https://<your app> vp run flows:ios passkey-sign-up   # …and the same flow in it
+```
+
+The flow signs up with a passkey, signs out and signs in with it; it leaves out confirming the address, as a
+deployed app has no inbox for it to read ([Testing](testing.md#the-deployed-app)). No pass is kept. Both ran
+against the example's own deploy, on a `workers.dev` address.
+
+In the phone apps a passkey needs the domain to name the app ([Signing in](sign-in.md#passkeys)), with the files
+in `routes/.well-known/`:
+
+- **iOS.** The entitlement takes the domain from the address the app is built with, and for any name that is not
+  on your Mac it has no `?mode=developer`: Apple's servers read the domain's file. On a simulator the build is
+  signed by no one, so the placeholder team on both sides (`XXXXXXXXXX`) passes, as it did here. For a phone, set
+  yours: `vp exec void secret put APPLE_TEAM_ID`, and build the app signed by that team.
+- **Android.** `vp run android` for an address that is not on your Mac takes the example's test keeper off, and
+  Google Password Manager keeps the passkeys. It needs `vp exec void secret put ANDROID_SHA256_FINGERPRINT`, the
+  SHA-256 of the certificate that signs the build (`keytool -list -v -keystore ~/.android/debug.keystore` for a
+  debug build), which the domain's file then names, and a Google account on the device: without one Android
+  offers only "Create passkey on another device?". This has not run to a pass from the example yet.
 
 ## Taking a deployment down
 
