@@ -112,6 +112,9 @@ A flow sees the page as a person does: what shows, never the page's JavaScript.
 - A flow sees only the screen, and on the dev server the list is as long as your data, up to its 50 messages: what
   a flow uses goes where a person finds it without scrolling (the form above the newest-first list), and what is
   further down is reached with `scrollUntilVisible`.
+- The iPhone app's tab bar floats over the foot of the page, and what is under it counts as shown: a tap on a link
+  there is the bar's, and the flow is on another tab. A link at the foot of a page is brought to the middle first
+  (`scrollUntilVisible` with `centerElement: true`), as `passkey-sign-up` does for "Delete this account".
 - What the server answers (streams, `422`, redirects) is `vp test`'s to check, and a flow does not see console
   errors.
 

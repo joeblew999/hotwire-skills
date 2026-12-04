@@ -82,8 +82,11 @@ name: Sign up with a passkey
 
 # "Delete account", at the foot of the account page: the page asks first, in place, and then the account is gone
 # and the app signed out.
+# Brought to the middle of the screen: the iPhone app's tab bar floats over the foot of the page, and a tap on a link
+# that is under it is the bar's (a short account page ends there without a scroll).
 - scrollUntilVisible:
     element: "Delete this account"
+    centerElement: true
     timeout: 90000
 - tapOn: "Delete this account"
 - extendedWaitUntil:
