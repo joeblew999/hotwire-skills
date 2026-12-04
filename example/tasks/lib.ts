@@ -282,7 +282,7 @@ export const phoneEnv = (url: string) => flowEnv(appId, url);
 
 /** The token of Void's email inbox (/__void/inbox), which only a dev server has: one per project, which Void keeps
  * in .void/dev-trigger-token. The flows read a code there (flows/otp.js). A deployed app has no inbox: its token is
- * empty, and a flow leaves out what needs one (flows/passkey-sign-up.yaml). */
+ * empty, and no flow that reads a code runs against it (flows.ts). */
 function inboxEnv(url: string): Array<string> {
   const file = join(root, ".void/dev-trigger-token");
   const dev = new URL(url).hostname.endsWith(".localhost") && existsSync(file);

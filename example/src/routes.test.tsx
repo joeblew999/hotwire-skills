@@ -10,7 +10,7 @@ type Row = { id: string; body: string; at: number };
 
 type Passkey = { id: string; name: string; deviceType: string; backedUp: boolean };
 /** Signed in with a code unless it says otherwise: its address is proven. */
-type User = { id: string; email: string; name: string; emailVerified?: boolean };
+type User = { id: string; email: string; name: string };
 
 const state = vi.hoisted(() => ({
   rows: [] as Array<Row>,
@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   user: null as User | null,
   passkeys: [] as Array<Passkey>,
   codesSent: [] as Array<unknown>,
-  confirmed: [] as Array<unknown>,
   limited: false,
   signedOut: 0,
   deleted: 0,
@@ -53,16 +52,15 @@ vi.mock("void/db", () => ({
 
 // Better Auth as the routes call it: the code through its routes under /api/auth, where its rate limit is
 // (`state.limited` answers as the limit does), and the rest through its API. Its routes take JSON only. The right code
-// is 123456 and sets the session cookie; a wrong one fails with Better Auth's message. The same code confirms an
-// account's address. Deleting the account ends the session, unless the session is `state.stale`.
+// is 123456 and sets the session cookie; a wrong one fails with Better Auth's message. Deleting the account ends the
+// session, unless the session is `state.stale`.
 vi.mock("void/auth", () => {
   const send = "/api/auth/email-otp/send-verification-otp";
   const signIn = "/api/auth/sign-in/email-otp";
-  const confirm = "/api/auth/email-otp/verify-email";
   const remove = "/api/auth/delete-user";
   const handler = async (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (![send, signIn, confirm, remove].includes(path) || request.method !== "POST") {
+    if (![send, signIn, remove].includes(path) || request.method !== "POST") {
       return new Response("Not Found", { status: 404 });
     }
     if (request.headers.get("Content-Type") !== "application/json") {
@@ -91,12 +89,6 @@ vi.mock("void/auth", () => {
     }
     const right =
       typeof body === "object" && body !== null && "otp" in body && body.otp === "123456";
-    if (path === confirm) {
-      state.confirmed.push(body);
-      return right
-        ? Response.json({ status: true, token: null })
-        : Response.json({ message: "Invalid OTP", code: "INVALID_OTP" }, { status: 400 });
-    }
     return right
       ? Response.json(
           { token: "t1" },
@@ -126,7 +118,7 @@ vi.mock("void/auth", () => {
   };
   return {
     getAuth: () => ({ api, handler }),
-    getUser: () => (state.user ? { emailVerified: true, ...state.user } : null),
+    getUser: () => state.user,
     getSession: () => (state.user ? { session: { id: "s1", userId: state.user.id } } : null),
     requireAuth: () => {
       if (!state.user) {
@@ -255,7 +247,6 @@ beforeEach(() => {
   state.user = null;
   state.passkeys = [];
   state.codesSent.length = 0;
-  state.confirmed.length = 0;
   state.limited = false;
   state.signedOut = 0;
   state.deleted = 0;
@@ -562,104 +553,28 @@ describe("signing in with an email code", () => {
   });
 });
 
-describe("signing up with a passkey", () => {
-  const made = { id: "u1", email: "ada@example.com", name: "", emailVerified: false };
-
-  it("offers it beside the email form, for the address in the form's field", async () => {
+describe("making an account", () => {
+  it("is the email code's alone: the sign-in panel says so, and offers no passkey to sign up with", async () => {
     for (const path of ["/account", "/login"]) {
       const html = await page(path);
-      expect(html, path).toContain('data-action="click-&gt;bridge--passkey#signUp"');
-      expect(html, path).toContain("Sign up with Passkey");
-      // One controller has the button and the field: the field is inside it, and its target.
-      const panel = html.slice(html.indexOf('data-controller="bridge--passkey"'));
-      expect(panel, path).toMatch(
-        /<input[^>]*name="email"[^>]*data-bridge--passkey-target="email"/,
-      );
+      expect(html, path).toContain("the code makes your account");
+      expect(html, path).toContain("Sign in with Passkey");
+      expect(html, path).not.toContain("Sign up with Passkey");
+      expect(html, path).not.toContain("bridge--passkey#signUp");
+      // The passkey controller has its own button and message, and nothing of the email form's.
+      expect(html, path).not.toContain('data-bridge--passkey-target="email"');
     }
   });
 
-  it("says an account's address is not confirmed, and asks to confirm it; one signed in with a code is verified", async () => {
-    state.user = made;
-    const unproven = await page("/account");
-    expect(unproven).toContain("Not confirmed");
-    expect(unproven).toContain('id="confirm_panel"');
-    expect(unproven).toContain('action="/account/confirm/send"');
-
-    state.user = { id: "u1", email: "ada@example.com", name: "Ada" };
-    const proven = await page("/account");
-    expect(proven).toContain("Verified");
-    expect(proven).not.toContain("Not confirmed");
-    expect(proven).not.toContain('id="confirm_panel"');
-  });
-
-  it("emails a code to the account's own address, and replaces the confirm panel with the code's form", async () => {
-    state.user = made;
-    const response = await form(
-      "/account/confirm/send",
-      { email: "eve@example.com" },
-      { Accept: TURBO_STREAM },
-    );
-    expect(response.status).toBe(200);
-    expect(state.codesSent).toEqual([{ email: "ada@example.com", type: "email-verification" }]);
-    const body = await response.text();
-    expect(body).toContain('<turbo-stream action="replace" target="confirm_panel">');
-    expect(body).toContain('action="/account/confirm/verify"');
-    expect(body).toContain('autocomplete="one-time-code"');
-    expect(body).toContain('data-controller="otp-input"');
-  });
-
-  it("answers a wrong code with 422 and Better Auth's message, on the account page or as a stream", async () => {
-    state.user = made;
-    const stream = await form(
-      "/account/confirm/verify",
-      { otp: "000000" },
-      { Accept: TURBO_STREAM },
-    );
-    expect(stream.status).toBe(422);
-    const body = await stream.text();
-    expect(body).toContain('<turbo-stream action="replace" target="confirm_panel">');
-    expect(body).toContain("Invalid OTP");
-
-    const whole = await form("/account/confirm/verify", { otp: "12" });
-    expect(whole.status).toBe(422);
-    const html = await whole.text();
-    expect(html).toContain("Enter the 6-digit code.");
-    expect(html).toContain('id="passkey_card"');
-    expect(state.confirmed).toEqual([{ email: "ada@example.com", otp: "000000" }]);
-  });
-
-  it("confirms the account's own address with the right code, and goes back to the account", async () => {
-    state.user = made;
-    const response = await form("/account/confirm/verify", {
-      otp: "123 456",
-      email: "eve@example.com",
-    });
-    expect(response.status).toBe(303);
-    expect(response.headers.get("Location")).toBe("/account");
-    expect(state.confirmed).toEqual([{ email: "ada@example.com", otp: "123456" }]);
-  });
-
-  it("answers Better Auth's rate limit with its message", async () => {
-    state.user = made;
-    state.limited = true;
-    const response = await form("/account/confirm/send", {}, { Accept: TURBO_STREAM });
-    expect(response.status).toBe(422);
-    const body = await response.text();
-    expect(body).toContain("Too many requests. Please try again later.");
-    expect(body).toContain('action="/account/confirm/send"');
-  });
-
-  it("sends no code and confirms nothing signed out, or for an address already proven", async () => {
-    for (const user of [null, { id: "u1", email: "ada@example.com", name: "Ada" }]) {
-      state.user = user;
-      for (const path of ["/account/confirm/send", "/account/confirm/verify"]) {
-        const response = await form(path, { otp: "123456" });
-        expect(response.status, path).toBe(303);
-        expect(response.headers.get("Location"), path).toBe("/account");
-      }
+  it("shows an account as verified, with nothing left to confirm", async () => {
+    state.user = { id: "u1", email: "ada@example.com", name: "" };
+    const html = await page("/account");
+    expect(html).toContain("Verified");
+    expect(html).not.toContain("Not confirmed");
+    expect(html).not.toContain("confirm_panel");
+    for (const path of ["/account/confirm/send", "/account/confirm/verify"]) {
+      expect((await form(path, { otp: "123456" })).status, path).toBe(404);
     }
-    expect(state.codesSent).toEqual([]);
-    expect(state.confirmed).toEqual([]);
   });
 });
 

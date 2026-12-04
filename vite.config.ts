@@ -24,6 +24,8 @@ export default {
       "docs:publish": task("node tasks/docs.ts publish"),
       // Only the upload, of what the example's last runs left in example/.dev/.
       "docs:upload": task("node tasks/docs.ts upload"),
+      // The example, deployed to this repository's own address (tasks/deploy.ts). Only when asked.
+      deploy: task("node tasks/deploy.ts"),
     },
   },
 };

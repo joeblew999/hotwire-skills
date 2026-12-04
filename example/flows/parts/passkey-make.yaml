@@ -1,4 +1,4 @@
-# The device makes a passkey, after a button on the page asked for one ("Add passkey", "Sign up with Passkey"). The
+# The device makes a passkey, after a button on the page asked for one ("Add passkey"). The
 # phone apps ask the system, which asks first in a sheet of its own: the flow presses it. Then the device's reader
 # answers, when the flow touches it (touch.js): the command that runs the flow has one for its device
 # (tasks/reader.ts). In a browser that is a fingerprint reader the page's request waits for. iOS looks for the

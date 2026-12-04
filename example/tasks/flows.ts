@@ -10,8 +10,11 @@
 //   vp run --no-cache flows:web               every flow in the browser, whatever changed
 // A deployed app is no dev server: HOTWIRE_URL names its address, as it does for `vp run ios` and `vp run android`,
 // which build the apps for it. One flow then runs against it as it is, and no pass is kept, as no server here notes
-// the files the flow was made of. What a flow reads in Void's inbox, a deployed app does not have (lib.ts, inboxEnv).
-//   HOTWIRE_URL=https://… vp run flows:web passkey-sign-up
+// the files the flow was made of. A flow that signs in is not run there: the sign-in code is in Void's inbox on a
+// dev server (flows/otp.js), and a deployed app sends it as real email, which would go to an address no one has.
+//   HOTWIRE_URL=https://… vp run flows:web guide
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { bootedSimulator, modeDevices, runningEmulator } from "./devices.ts";
 import {
   answers,
@@ -21,6 +24,7 @@ import {
   isPlatform,
   mode,
   phoneFlow,
+  root,
   runFlows,
   startDev,
   taskArgs,
@@ -59,6 +63,13 @@ if (deployed || watch) {
       deployed
         ? `Name the flow to run against ${deployed}: HOTWIRE_URL=… ${taskCommand(`flows:${platform} <flow>`)}.`
         : `Name the flow to watch: ${taskCommand(`flows:${platform} <flow> --watch`)}.`,
+    );
+  }
+  if (deployed && readFileSync(join(root, "flows", `${name}.yaml`), "utf8").includes("otp.js")) {
+    fail(
+      `The flow ${name} signs in with an email code, which it reads in a dev server's inbox. ${deployed} sends ` +
+        "real email and has no inbox: run a flow that signs no one in against it (guide, about), and sign in " +
+        "there yourself, with an address of your own.",
     );
   }
   const output = flowOutput(platform, name, deployed ? "deployed" : mode);

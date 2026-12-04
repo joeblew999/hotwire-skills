@@ -8,7 +8,7 @@ Claude Code plugin marketplace (`.claude-plugin/marketplace.json`).
 | `docs/` | The guide, and the `hotwire` plugin: its skill (`docs/skills/hotwire/SKILL.md`) holds the rules and reads the pages beside it from the installed plugin | the root's `vp run check`, `vp run docs:*` |
 | `example/` | A whole app, which developers copy (`npx degit …/example`): its code, tests, CI, and its own rules, [`example/AGENTS.md`](example/AGENTS.md) | `vp` and `vp run <task>` in `example/` |
 | `plugins/` | The `turbo`, `stimulus` and `hotwire-native` plugins: each about its library on any backend, linking the official docs | the root's `vp run check` |
-| the root | The marketplace, and the repository's own tasks (`vite.config.ts`, `tasks/`, `mise.toml`): nothing is installed here | `vp run check`, `vp run docs:publish` |
+| the root | The marketplace, and the repository's own tasks (`vite.config.ts`, `tasks/`, `mise.toml`): nothing is installed here | `vp run check`, `vp run docs:publish`, `vp run deploy` |
 
 Work in `example/` follows `example/AGENTS.md` (one stack, mise and Vite+, the developer's commands, Maestro, Vite
 modes, the app's lifecycle). These are the repository's:
@@ -43,6 +43,7 @@ A change is done when every stage it touches is: not only the code. The app's ow
 | Document | the page in `docs/`; a new page is named in `docs/README.md`, `README.md` and the skill's table | The skill's rules, when the page's rule changed |
 | The guide's media | at the root: `vp run docs:publish` (a Mac; it runs the example's `test:all`, which replays each flow whose last pass still stands, then uploads the flows' screenshots) | `docs/flows.md` links each screenshot on the `docs-media` release, never in git |
 | Check | at the root: `vp run check` | The marketplace entry, when a plugin's folder or name changed |
+| Deploy | at the root: `vp run deploy`, only when asked: the example's own deploy, to this repository's address (`tasks/deploy.ts`), then `HOTWIRE_URL=https://… vp run flows:web guide` in `example/` | The example never names that address: it reads `HOTWIRE_HOST` and `HOTWIRE_EMAIL_FROM` from the shell |
 | CI | `.github/workflows/check.yml`, on every pull request and on main: the app's `vp run ci`, then the root's `vp run check`. Linux, a few minutes: every flow runs there, as nothing is kept between its runs | Its `app` job has the same steps as `example/.github/workflows/check.yml`, which a copy runs (`vp run check` compares them) |
 | Pull request | one push; what `vp run test:all` passed, in its description | The flows in the phone apps are a Mac's, never CI's |
 

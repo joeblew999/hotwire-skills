@@ -108,14 +108,14 @@ or its last segment has a dot.
   passing on the cookie it sets: only those routes are rate-limited, and `getAuth(c).api` skips the limit.
 - A form's redirect is a path read with `new URL` against the request and kept only on the same origin
   (`safeRedirect`).
-- A passkey is checked by `flows/passkey.yaml` and `flows/passkey-sign-up.yaml`, in a browser and in both apps:
+- A passkey is checked by `flows/passkey.yaml`, in a browser and in both apps:
   the flow touches its device's reader (`flows/touch.js`, `tasks/reader.ts`), never a page with an authenticator
   of its own. The iOS app gets a passkey on a dev server because the server's name names the app, on port 443; the
   Android app because `vp run android` adds the example's test keeper of passkeys (`native/android/keeper`) for a
   name on this Mac, and only for one, and the dev server takes this Mac's debug key as the app's (`sign-in.md`).
-- Signing up with a passkey is the passkey plugin's registration with `requireSession: false`: `resolveUser` and
-  `afterVerification` in `auth.ts` make the account, unverified. Keep its two hooks: a sign-in code that proves an
-  unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
+- An account is made by an email code alone, and a passkey is added signed in: never set the passkey plugin's
+  `requireSession: false`, and never make a user in its hooks. The address is proven before anything is tied to it,
+  and the code is the way back in. Keep `hooks.before` in `auth.ts`: a session must be fresh to add a passkey.
   What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`. Better Auth's `testUtils` is that
   test's own (a signed-in account to start from): never in `auth.ts`, and never behind a route, local or deployed.
 - The site shows the guide at `/guide` (`src/guide.ts`), read from GitHub's main branch: a page links another as a
@@ -124,9 +124,13 @@ or its last segment has a dot.
 - "Delete account" is Better Auth's `/delete-user` behind `POST /account/delete`; the page asks first in its own
   frame, never in a dialog of the system's. What else an account owns is decided in `databaseHooks.user.delete`
   (`auth.ts`): its passkeys go, its messages stay without its name.
-- After a deploy, check the deployed app with the same flow: `HOTWIRE_URL=https://… vp run flows:web
-  passkey-sign-up`, and in the iOS app built for that address (`deploying.md`). The Android test keeper is for a
-  name on this Mac only: never make it a deployed app's keeper.
+- The deployer's own address and sender come from the shell (`HOTWIRE_HOST`, `HOTWIRE_EMAIL_FROM`, read by
+  `void.config.ts`): never write a domain of yours into the example. The sender is on a subdomain, set up once with
+  `vp exec void email setup --platform cloudflare`; deploy with `--require-email` (`deploying.md`).
+- After a deploy, check the deployed app with a flow that signs no one in: `HOTWIRE_URL=https://… vp run flows:web
+  guide`. A deployed app sends real email: never run a flow that asks for a code against it (the task refuses),
+  and sign in there yourself. The Android test keeper is for a name on this Mac only: never make it a deployed
+  app's keeper.
 - A signed-in page follows `user:<id>`, and the live connection is opened again when `<meta name="live-owner">`
   changes, as Void ties a connection to whoever opened it. Never show a user's email address on a public page or
   topic.

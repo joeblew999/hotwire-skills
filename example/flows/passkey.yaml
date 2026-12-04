@@ -1,7 +1,8 @@
-# A passkey (src/controllers/bridge/passkey_controller.ts): signed in with an email code, "Add passkey" makes one on
-# this device and the list shows it; signed out, "Sign in with Passkey" signs in with it. What the system asks in
-# the phone apps, and the device's reader, which answers each time when the flow touches it, are the two parts
-# (parts/passkey-make.yaml, parts/passkey-use.yaml), which the sign-up flow shares.
+# A passkey (src/controllers/bridge/passkey_controller.ts): an email code makes the account and signs it in, "Add
+# passkey" makes one on this device and the list shows it; signed out, "Sign in with Passkey" signs in with it. Then
+# the account is deleted, from its own page, which asks first: nothing of a run stays on the server. What the system
+# asks in the phone apps, and the device's reader, which answers each time when the flow touches it, are the two
+# parts (parts/passkey-make.yaml, parts/passkey-use.yaml).
 appId: ${APP}
 name: Sign in with a passkey
 ---
@@ -68,5 +69,22 @@ name: Sign in with a passkey
     timeout: 30000
 - assertVisible: .*${output.email}
 - takeScreenshot: passkey-sign-in
-- runFlow:
-    file: parts/sign-out.yaml
+
+# "Delete account", at the foot of the account page: the page asks first, in place, and then the account is gone
+# and the app signed out.
+# Brought to the middle of the screen: the iPhone app's tab bar floats over the foot of the page, and a tap on a link
+# that is under it is the bar's (a short account page ends there without a scroll).
+- scrollUntilVisible:
+    element: "Delete this account"
+    centerElement: true
+    timeout: 90000
+- tapOn: "Delete this account"
+- extendedWaitUntil:
+    visible: "Yes, delete my account"
+    timeout: 30000
+- takeScreenshot: delete-account
+- tapOn: "Yes, delete my account"
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000
+- assertNotVisible: "Passkeys"

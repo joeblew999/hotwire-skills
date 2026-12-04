@@ -1,6 +1,7 @@
 # Signing in
 
-No passwords: a code by email, or a passkey, and either one makes the account. Both come from [Better Auth](https://www.better-auth.com), which Void
+No passwords: a code by email makes the account and is the way back into it, and a passkey, added once signed in,
+signs in with one touch. Both come from [Better Auth](https://www.better-auth.com), which Void
 sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, the session cookie), and which
 [`auth.ts`](../example/auth.ts) configures. The pages are Turbo forms, like any other ([Forms](forms.md)).
 
@@ -10,7 +11,7 @@ sets up for you (`void/auth`: its routes under `/api/auth`, its tables in D1, th
 | Sending the code | [`src/email.ts`](../example/src/email.ts), with Void's email; the sender is `email.from` in `void.config.ts` |
 | The forms and the passkey list | [`routes/account/`](../example/routes/account) and [`routes/login.tsx`](../example/routes/login.tsx); what they share is [`src/sign-in.ts`](../example/src/sign-in.ts), [`src/passkeys.tsx`](../example/src/passkeys.tsx) and [`src/components/account.tsx`](../example/src/components/account.tsx) |
 | Six digits send the form | [`otp_input_controller.ts`](../example/src/controllers/otp_input_controller.ts) |
-| Signing up with a passkey, and confirming the address after | [`auth.ts`](../example/auth.ts): the passkey plugin's `registration`, and two hooks; [`routes/account/confirm/`](../example/routes/account/confirm) |
+| An account is made by a code alone, and a passkey is a signed-in person's | [`auth.ts`](../example/auth.ts): the passkey plugin's `registration`, and `hooks.before` |
 | Passkeys, in a browser and in the apps | [`bridge/passkey_controller.ts`](../example/src/controllers/bridge/passkey_controller.ts), with `PasskeyComponent.swift` and `PasskeyComponent.kt` in the apps |
 | The auth tables | `db/migrations/`, written by `vp exec void db generate` from `auth.ts` |
 
@@ -49,7 +50,7 @@ The code goes out through `sendEmail` from `void/email`, in [`src/email.ts`](../
   (`Email inbox: http://localhost:5173/__void/inbox?token=…`). Open it with `https://`, which the example's dev
   server speaks, to read the code. The sender is `email.from` from `void.config.ts`.
 - **Deployed** to your own Cloudflare account, it is sent from that address, which must be on a domain the account
-  can send from ([Deploying](deploying.md#email-and-passkeys)).
+  can send from ([Deploying](deploying.md#email-from-your-own-domain)).
 
 Void turns email on because a file it scans imports `void/email`: `src/`, `routes/`, `middleware/` and a few others,
 but not `auth.ts`, at the root. So the sending lives in `src/email.ts`, and `auth.ts` loads it inside the hook with
@@ -111,31 +112,25 @@ connection across Turbo visits, so one opened signed out can't follow `user:<id>
 who each page is for (`<meta name="live-owner">`), and
 [`src/live-stream-source.ts`](../example/src/live-stream-source.ts) opens the connection again when that changes.
 
-## Signing up with a passkey
+## The code first, then a passkey
 
-Signed out, "Sign up with Passkey" makes an account for the address in the email field, with a passkey the device
-makes, and signs it in: no email, no code. It is the passkey plugin's own registration, with `requireSession: false`
-in [`auth.ts`](../example/auth.ts):
+An account is made by an email code and by nothing else: the first code sent to an address, typed back, makes its
+account and signs it in, with the address proven (`emailVerified`). A passkey is added from the account page, signed
+in: the passkey plugin's registration takes a session (`requireSession`, its default), so there is no signing up
+with a passkey, and signed out Better Auth answers `401` to a request for one.
 
-- The page sends the address as the plugin's `context`, and asks for a session
-  (`authClient.passkey.addPasskey({ context, createSession: true })`; in the apps, the same two requests by `fetch`).
-- `resolveUser` says who the passkey is for. It refuses what is no address, and an address that has an account
-  ("That address has an account: sign in to it."), which tells anyone whether an address has one, as sign-up forms do.
-- `afterVerification` makes the user once the passkey is checked, and the plugin signs it in.
+That order is what makes the rest hold:
 
-Nothing proves the address is theirs, so the account is `emailVerified: false`. The account page says "Not
-confirmed" and asks: `POST /account/confirm/send` emails a code to the account's own address, never one the form
-names, and `POST /account/confirm/verify` confirms it with Better Auth's `/api/auth/email-otp/verify-email`. Signed
-in, so the passkey stays.
+- **The address is proven before anything is tied to it.** A passkey made for an address no one has proven would
+  let someone make an account for your address before you do, and keep a key to it.
+- **The code is the way back in.** A lost phone, a removed passkey, a new device: sign in with a code, remove the
+  old passkey on the account page, add a new one. A later code takes nothing away from the account.
+- **A passkey outlives the session that added it**, so that session must be fresh: no older than a day (Better
+  Auth's `freshAge`). `hooks.before` in `auth.ts` checks it first, to say what to do ("Sign in again to add a
+  passkey.").
 
-Until then the account is whoever proves the address. When a sign-in code proves an unverified address, Better Auth
-ends the account's sessions, as the person with the mailbox may not be who made the account. Its passkey plugin
-leaves the passkeys, so `databaseHooks.user.update.after` in `auth.ts` removes them: otherwise someone could make an
-account for your address before you do, and keep a passkey to it after you sign in.
-
-With `requireSession` off, the plugin no longer asks that a signed-in person's session be fresh (a day, Better
-Auth's `freshAge`) before it adds a passkey to their account. `hooks.before` in `auth.ts` asks it again ("Sign in
-again to add a passkey."), as a passkey outlives the session that added it.
+So the app needs email that arrives: on a dev server Void's inbox has it, and deployed it is real email, from a
+domain of yours ([Deploying](deploying.md#email-from-your-own-domain)).
 
 ## Deleting the account
 
@@ -152,7 +147,7 @@ page.
   said there, it holds on any database), takes the account's name off its messages, which stay
   (`forgetAuthor`, [`src/messages.ts`](../example/src/messages.ts)), and tells the account's other open pages,
   which are signed out now.
-- The device keeps its passkey, which signs no one in any more. The address is free to sign up with again.
+- The device keeps its passkey, which signs no one in any more. The address is free for a new account.
 
 ## Checking it
 
@@ -162,7 +157,6 @@ vp run flows:web otp-sign-in             # the flow in a browser, against your d
 vp run flows:web passkey                 # a passkey in a browser, with a fingerprint reader the flow touches
 vp run flows:ios passkey                 # a passkey in the iOS app, with the simulator's Face ID
 vp run flows:android passkey             # a passkey in the Android app, with the test keeper
-vp run flows:web passkey-sign-up         # signing up with a passkey; flows:ios and flows:android too
 curl https://hotwire.localhost/.well-known/apple-app-site-association   # what iOS asks, on port 443
 vp run test:all                          # it in a browser and in both apps, on the test server
 ```
@@ -173,28 +167,26 @@ code where you would, in Void's inbox: [`flows/otp.js`](../example/flows/otp.js)
 (`.void/dev-trigger-token`, which the tasks pass to Maestro), and takes the newest code sent to the address. The
 test runs' server is a dev server for this reason ([Testing](testing.md)).
 
-[`flows/passkey.yaml`](../example/flows/passkey.yaml) adds a passkey, signs out and signs in with it: in a browser
-and in both apps. A passkey needs a fingerprint or a face, which no flow has. So the command that runs a flow has
-a reader for its device ([`tasks/reader.ts`](../example/tasks/reader.ts)), and the flow touches it with a step of
-its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the button.
-
-[`flows/passkey-sign-up.yaml`](../example/flows/passkey-sign-up.yaml) signs up with a passkey, confirms the address
-with the code in Void's inbox, signs out and signs in with the passkey, and deletes the account, in the same three
-places: nothing of a run stays on the server. The two flows
-share what the system asks and the touch ([`flows/parts/passkey-make.yaml`](../example/flows/parts/passkey-make.yaml),
+[`flows/passkey.yaml`](../example/flows/passkey.yaml) signs in with a code, adds a passkey, signs out, signs in
+with the passkey, and deletes the account: in a browser and in both apps, and nothing of a run stays on the server.
+A passkey needs a fingerprint or a face, which no flow has. So the command that runs a flow has a reader for its
+device ([`tasks/reader.ts`](../example/tasks/reader.ts)), and the flow touches it with a step of its own
+([`flows/touch.js`](../example/flows/touch.js)) after it presses the button. What the system asks and the touch are
+parts of their own ([`flows/parts/passkey-make.yaml`](../example/flows/parts/passkey-make.yaml),
 [`passkey-use.yaml`](../example/flows/parts/passkey-use.yaml)).
 
 [`src/auth.test.ts`](../example/src/auth.test.ts) asks `auth.ts` itself, on Better Auth as it is installed with its
 tables in memory, with a passkey the test makes as a device does (a key pair, and what WebAuthn has a device send):
-signing up, the address that has an account, the sign-in code that takes an unconfirmed account and its passkeys,
-confirming from the account, and the session that is too old to add a passkey.
+the code that makes an account, the passkey that makes none signed out, a passkey added signed in (from the page,
+from the phone apps, and one asked for somewhere else), the later code that takes nothing away, the session that is
+too old to add a passkey, and deleting the account.
 
 Where a test is about what comes after signing in, its account and session come from Better Auth's own test helpers
 (`testUtils`, in `better-auth/plugins`: `createUser`, `saveUser`, `getAuthHeaders`), with no code and no email. The
 test adds that plugin to its own instance, and `auth.ts` never has it: the helpers make a session for any account,
 and Better Auth's source says to keep them out of an app's config. So no server has them, local or deployed, and no
-route stands in for them, with a secret or without: a flow signs up and signs in as anyone does, and reads a code
-where the email goes, in Void's inbox.
+route stands in for them, with a secret or without: a flow signs in as anyone does, and reads a code where the
+email goes, in Void's inbox.
 
 - **In a browser** the reader is Chrome's own virtual authenticator. The page's request waits for the touch, as it
   would at a real reader, and never reaches your Mac's Touch ID.
@@ -206,10 +198,10 @@ where the email goes, in Void's inbox.
   The test keeper asks for no finger, so the touch does nothing there. A run that stopped at the sheet leaves it up in
   the app's place; the reader closes it before the next flow.
 
-The same flow runs against a deployed app, in a browser and in the iOS app, where Apple's servers read the
-domain's file ([Deploying](deploying.md#checking-the-deployed-app)). What nothing has checked yet: a passkey kept
-by Google Password Manager, with a Google account, in the Android app on a deployed address; and either app on a
-phone.
+Against a deployed app no flow signs in: the code is real email there, and a flow has no mailbox to read
+([Deploying](deploying.md#checking-the-deployed-app)). So what nothing has checked by a flow: a passkey in either
+app on a deployed address (iCloud Keychain against Apple's servers; Google Password Manager, with a Google account),
+and either app on a phone.
 
 ## What breaks
 
@@ -218,8 +210,7 @@ phone.
 | "Sign in with Passkey" and "Add passkey" do nothing in a browser, and the console is empty | The controller is a bridge component, which loads only in an app with its native half: one with a browser half overrides `shouldLoad` |
 | In the iOS app: "iOS gave no passkey (1004): Application with identifier … is not associated with domain …" | The name did not name the app when iOS asked, which it does as the app is installed. Nothing answered on the Mac's port 443 (no dev server was running, or another program has the port), or the app was built under another team than `APPLE_TEAM_ID`. Start the dev server, then `vp run ios` |
 | In the Android app on a dev server, "Add passkey" opens "Create passkey on another device?" | Nothing on the emulator keeps a passkey for a name on your Mac: `vp run android` installs the example's test keeper and sends new passkeys to it ("Test passkeys" under Settings, "Passwords, passkeys & accounts") |
-| "That address has an account: sign in to it." under "Sign up with Passkey" | The address signed up or signed in before: sign in with its passkey, or with a code |
-| After signing in with a code, the account's passkeys are gone | The account was made with a passkey and its address never confirmed: a sign-in code then takes the account, by design. Confirm the address from the account page |
+| `401` from `/api/auth/passkey/generate-register-options` | Signed out: an account is made by an email code, and a passkey added to it after |
 | "Sign in again to add a passkey." | The session is older than a day (Better Auth's `freshAge`) |
 | The form says the code is on its way, and none comes | Better Auth sends in the background: read the server's log |
 | "neither SEND_EMAIL nor __VOID_PROXY is available", and no inbox printed when the dev server starts | Nothing Void scans imports `void/email`: keep it in `src/` |

@@ -10,8 +10,6 @@ export type AccountUser = {
   id: string;
   email: string;
   name: string;
-  /** Whether a code sent to the address has proven it is theirs: not so for an account made with a passkey. */
-  emailVerified: boolean;
 };
 
 export function AuthPanel(props: {
@@ -34,31 +32,37 @@ export function AuthPanel(props: {
           <h1 class="card-title">Sign in</h1>
           <p class="text-base-content/70 text-sm">
             Use a passkey for one-tap sign-in, or enter your email for a 6-digit code. New here?
-            Enter your email, and sign up with a passkey or a code.
+            Enter your email: the code makes your account, and you add a passkey once you are in.
           </p>
         </div>
 
         {step === "email" ? (
-          // One passkey controller for the panel: "Sign in with Passkey" asks the device for a passkey it has, and
-          // "Sign up with Passkey" makes an account for the address in the form's field, with a new passkey.
-          <div
-            class="space-y-4"
-            data-controller="bridge--passkey"
-            data-bridge--passkey-mode-value="authenticate"
-            data-bridge--passkey-redirect-url-value={redirectTo}
-            data-bridge--passkey-autofill-value="true"
-            data-bridge--passkey-hidden-class="hidden"
-          >
-            <button
-              type="button"
-              class="btn btn-outline w-full"
-              data-action="click->bridge--passkey#authenticate"
-              data-bridge--passkey-target="submit"
+          <>
+            <div
+              class="space-y-2"
+              data-controller="bridge--passkey"
+              data-bridge--passkey-mode-value="authenticate"
+              data-bridge--passkey-redirect-url-value={redirectTo}
+              data-bridge--passkey-autofill-value="true"
+              data-bridge--passkey-hidden-class="hidden"
             >
-              Sign in with Passkey
-            </button>
+              <button
+                type="button"
+                class="btn btn-outline w-full"
+                data-action="click->bridge--passkey#authenticate"
+                data-bridge--passkey-target="submit"
+              >
+                Sign in with Passkey
+              </button>
+              <div
+                role="alert"
+                class="alert alert-error hidden text-sm"
+                data-bridge--passkey-target="status"
+                data-turbo-temporary="true"
+              ></div>
+            </div>
 
-            <div class="divider text-xs text-base-content/60">or with your email</div>
+            <div class="divider text-xs text-base-content/60">or continue with email code</div>
 
             <form action="/account/otp/send" method="post" class="space-y-3">
               <input type="hidden" name="redirect" value={redirectTo} />
@@ -74,7 +78,6 @@ export function AuthPanel(props: {
                 placeholder="you@example.com"
                 aria-label={emailId}
                 class={`input w-full ${error ? "input-error" : ""}`}
-                data-bridge--passkey-target="email"
               />
               {error ? (
                 <p class="text-error text-sm" data-turbo-temporary="true">
@@ -88,22 +91,8 @@ export function AuthPanel(props: {
               >
                 Send code
               </button>
-              <button
-                type="button"
-                class="btn btn-ghost w-full"
-                data-action="click->bridge--passkey#signUp"
-                data-bridge--passkey-target="submit"
-              >
-                Sign up with Passkey
-              </button>
             </form>
-            <div
-              role="alert"
-              class="alert alert-error hidden text-sm"
-              data-bridge--passkey-target="status"
-              data-turbo-temporary="true"
-            ></div>
-          </div>
+          </>
         ) : (
           <>
             {notice ? (
@@ -268,80 +257,6 @@ export function PasskeyList({ passkeys }: { passkeys: Array<PasskeyInfo> }) {
   );
 }
 
-/** What an account made with a passkey shows until its address is confirmed: the button that emails a code, then
- * the code's form (routes/account/confirm/). */
-export function ConfirmPanel(props: {
-  step: "ask" | "code";
-  email: string;
-  error?: string;
-  notice?: string;
-}) {
-  const { step, email, error, notice } = props;
-  return (
-    <section id="confirm_panel" class="card bg-base-100 shadow-sm">
-      <div class="card-body space-y-3">
-        <div class="space-y-1">
-          <h2 class="card-title text-lg">Confirm your address</h2>
-          <p class="text-base-content/70 text-sm">
-            This account was made with a passkey, so nothing shows yet that <strong>{email}</strong>{" "}
-            is yours. Until it does, a sign-in code sent there takes the account, and removes its
-            passkeys.
-          </p>
-        </div>
-        {notice ? (
-          <div role="status" class="alert alert-info text-sm" data-turbo-temporary="true">
-            {notice}
-          </div>
-        ) : null}
-        {step === "ask" ? (
-          <form action="/account/confirm/send" method="post" class="space-y-2">
-            {error ? (
-              <p class="text-error text-sm" data-turbo-temporary="true">
-                {error}
-              </p>
-            ) : null}
-            <button type="submit" class="btn btn-primary btn-sm" data-turbo-submits-with="Sending…">
-              Confirm address
-            </button>
-          </form>
-        ) : (
-          <form action="/account/confirm/verify" method="post" class="space-y-3">
-            <input
-              // One word: Maestro finds a field in a browser by its id, which XPath splits at a space.
-              id="Confirmation"
-              name="otp"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]{6}"
-              maxlength={6}
-              autocomplete="one-time-code"
-              placeholder="123456"
-              aria-label="Confirmation"
-              autofocus
-              required
-              data-controller="otp-input"
-              data-action="input->otp-input#input"
-              class={`input w-full text-center tracking-widest ${error ? "input-error" : ""}`}
-            />
-            {error ? (
-              <p class="text-error text-sm" data-turbo-temporary="true">
-                {error}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              class="btn btn-primary w-full"
-              data-turbo-submits-with="Confirming…"
-            >
-              Confirm code
-            </button>
-          </form>
-        )}
-      </div>
-    </section>
-  );
-}
-
 /** "Delete account", at the foot of the account page. Its link asks first, in this frame (GET /account/delete), and
  * the form there does it (POST /account/delete). The question is the page's own, so it is the same in a browser and
  * in the phone apps, and the form leaves the frame: its answer is the signed-out account page. */
@@ -391,12 +306,10 @@ export function DeleteAccount(props: { step: "ask" | "confirm"; error?: string }
 export function AccountSignedIn(props: {
   user: AccountUser;
   passkeys: Array<PasskeyInfo>;
-  /** The confirm panel as a form's answer shows it; without one, it asks. */
-  confirm?: Omit<Parameters<typeof ConfirmPanel>[0], "email">;
   /** "Delete account" as its question or a refusal shows it; without one, its link. */
   deleting?: Parameters<typeof DeleteAccount>[0];
 }) {
-  const { user, passkeys, confirm = { step: "ask" }, deleting = { step: "ask" } } = props;
+  const { user, passkeys, deleting = { step: "ask" } } = props;
   return (
     <>
       {/* Private user topic: passkeys added, renamed, or removed on one device update every other open session. */}
@@ -407,11 +320,7 @@ export function AccountSignedIn(props: {
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2">
               <h1 class="card-title">Account</h1>
-              {user.emailVerified ? (
-                <span class="badge badge-success badge-sm">Verified</span>
-              ) : (
-                <span class="badge badge-warning badge-sm">Not confirmed</span>
-              )}
+              <span class="badge badge-success badge-sm">Verified</span>
             </div>
             <p class="truncate text-sm text-base-content/70">
               Signed in as <strong>{user.email}</strong>
@@ -440,8 +349,6 @@ export function AccountSignedIn(props: {
           </form>
         </div>
       </section>
-
-      {user.emailVerified ? null : <ConfirmPanel {...confirm} email={user.email} />}
 
       <section id="passkey_card" class="card bg-base-100 shadow-sm">
         <div class="card-body space-y-3">

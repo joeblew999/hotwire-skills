@@ -290,24 +290,21 @@ type Sent = {
   createSession?: boolean;
   name?: string;
   email?: string;
-  type?: "sign-in" | "email-verification";
+  type?: "sign-in";
   otp?: string;
 };
 
 type Visitor = ReturnType<typeof visitor>;
 type Device = Awaited<ReturnType<typeof device>>;
 
-/** "Sign up with Passkey": the options for that address, and the device's new passkey, which signs in. */
-async function signUp(page: Visitor, email: string, passkey: Device) {
-  const options = await page.ask(
-    `/passkey/generate-register-options?context=${encodeURIComponent(email)}`,
-  );
+/** "Add passkey", on the account page: the options, and the device's new passkey. */
+async function addPasskey(page: Visitor, passkey: Device) {
+  const options = await page.ask("/passkey/generate-register-options");
   if (options.status !== 200) {
     return options;
   }
   return page.ask("/passkey/verify-registration", {
     response: await passkey.make(options.challenge),
-    createSession: true,
   });
 }
 
@@ -342,106 +339,35 @@ beforeEach(() => {
   state.forgotten.length = 0;
 });
 
-describe("signing up with a passkey", () => {
-  test("makes the account, signed in, with an address no one has proven", async () => {
+describe("an account is made by an email code alone", () => {
+  test("the code sent to an address makes its account, signed in, the address proven", async () => {
     const { auth, tables } = await start();
     const page = visitor(auth);
     expect(await user(page)).toBeNull();
 
-    const made = await signUp(page, " Ada@Example.com ", await device());
-    expect(made.status).toBe(200);
-    expect(await user(page)).toMatchObject({ email: "ada@example.com", emailVerified: false });
+    expect((await signInWithCode(page, "ada@example.com")).status).toBe(200);
+    expect(await user(page)).toMatchObject({ email: "ada@example.com", emailVerified: true });
     expect(tables.user).toHaveLength(1);
-    expect(tables.passkey).toMatchObject([{ userId: tables.user[0].id }]);
   });
 
-  test("then signs in with that passkey, on a page with no session", async () => {
-    const { auth } = await start();
-    const passkey = await device();
-    await signUp(visitor(auth), "ada@example.com", passkey);
-
-    const page = visitor(auth);
-    expect((await signIn(page, passkey)).status).toBe(200);
-    expect(await user(page)).toMatchObject({ email: "ada@example.com" });
-  });
-
-  test("takes the phone apps' passkeys, which the system says were asked for at the domain alone", async () => {
-    const { auth } = await start();
-    const page = visitor(auth);
-    expect((await signUp(page, "ada@example.com", await device(`https://${host}`))).status).toBe(
-      200,
-    );
-  });
-
-  test("refuses a passkey asked for somewhere else", async () => {
+  test("a passkey makes none: signed out, no device is asked for one, whatever the request carries", async () => {
     const { auth, tables } = await start();
-    const made = await signUp(
-      visitor(auth),
-      "ada@example.com",
-      await device("https://elsewhere.example"),
-    );
-    expect(made.status).toBe(400);
+    const page = visitor(auth);
+
+    for (const path of [
+      "/passkey/generate-register-options",
+      "/passkey/generate-register-options?context=ada%40example.com",
+    ]) {
+      expect((await page.ask(path)).status, path).toBe(401);
+    }
+    const handed = await page.ask("/passkey/verify-registration", {
+      response: await (await device()).make("bm8gY2hhbGxlbmdl"),
+      createSession: true,
+    });
+    expect(handed.status).not.toBe(200);
+    expect(await user(page)).toBeNull();
     expect(tables.user).toHaveLength(0);
-  });
-
-  test("refuses an address that has an account, and one that is no address", async () => {
-    const { auth, tables } = await start();
-    await signUp(visitor(auth), "ada@example.com", await device());
-
-    const again = await signUp(visitor(auth), "ada@example.com", await device());
-    expect(again.status).toBe(400);
-    expect(again.message).toBe("That address has an account: sign in to it.");
-
-    const none = await signUp(visitor(auth), "ada", await device());
-    expect(none.status).toBe(400);
-    expect(none.message).toBe("Enter a valid email address.");
-
-    const missing = await visitor(auth).ask("/passkey/generate-register-options");
-    expect(missing.status).toBe(400);
-    expect(tables.user).toHaveLength(1);
-    expect(tables.passkey).toHaveLength(1);
-  });
-});
-
-describe("an account made with a passkey, and its address", () => {
-  test("a sign-in code to the address takes the account over: its passkeys and sessions go", async () => {
-    const { auth, tables } = await start();
-    const passkey = await device();
-    const first = visitor(auth);
-    await signUp(first, "ada@example.com", passkey);
-
-    const owner = visitor(auth);
-    expect((await signInWithCode(owner, "ada@example.com")).status).toBe(200);
-    expect(await user(owner)).toMatchObject({ email: "ada@example.com", emailVerified: true });
-    expect(tables.user).toHaveLength(1);
     expect(tables.passkey).toHaveLength(0);
-    expect(await user(first)).toBeNull();
-    expect((await signIn(visitor(auth), passkey)).status).not.toBe(200);
-  });
-
-  test("confirmed from the account, signed in, the passkey stays, through later sign-in codes too", async () => {
-    const { auth, tables } = await start();
-    const passkey = await device();
-    const page = visitor(auth);
-    await signUp(page, "ada@example.com", passkey);
-
-    await page.ask("/email-otp/send-verification-otp", {
-      email: "ada@example.com",
-      type: "email-verification",
-    });
-    await vi.waitFor(() => expect(state.codes.has("ada@example.com")).toBe(true));
-    const confirmed = await page.ask("/email-otp/verify-email", {
-      email: "ada@example.com",
-      otp: state.codes.get("ada@example.com"),
-    });
-    expect(confirmed.status).toBe(200);
-    expect(await user(page)).toMatchObject({ emailVerified: true });
-    expect(tables.passkey).toHaveLength(1);
-
-    state.codes.clear();
-    expect((await signInWithCode(visitor(auth), "ada@example.com")).status).toBe(200);
-    expect(tables.passkey).toHaveLength(1);
-    expect((await signIn(visitor(auth), passkey)).status).toBe(200);
   });
 });
 
@@ -462,15 +388,42 @@ describe("a passkey added to an account, signed in", () => {
     expect(state.published).toEqual([`user:${String(tables.user[0].id)}`]);
   });
 
-  test("never makes another account, whatever address the request carries", async () => {
+  test("then signs in, on a page with no session", async () => {
+    const app = await start();
+    const passkey = await device();
+    expect((await addPasskey(await signedIn(app, "ada@example.com"), passkey)).status).toBe(200);
+
+    const page = visitor(app.auth);
+    expect((await signIn(page, passkey)).status).toBe(200);
+    expect(await user(page)).toMatchObject({ email: "ada@example.com" });
+  });
+
+  test("is taken from the phone apps, where the system says it was asked for at the domain alone", async () => {
+    const app = await start();
+    const page = await signedIn(app, "ada@example.com");
+    expect((await addPasskey(page, await device(`https://${host}`))).status).toBe(200);
+  });
+
+  test("is refused when it was asked for somewhere else", async () => {
+    const app = await start();
+    const page = await signedIn(app, "ada@example.com");
+    const added = await addPasskey(page, await device("https://elsewhere.example"));
+    expect(added.status).toBe(400);
+    expect(app.tables.passkey).toHaveLength(0);
+  });
+
+  test("stays through a later sign-in code, which is the way back in when a passkey is lost", async () => {
     const app = await start();
     const { tables } = app;
-    const page = await signedIn(app, "ada@example.com");
+    const passkey = await device();
+    await addPasskey(await signedIn(app, "ada@example.com"), passkey);
 
-    const added = await signUp(page, "eve@example.com", await device());
-    expect(added.status).toBe(200);
-    expect(tables.user).toMatchObject([{ email: "ada@example.com" }]);
-    expect(tables.passkey).toMatchObject([{ userId: tables.user[0].id }]);
+    const back = visitor(app.auth);
+    expect((await signInWithCode(back, "ada@example.com")).status).toBe(200);
+    expect(await user(back)).toMatchObject({ email: "ada@example.com" });
+    expect(tables.user).toHaveLength(1);
+    expect(tables.passkey).toHaveLength(1);
+    expect((await signIn(visitor(app.auth), passkey)).status).toBe(200);
   });
 
   test("needs a session no older than a day", async () => {
@@ -491,8 +444,11 @@ describe("deleting the account (Better Auth's /delete-user)", () => {
     const { auth, tables } = await start();
     const page = visitor(auth);
     const passkey = await device();
-    await signUp(page, "ada@example.com", passkey);
+    await signInWithCode(page, "ada@example.com");
+    await addPasskey(page, passkey);
+    expect(tables.passkey).toHaveLength(1);
     const { id } = tables.user[0];
+    state.published.length = 0;
 
     const deleted = await page.ask("/delete-user", {});
     expect(deleted.status).toBe(200);
@@ -503,11 +459,15 @@ describe("deleting the account (Better Auth's /delete-user)", () => {
     expect(state.forgotten).toEqual([id]);
     expect(state.published).toEqual([`user:${id}`]);
 
-    // The device still has its passkey, which signs no one in now; the address is free to sign up with again.
+    // The device still has its passkey, which signs no one in now; the address is free for a new account.
     const other = visitor(auth);
     expect((await signIn(other, passkey)).status).toBeGreaterThanOrEqual(400);
     expect(await user(other)).toBeNull();
-    expect((await signUp(other, "ada@example.com", await device())).status).toBe(200);
+    state.codes.clear();
+    expect((await signInWithCode(other, "ada@example.com")).status).toBe(200);
+    expect(tables.user).toHaveLength(1);
+    expect(tables.user[0].id).not.toBe(id);
+    expect(tables.passkey).toHaveLength(0);
   });
 
   test("needs a session no older than a day", async () => {

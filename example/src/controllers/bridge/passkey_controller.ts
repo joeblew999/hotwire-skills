@@ -2,15 +2,13 @@ import { BridgeComponent } from "@hotwired/hotwire-native-bridge";
 import { visit } from "@hotwired/turbo";
 import { authClient } from "../../auth-client.ts";
 
-// Handles Passkey sign-in, sign-up and registration:
+// Handles Passkey sign-in and registration:
 // - In a browser, uses Better Auth's WebAuthn client (plus Conditional UI autofill on email inputs).
 // - In Hotwire Native iOS/Android (when the native "passkey" component is registered), fetches WebAuthn
 //   options inside the WebView so cookies stay unified, delegates the biometric prompt over the bridge,
 //   verifies the assertion/attestation back in the WebView, and completes with a Turbo visit.
-// Signing up is registration without a session: the address in the panel's email field goes with the request
-// (Better Auth's `context`), and the server makes the account once the passkey is checked, and signs it in (auth.ts).
 export default class extends BridgeComponent<HTMLElement> {
-  static targets = ["label", "status", "submit", "email"];
+  static targets = ["label", "status", "submit"];
   static values = {
     mode: { type: String, default: "authenticate" },
     redirectUrl: { type: String, default: "/account" },
@@ -31,8 +29,6 @@ export default class extends BridgeComponent<HTMLElement> {
   declare readonly hasStatusTarget: boolean;
   declare readonly statusTarget: HTMLElement;
   declare readonly submitTargets: Array<HTMLButtonElement>;
-  declare readonly hasEmailTarget: boolean;
-  declare readonly emailTarget: HTMLInputElement;
   declare readonly modeValue: string;
   declare readonly redirectUrlValue: string;
   declare readonly autofillValue: boolean;
@@ -123,45 +119,6 @@ export default class extends BridgeComponent<HTMLElement> {
     }
   }
 
-  async signUp(event: Event) {
-    event.preventDefault();
-    // The address the account is for: the email form's own field, which says what is wrong with one.
-    if (this.#busy || !this.hasEmailTarget || !this.emailTarget.reportValidity()) {
-      return;
-    }
-    const email = this.emailTarget.value.trim();
-    this.setBusy(true);
-    this.clearStatus();
-    try {
-      if (this.enabled) {
-        await this.nativeRegister("", email);
-        return;
-      }
-      const { error } = await authClient.passkey.addPasskey({
-        context: email,
-        createSession: true,
-      });
-      if (this.#disconnected) {
-        return;
-      }
-      if (error) {
-        this.showStatus(error.message ?? "Could not sign up with a passkey.");
-        return;
-      }
-      this.finish();
-    } catch (error) {
-      if (!this.#disconnected) {
-        this.showStatus(
-          error instanceof Error ? error.message : "Could not sign up with a passkey.",
-        );
-      }
-    } finally {
-      if (!this.#disconnected) {
-        this.setBusy(false);
-      }
-    }
-  }
-
   private async startConditionalAutofill() {
     if (
       typeof PublicKeyCredential === "undefined" ||
@@ -217,14 +174,10 @@ export default class extends BridgeComponent<HTMLElement> {
     this.finish();
   }
 
-  /** A new passkey: an account's own, or, with `signUpEmail`, the first of a new account for that address. */
-  private async nativeRegister(name: string, signUpEmail?: string) {
+  private async nativeRegister(name: string) {
     const query = new URLSearchParams();
     if (name) {
       query.set("name", name);
-    }
-    if (signUpEmail) {
-      query.set("context", signUpEmail);
     }
     const res = await fetch(`/api/auth/passkey/generate-register-options?${query.toString()}`, {
       credentials: "same-origin",
@@ -248,9 +201,6 @@ export default class extends BridgeComponent<HTMLElement> {
     const answer: Registration = { response: JSON.parse(reply.credentialJson) };
     if (name) {
       answer.name = name;
-    }
-    if (signUpEmail) {
-      answer.createSession = true;
     }
     const verify = await fetch("/api/auth/passkey/verify-registration", {
       method: "POST",
@@ -311,9 +261,8 @@ export default class extends BridgeComponent<HTMLElement> {
   }
 }
 
-/** What Better Auth's /passkey/verify-registration takes: the device's new passkey, a name for it, and whether to
- * sign in the account it is for (a sign-up). */
-type Registration = { response: unknown; name?: string; createSession?: boolean };
+/** What Better Auth's /passkey/verify-registration takes: the device's new passkey, and a name for it. */
+type Registration = { response: unknown; name?: string };
 
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {

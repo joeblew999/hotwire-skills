@@ -3,18 +3,6 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { emailOTP } from "better-auth/plugins";
 import { defineAuth } from "void/auth";
 
-/** The address someone signing up with a passkey typed, which the page sends as the passkey plugin's `context`. */
-function signUpEmail(context: string | null | undefined): string {
-  const email = (context ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new APIError("BAD_REQUEST", { message: "Enter a valid email address." });
-  }
-  return email;
-}
-
-const taken = () =>
-  new APIError("BAD_REQUEST", { message: "That address has an account: sign in to it." });
-
 /** What a signed-in person does only with a session no older than Better Auth's freshAge (a day), and what they are
  * told with an older one. There is no password here to ask for again. */
 const fresh = new Map([
@@ -59,10 +47,8 @@ export default defineAuth(({ defaults, request, env }) => {
     // "Delete account", on the account page (routes/account/delete.tsx), is Better Auth's /delete-user.
     user: { ...defaults.user, deleteUser: { enabled: true } },
     hooks: {
-      // With requireSession off, the passkey plugin no longer asks that a signed-in person's session be fresh
-      // (Better Auth's freshAge, a day) before it adds a passkey to their account. It still must be: a passkey
-      // outlives the session that added it. Deleting the account asks the same, by Better Auth itself; from here
-      // the person is told what to do.
+      // A passkey outlives the session that added it, and a deleted account does not come back: Better Auth does
+      // both only with a fresh session (its freshAge, a day). Checked here first, so the person is told what to do.
       before: createAuthMiddleware(async (ctx) => {
         const message = fresh.get(ctx.path);
         if (!message) {
@@ -81,20 +67,6 @@ export default defineAuth(({ defaults, request, env }) => {
     },
     databaseHooks: {
       user: {
-        update: {
-          // An account made with a passkey has an address that no one has proven. When a sign-in code proves it,
-          // whoever has the mailbox may not be who made the account: Better Auth ends the account's sessions and
-          // marks the address verified (its only change to a user on that route), and the passkeys made before
-          // go too. Confirming the address from the account page, signed in, keeps them.
-          async after(user, ctx) {
-            if (ctx?.path === "/sign-in/email-otp") {
-              await ctx.context.adapter.deleteMany({
-                model: "passkey",
-                where: [{ field: "userId", value: user.id }],
-              });
-            }
-          },
-        },
         delete: {
           // A deleted account's passkeys go with it. D1 removes them by itself, as the passkey table refers to
           // the user (db/migrations); said here, it holds on any database.
@@ -127,43 +99,18 @@ export default defineAuth(({ defaults, request, env }) => {
         rpID,
         origin: origins,
         registration: {
-          // Signed out, a passkey makes the account ("Sign up with Passkey", docs/sign-in.md): the plugin then asks
-          // who the passkey is for (resolveUser), and once the passkey is checked, afterVerification makes the
-          // account, which the plugin signs in (the page asks it to: createSession).
-          requireSession: false,
-          async resolveUser({ ctx, context }) {
-            const email = signUpEmail(context);
-            if (await ctx.context.internalAdapter.findUserByEmail(email)) {
-              throw taken();
-            }
-            // No account yet, so no id: this one only names the request, until the passkey is checked.
-            return { id: `signup:${crypto.randomUUID()}`, name: email, displayName: email };
-          },
-          async afterVerification({ ctx, user, context }) {
-            if (await ctx.context.internalAdapter.findUserById(user.id)) {
-              // An account's own new passkey: every open web or mobile session of it updates its passkey list.
-              const { live } = await import("./src/live.ts");
-              await live.publish(
-                `user:${user.id}`,
-                '<turbo-stream action="refresh"></turbo-stream>',
-                {
-                  type: "turbo-stream",
-                },
-              );
-              return;
-            }
-            // A new account. Nothing proves the address is this person's, so it is not verified: the account page
-            // asks them to confirm it with a code, and until then a sign-in code to that address takes the account
-            // over (databaseHooks, below).
-            const email = signUpEmail(context);
-            if (await ctx.context.internalAdapter.findUserByEmail(email)) {
-              throw taken();
-            }
-            const made = await ctx.context.internalAdapter.createUser(
-              { email, name: "", emailVerified: false },
-              { method: "passkey" },
+          // An account's new passkey: every open web or mobile session of it updates its passkey list. An account
+          // is made by an email code alone (emailOTP, below), so a passkey is always a signed-in person's: the
+          // address is proven before anything is tied to it, and the code is the way back in when a passkey is lost.
+          async afterVerification({ user }) {
+            const { live } = await import("./src/live.ts");
+            await live.publish(
+              `user:${user.id}`,
+              '<turbo-stream action="refresh"></turbo-stream>',
+              {
+                type: "turbo-stream",
+              },
             );
-            return { userId: made.id };
           },
         },
       }),

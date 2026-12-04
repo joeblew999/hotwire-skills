@@ -1,7 +1,8 @@
 // A code from an email, read where a developer reads it: Void's email inbox on the dev server (/__void/inbox), where
 // every email the app sends locally lands, newest first. The newest one to EMAIL carries the code in its subject
-// (src/email.ts): a sign-in code, or the code that confirms an account's address. Maestro runs this script on this
-// Mac, with APP_URL and INBOX_TOKEN (Void's inbox token) from the task.
+// (src/email.ts). Maestro runs this script on this Mac, with APP_URL and INBOX_TOKEN (Void's inbox token) from the
+// task. A deployed app sends real email and has no inbox to read: the task runs no flow that needs this against one
+// (tasks/flows.ts).
 const inbox = http.get(APP_URL + "/__void/inbox", {
   headers: { "x-void-dev-trigger": INBOX_TOKEN },
 });
