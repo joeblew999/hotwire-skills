@@ -57,8 +57,8 @@ HOTWIRE_URL=https://<your app> vp run ios                         # the iOS app,
 HOTWIRE_URL=https://<your app> vp run flows:ios passkey-sign-up   # …and the same flow in it
 ```
 
-The flow signs up with a passkey, signs out and signs in with it; it leaves out confirming the address, as a
-deployed app has no inbox for it to read ([Testing](testing.md#the-deployed-app)). No pass is kept. Both ran
+The flow signs up with a passkey, signs out, signs in with it and deletes its account; it leaves out confirming the
+address, as a deployed app has no inbox for it to read ([Testing](testing.md#the-deployed-app)). No pass is kept. Both ran
 against the example's own deploy, on a `workers.dev` address.
 
 In the phone apps a passkey needs the domain to name the app ([Signing in](sign-in.md#passkeys)), with the files

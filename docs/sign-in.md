@@ -137,6 +137,23 @@ With `requireSession` off, the plugin no longer asks that a signed-in person's s
 Auth's `freshAge`) before it adds a passkey to their account. `hooks.before` in `auth.ts` asks it again ("Sign in
 again to add a passkey."), as a passkey outlives the session that added it.
 
+## Deleting the account
+
+"Delete this account", at the foot of the account page, asks first, in the page: its link loads the question into
+its own frame (`GET /account/delete`), so it is the same in a browser and in both apps, with no dialog of the
+system's. "Yes, delete my account" is `POST /account/delete`, which calls Better Auth's `/api/auth/delete-user`
+(`user.deleteUser` in [`auth.ts`](../example/auth.ts)): the account and its sessions go, and the page is the
+signed-out account page again. The form leaves the frame (`data-turbo-frame="_top"`), as its answer is a whole
+page.
+
+- With no password to ask for again, Better Auth takes a session no older than a day; `hooks.before` says what to
+  do with an older one ("Sign in again to delete your account.").
+- `databaseHooks.user.delete` removes the account's passkeys (D1 does by itself, as that table refers to the user;
+  said there, it holds on any database), takes the account's name off its messages, which stay
+  (`forgetAuthor`, [`src/messages.ts`](../example/src/messages.ts)), and tells the account's other open pages,
+  which are signed out now.
+- The device keeps its passkey, which signs no one in any more. The address is free to sign up with again.
+
 ## Checking it
 
 ```sh
@@ -162,7 +179,8 @@ a reader for its device ([`tasks/reader.ts`](../example/tasks/reader.ts)), and t
 its own ([`flows/touch.js`](../example/flows/touch.js)) after it presses the button.
 
 [`flows/passkey-sign-up.yaml`](../example/flows/passkey-sign-up.yaml) signs up with a passkey, confirms the address
-with the code in Void's inbox, signs out and signs in with the passkey, in the same three places. The two flows
+with the code in Void's inbox, signs out and signs in with the passkey, and deletes the account, in the same three
+places: nothing of a run stays on the server. The two flows
 share what the system asks and the touch ([`flows/parts/passkey-make.yaml`](../example/flows/parts/passkey-make.yaml),
 [`passkey-use.yaml`](../example/flows/parts/passkey-use.yaml)).
 
@@ -210,6 +228,7 @@ phone.
 | "Too many requests. Please try again later." on the email form, deployed | Better Auth's limit for the client's IP: 3 codes and 3 tries a minute |
 | No limit on sending codes, deployed | The route calls `getAuth(c).api`, which skips it: call Better Auth's route (`authRoute`) |
 | "Missing Better Auth secret" from `vp preview` | A production build needs `BETTER_AUTH_SECRET` in `.env`; a dev server has Void's own |
+| "Content missing" where "Delete account" was, after deleting | The form answered inside its frame: it needs `data-turbo-frame="_top"`, as its answer is the signed-out page, which has no such frame |
 | A passkey changed on one device doesn't show on another | The page doesn't follow `user:<id>`, or `src/live.ts` refuses it |
 | `getOTP` of Better Auth's test helpers gives 43 characters, not the 6-digit code | The app keeps its codes hashed (`storeOTP: "hashed"`), and `getOTP` gives what is kept: read the email, as `src/auth.test.ts` does (what `src/email.ts` is given) |
 | In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |

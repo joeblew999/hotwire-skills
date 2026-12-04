@@ -73,7 +73,7 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 | `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match | A native search bar, not the page's field |
 | `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. That messages still arrive live once signed in is checked in a browser only: an app's Messages tab keeps the page it loaded before |
 | `passkey.yaml` | In a browser and both apps: "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the example's test keeper of passkeys (`native/android/keeper`), which asks for no finger |
-| `passkey-sign-up.yaml` | Signed out, "Sign up with Passkey" makes an account for the address in the email field and signs it in; the account says "Not confirmed" until the code from Void's inbox confirms the address, where there is an inbox; signed out, the passkey signs in | The same sheets and reader as `passkey.yaml`: the two share them (`parts/passkey-make.yaml`, `parts/passkey-use.yaml`) |
+| `passkey-sign-up.yaml` | Signed out, "Sign up with Passkey" makes an account for the address in the email field and signs it in; the account says "Not confirmed" until the code from Void's inbox confirms the address, where there is an inbox; signed out, the passkey signs in; "Delete this account" asks first, in the page, and then the account is gone | The same sheets and reader as `passkey.yaml`: the two share them (`parts/passkey-make.yaml`, `parts/passkey-use.yaml`) |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
 
 How one file runs in three places:
@@ -205,7 +205,8 @@ HOTWIRE_URL=https://<your app> vp run flows:web passkey-sign-up
 ```
 
 No server here notes the files that flow was made of, so no pass is kept: it runs each time, and what it makes (an
-account, a message) stays in the deployed app's data: the app has no route for tests that would take it away
+account, a message) stays in the deployed app's data, unless the flow takes it away as a person would:
+`passkey-sign-up.yaml` ends by deleting its account, on the account page. The app has no route for tests
 ([Signing in](sign-in.md#checking-it)). A deployed app has no inbox either: the task gives the flow an
 empty `INBOX_TOKEN`, and a flow leaves out what reads a code there, as `passkey-sign-up.yaml` leaves out confirming
 the address (`runFlow: when: true: ${INBOX_TOKEN != ''}`). A flow that is nothing without the inbox, such as

@@ -342,13 +342,61 @@ export function ConfirmPanel(props: {
   );
 }
 
+/** "Delete account", at the foot of the account page. Its link asks first, in this frame (GET /account/delete), and
+ * the form there does it (POST /account/delete). The question is the page's own, so it is the same in a browser and
+ * in the phone apps, and the form leaves the frame: its answer is the signed-out account page. */
+export function DeleteAccount(props: { step: "ask" | "confirm"; error?: string }) {
+  return (
+    <turbo-frame id="delete_account">
+      <section class="card bg-base-100 shadow-sm">
+        <div class="card-body space-y-3">
+          <div class="space-y-1">
+            <h2 class="card-title text-lg">Delete account</h2>
+            <p class="text-base-content/70 text-sm">
+              Your account, its passkeys and its sessions go. Messages you sent stay, without your
+              name.
+            </p>
+          </div>
+          {props.error ? (
+            <div role="alert" class="alert alert-error text-sm">
+              {props.error}
+            </div>
+          ) : null}
+          {props.step === "ask" ? (
+            <a href="/account/delete" class="btn btn-outline btn-error btn-sm self-start">
+              Delete this account
+            </a>
+          ) : (
+            <div class="flex flex-wrap items-center gap-2">
+              <form action="/account/delete" method="post" data-turbo-frame="_top">
+                <button
+                  type="submit"
+                  class="btn btn-error btn-sm"
+                  data-turbo-submits-with="Deleting…"
+                >
+                  Yes, delete my account
+                </button>
+              </form>
+              <a href="/account" class="btn btn-ghost btn-sm">
+                Keep it
+              </a>
+            </div>
+          )}
+        </div>
+      </section>
+    </turbo-frame>
+  );
+}
+
 export function AccountSignedIn(props: {
   user: AccountUser;
   passkeys: Array<PasskeyInfo>;
   /** The confirm panel as a form's answer shows it; without one, it asks. */
   confirm?: Omit<Parameters<typeof ConfirmPanel>[0], "email">;
+  /** "Delete account" as its question or a refusal shows it; without one, its link. */
+  deleting?: Parameters<typeof DeleteAccount>[0];
 }) {
-  const { user, passkeys, confirm = { step: "ask" } } = props;
+  const { user, passkeys, confirm = { step: "ask" }, deleting = { step: "ask" } } = props;
   return (
     <>
       {/* Private user topic: passkeys added, renamed, or removed on one device update every other open session. */}
@@ -439,6 +487,8 @@ export function AccountSignedIn(props: {
           <PasskeyList passkeys={passkeys} />
         </div>
       </section>
+
+      <DeleteAccount {...deleting} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { messages } from "@schema";
-import { db, desc } from "void/db";
+import { db, desc, eq } from "void/db";
 
 // The example's data: messages, rows in D1 (db/schema.ts).
 export type Message = typeof messages.$inferSelect;
@@ -18,6 +18,11 @@ export function listMessages(): Promise<Array<Message>> {
 
 export function countMessages(): Promise<number> {
   return db.$count(messages);
+}
+
+/** A deleted account's messages stay on the page, without what said whose they were (auth.ts). */
+export async function forgetAuthor(userId: string): Promise<void> {
+  await db.update(messages).set({ userId: null, author: null }).where(eq(messages.userId, userId));
 }
 
 export async function createMessage(body: string, user?: MessageAuthor | null): Promise<Message> {

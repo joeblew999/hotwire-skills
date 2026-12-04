@@ -21,6 +21,9 @@ const state = vi.hoisted(() => ({
   confirmed: [] as Array<unknown>,
   limited: false,
   signedOut: 0,
+  deleted: 0,
+  /** The session is older than a day: Better Auth refuses to delete the account. */
+  stale: false,
   env: { APPLE_TEAM_ID: "TEAM123456", ANDROID_SHA256_FINGERPRINT: undefined as string | undefined },
 }));
 
@@ -41,20 +44,22 @@ vi.mock("void/db", () => ({
     }),
   },
   desc: () => undefined,
+  eq: () => undefined,
   getBookmark: () => `bookmark-${state.rows.length}`,
 }));
 
 // Better Auth as the routes call it: the code through its routes under /api/auth, where its rate limit is
 // (`state.limited` answers as the limit does), and the rest through its API. Its routes take JSON only. The right code
 // is 123456 and sets the session cookie; a wrong one fails with Better Auth's message. The same code confirms an
-// account's address.
+// account's address. Deleting the account ends the session, unless the session is `state.stale`.
 vi.mock("void/auth", () => {
   const send = "/api/auth/email-otp/send-verification-otp";
   const signIn = "/api/auth/sign-in/email-otp";
   const confirm = "/api/auth/email-otp/verify-email";
+  const remove = "/api/auth/delete-user";
   const handler = async (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (![send, signIn, confirm].includes(path) || request.method !== "POST") {
+    if (![send, signIn, confirm, remove].includes(path) || request.method !== "POST") {
       return new Response("Not Found", { status: 404 });
     }
     if (request.headers.get("Content-Type") !== "application/json") {
@@ -67,6 +72,16 @@ vi.mock("void/auth", () => {
       );
     }
     const body: unknown = await request.json();
+    if (path === remove) {
+      if (state.stale) {
+        return Response.json({ message: "Sign in again to delete your account." }, { status: 403 });
+      }
+      state.deleted += 1;
+      return Response.json(
+        { success: true, message: "User deleted" },
+        { headers: { "Set-Cookie": "better-auth.session_token=; Max-Age=0; Path=/" } },
+      );
+    }
     if (path === send) {
       state.codesSent.push(body);
       return Response.json({ success: true });
@@ -201,6 +216,8 @@ beforeEach(() => {
   state.confirmed.length = 0;
   state.limited = false;
   state.signedOut = 0;
+  state.deleted = 0;
+  state.stale = false;
   state.env.ANDROID_SHA256_FINGERPRINT = undefined;
 });
 
@@ -599,6 +616,76 @@ describe("signing up with a passkey", () => {
     }
     expect(state.codesSent).toEqual([]);
     expect(state.confirmed).toEqual([]);
+  });
+});
+
+describe("deleting the account", () => {
+  const ada = { id: "u1", email: "ada@example.com", name: "Ada" };
+  const FRAME = { "Turbo-Frame": "delete_account" };
+
+  it("has its link at the foot of the account page, in a frame; signed out there is none", async () => {
+    state.user = ada;
+    const html = await page("/account");
+    const panel = html.slice(html.indexOf('<turbo-frame id="delete_account">'));
+    expect(panel).toContain('href="/account/delete"');
+    expect(panel).toContain("Delete this account");
+    expect(html).not.toContain("Yes, delete my account");
+
+    state.user = null;
+    expect(await page("/account")).not.toContain("delete_account");
+  });
+
+  it("asks first: in the frame that asked, or on the account page", async () => {
+    state.user = ada;
+    const frame = await page("/account/delete", FRAME);
+    expect(frame.startsWith('<turbo-frame id="delete_account">')).toBe(true);
+    // The form leaves the frame: its answer is the signed-out account page.
+    expect(frame).toContain(
+      '<form action="/account/delete" method="post" data-turbo-frame="_top">',
+    );
+    expect(frame).toContain("Yes, delete my account");
+    expect(frame).toContain('<a href="/account"');
+
+    const whole = await page("/account/delete");
+    expect(whole).toContain("<html");
+    expect(whole).toContain("Signed in as");
+    expect(whole).toContain("Yes, delete my account");
+  });
+
+  it("deletes through Better Auth's route, signs the browser out, and goes back to the account page", async () => {
+    state.user = ada;
+    const response = await form("/account/delete", {}, { Accept: TURBO_STREAM });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/account");
+    expect(state.deleted).toBe(1);
+    expect(response.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  });
+
+  it("says a refusal where the question was, with 422: as a stream, or on the account page", async () => {
+    state.user = ada;
+    state.stale = true;
+    const stream = await form("/account/delete", {}, { Accept: TURBO_STREAM });
+    expect(stream.status).toBe(422);
+    const body = await stream.text();
+    expect(body).toContain('<turbo-stream action="replace" target="delete_account">');
+    expect(body).toContain("Sign in again to delete your account.");
+    expect(body).toContain("Yes, delete my account");
+
+    const whole = await form("/account/delete", {});
+    expect(whole.status).toBe(422);
+    expect(await whole.text()).toContain("Sign in again to delete your account.");
+    expect(state.deleted).toBe(0);
+  });
+
+  it("signed out, asks nothing and deletes nothing: the account page", async () => {
+    for (const response of [
+      await app.request("/account/delete"),
+      await form("/account/delete", {}),
+    ]) {
+      expect(response.status).toBe(303);
+      expect(response.headers.get("Location")).toBe("/account");
+    }
+    expect(state.deleted).toBe(0);
   });
 });
 

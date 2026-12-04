@@ -15,6 +15,14 @@ function signUpEmail(context: string | null | undefined): string {
 const taken = () =>
   new APIError("BAD_REQUEST", { message: "That address has an account: sign in to it." });
 
+/** What a signed-in person does only with a session no older than Better Auth's freshAge (a day), and what they are
+ * told with an older one. There is no password here to ask for again. */
+const fresh = new Map([
+  ["/passkey/generate-register-options", "Sign in again to add a passkey."],
+  ["/passkey/verify-registration", "Sign in again to add a passkey."],
+  ["/delete-user", "Sign in again to delete your account."],
+]);
+
 function androidApkOrigin(fingerprint: unknown): string | null {
   if (typeof fingerprint !== "string" || fingerprint.trim() === "") {
     return null;
@@ -48,15 +56,16 @@ export default defineAuth(({ defaults, request, env }) => {
     appName: "Hotwire on Void",
     // Passwordless: Email OTP for sign-in and recovery, Passkeys for one-tap biometric login.
     emailAndPassword: { enabled: false },
+    // "Delete account", on the account page (routes/account/delete.tsx), is Better Auth's /delete-user.
+    user: { ...defaults.user, deleteUser: { enabled: true } },
     hooks: {
       // With requireSession off, the passkey plugin no longer asks that a signed-in person's session be fresh
       // (Better Auth's freshAge, a day) before it adds a passkey to their account. It still must be: a passkey
-      // outlives the session that added it.
+      // outlives the session that added it. Deleting the account asks the same, by Better Auth itself; from here
+      // the person is told what to do.
       before: createAuthMiddleware(async (ctx) => {
-        if (
-          ctx.path !== "/passkey/generate-register-options" &&
-          ctx.path !== "/passkey/verify-registration"
-        ) {
+        const message = fresh.get(ctx.path);
+        if (!message) {
           return;
         }
         const session = await getSessionFromCtx(ctx);
@@ -66,7 +75,7 @@ export default defineAuth(({ defaults, request, env }) => {
           freshAge !== 0 &&
           Date.now() - new Date(session.session.createdAt).getTime() >= freshAge
         ) {
-          throw new APIError("FORBIDDEN", { message: "Sign in again to add a passkey." });
+          throw new APIError("FORBIDDEN", { message });
         }
       }),
     },
@@ -84,6 +93,30 @@ export default defineAuth(({ defaults, request, env }) => {
                 where: [{ field: "userId", value: user.id }],
               });
             }
+          },
+        },
+        delete: {
+          // A deleted account's passkeys go with it. D1 removes them by itself, as the passkey table refers to
+          // the user (db/migrations); said here, it holds on any database.
+          async before(user, ctx) {
+            await ctx?.context.adapter.deleteMany({
+              model: "passkey",
+              where: [{ field: "userId", value: user.id }],
+            });
+          },
+          // Its messages stay, without what said whose they were, and its other open pages are told: they are
+          // signed out now. Both are loaded here, not with this file (see sendVerificationOTP, below).
+          async after(user) {
+            const { forgetAuthor } = await import("./src/messages.ts");
+            await forgetAuthor(user.id);
+            const { live } = await import("./src/live.ts");
+            await live.publish(
+              `user:${user.id}`,
+              '<turbo-stream action="refresh"></turbo-stream>',
+              {
+                type: "turbo-stream",
+              },
+            );
           },
         },
       },

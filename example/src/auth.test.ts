@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   /** The newest code sent to each address. */
   codes: new Map<string, string>(),
   published: [] as Array<string>,
+  /** The accounts whose messages lost their author (src/messages.ts). */
+  forgotten: [] as Array<string>,
 }));
 
 vi.mock("void/auth", () => ({ defineAuth: (config: unknown) => config }));
@@ -24,6 +26,11 @@ vi.mock("void/live", () => ({
 vi.mock("./email.ts", () => ({
   sendCode: async (email: string, otp: string) => {
     state.codes.set(email, otp);
+  },
+}));
+vi.mock("./messages.ts", () => ({
+  forgetAuthor: async (id: string) => {
+    state.forgotten.push(id);
   },
 }));
 
@@ -332,6 +339,7 @@ const user = async (page: Visitor) => (await page.ask("/get-session")).user;
 beforeEach(() => {
   state.codes.clear();
   state.published.length = 0;
+  state.forgotten.length = 0;
 });
 
 describe("signing up with a passkey", () => {
@@ -475,5 +483,50 @@ describe("a passkey added to an account, signed in", () => {
     expect(options.status).toBe(403);
     expect(options.message).toBe("Sign in again to add a passkey.");
     expect(tables.passkey).toHaveLength(0);
+  });
+});
+
+describe("deleting the account (Better Auth's /delete-user)", () => {
+  test("takes the account with its passkeys and sessions, signs the page out, and tells its open pages", async () => {
+    const { auth, tables } = await start();
+    const page = visitor(auth);
+    const passkey = await device();
+    await signUp(page, "ada@example.com", passkey);
+    const { id } = tables.user[0];
+
+    const deleted = await page.ask("/delete-user", {});
+    expect(deleted.status).toBe(200);
+    expect(tables.user).toHaveLength(0);
+    expect(tables.passkey).toHaveLength(0);
+    expect(tables.session).toHaveLength(0);
+    expect(await user(page)).toBeNull();
+    expect(state.forgotten).toEqual([id]);
+    expect(state.published).toEqual([`user:${id}`]);
+
+    // The device still has its passkey, which signs no one in now; the address is free to sign up with again.
+    const other = visitor(auth);
+    expect((await signIn(other, passkey)).status).toBeGreaterThanOrEqual(400);
+    expect(await user(other)).toBeNull();
+    expect((await signUp(other, "ada@example.com", await device())).status).toBe(200);
+  });
+
+  test("needs a session no older than a day", async () => {
+    const app = await start();
+    const page = await signedIn(app, "ada@example.com");
+    app.tables.session[0].createdAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
+
+    const refused = await page.ask("/delete-user", {});
+    expect(refused.status).toBe(403);
+    expect(refused.message).toBe("Sign in again to delete your account.");
+    expect(app.tables.user).toHaveLength(1);
+    expect(state.forgotten).toEqual([]);
+  });
+
+  test("is no one's to ask, signed out", async () => {
+    const { auth, tables } = await start();
+    await signedIn({ auth, tables, helpers: (await auth.$context).test }, "ada@example.com");
+
+    expect((await visitor(auth).ask("/delete-user", {})).status).toBe(401);
+    expect(tables.user).toHaveLength(1);
   });
 });

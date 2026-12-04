@@ -119,6 +119,13 @@ in. The account says its address is not confirmed, until a code sent there confi
 |---|---|---|
 | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-web.png" width="360" alt="The account page after signing up with a passkey: not confirmed, with one passkey"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-ios.png" width="170" alt="The account tab after signing up with a passkey, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/passkey-sign-up-android.png" width="170" alt="The account tab after signing up with a passkey, on Android"> |
 
+The same flow ends on "Delete this account", at the foot of the account page, which asks first, in the page
+([Signing in](sign-in.md#deleting-the-account)).
+
+| Chromium | iOS | Android |
+|---|---|---|
+| <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-web.png" width="360" alt="The account page asking before it deletes the account: Yes, delete my account, or Keep it"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-ios.png" width="170" alt="The same question in the account tab, on iOS"> | <img src="https://github.com/joeblew999/hotwire-skills/releases/download/docs-media/delete-account-android.png" width="170" alt="The same question in the account tab, on Android"> |
+
 ## About: the appearance, and sharing and rating in the apps
 
 [`about.yaml`](../example/flows/about.yaml): the About page's switch turns every page dark, from a cookie the server

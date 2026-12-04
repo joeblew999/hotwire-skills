@@ -1,8 +1,9 @@
 # Signing up with a passkey: signed out, "Sign up with Passkey" makes an account for the address in the email
 # field, with a passkey this device makes, and signs it in: no email, no code. The account says its address is not
 # confirmed, until a code sent there confirms it, from the account page. Signed out, "Sign in with Passkey" signs in
-# with the same passkey. What the system asks in the phone apps, and the device's reader, are the parts that the
-# passkey flow shares (parts/passkey-make.yaml, parts/passkey-use.yaml).
+# with the same passkey. Then the account is deleted, from its own page, which asks first: nothing of a run stays on
+# the server, a deployed one too. What the system asks in the phone apps, and the device's reader, are the parts that
+# the passkey flow shares (parts/passkey-make.yaml, parts/passkey-use.yaml).
 appId: ${APP}
 name: Sign up with a passkey
 ---
@@ -78,5 +79,19 @@ name: Sign up with a passkey
     visible: "(Device|Synced) passkey.*"
     timeout: 30000
 - assertVisible: .*${output.email}
-- runFlow:
-    file: parts/sign-out.yaml
+
+# "Delete account", at the foot of the account page: the page asks first, in place, and then the account is gone
+# and the app signed out.
+- scrollUntilVisible:
+    element: "Delete this account"
+    timeout: 90000
+- tapOn: "Delete this account"
+- extendedWaitUntil:
+    visible: "Yes, delete my account"
+    timeout: 30000
+- takeScreenshot: delete-account
+- tapOn: "Yes, delete my account"
+- extendedWaitUntil:
+    visible: "Send code"
+    timeout: 30000
+- assertNotVisible: "Passkeys"

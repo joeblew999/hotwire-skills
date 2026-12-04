@@ -118,6 +118,9 @@ or its last segment has a dot.
   unverified address removes the account's passkeys, and a signed-in person's session must be fresh to add one.
   What `auth.ts` answers is tested on the real Better Auth, in `src/auth.test.ts`. Better Auth's `testUtils` is that
   test's own (a signed-in account to start from): never in `auth.ts`, and never behind a route, local or deployed.
+- "Delete account" is Better Auth's `/delete-user` behind `POST /account/delete`; the page asks first in its own
+  frame, never in a dialog of the system's. What else an account owns is decided in `databaseHooks.user.delete`
+  (`auth.ts`): its passkeys go, its messages stay without its name.
 - After a deploy, check the deployed app with the same flow: `HOTWIRE_URL=https://… vp run flows:web
   passkey-sign-up`, and in the iOS app built for that address (`deploying.md`). The Android test keeper is for a
   name on this Mac only: never make it a deployed app's keeper.
