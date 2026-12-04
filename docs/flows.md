@@ -3,8 +3,8 @@
 Each Maestro flow ([Testing](testing.md)) is written once, in [`flows/`](../example/flows), and runs in a browser and
 in both phone apps: the pages are the same HTML in all three, and only what the apps draw themselves differs. A flow
 takes a screenshot at the moment it checks, with a `takeScreenshot` step. These are those, from the test runs: the
-test server with empty data, in Chromium, on the "Hotwire Test" iPhone simulator and on the `hotwire-test` Android
-emulator. Each row is one step of one file, in three places.
+test server with empty data, in Chromium, and on the tests' iPhone simulator and Android emulator, both named
+`hotwire-test`. Each row is one step of one file, in three places.
 
 They are not in git: they are files of the repository's
 [`docs-media` release](https://github.com/joeblew999/hotwire-skills/releases/tag/docs-media), which each publish

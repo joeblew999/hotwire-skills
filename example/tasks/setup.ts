@@ -1,27 +1,17 @@
-// Once, after `mise install` and `vp install` (`vp run setup` runs these, after the git hook):
+// What this machine needs, each part by a task of its own:
 //   vp run setup:certs      mkcert's CA, which signs the dev certificate, trusted by this machine, its browsers and Java
-//   vp run setup:ios        Xcode's first-launch setup, the iOS simulator if it is missing, and the tests' simulator
-//   vp run setup:android    the Android SDK packages the app builds with, and the two emulators (a few GB)
+//   vp run setup:ios        Xcode's first-launch setup, and the iOS that the simulators run
+//   vp run setup:android    the Android SDK packages the app builds with and the emulators run on (a few GB)
+// `vp run setup` runs the first, once. The other two are run by the apps' builds, each before its own
+// (vite.config.ts, dependsOn), and each does nothing when what it installs is there: so a machine downloads them the
+// first time a phone app is asked for, and never if none is. The devices are made the same way, by the task that
+// first needs one (devices.ts). `vp run teardown` is the opposite (teardown.ts).
 // sdkmanager and avdmanager come from mise (android-sdk); the SDK lives in ANDROID_HOME.
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { arch, homedir, platform as system } from "node:os";
+import { homedir, platform as system } from "node:os";
 import { join } from "node:path";
-import { avds, createTestSimulator } from "./devices.ts";
+import { androidPackages, answering } from "./devices.ts";
 import { fail, output, run } from "./lib.ts";
-
-/** Runs a command that asks questions, giving it the same answer to each. */
-function answering(answer: string, command: string, args: Array<string>): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ["pipe", "ignore", "inherit"] });
-    child.stdin.on("error", () => {});
-    child.stdin.end(`${answer}\n`.repeat(100));
-    child.on("error", reject);
-    child.on("exit", (code) =>
-      code === 0 ? resolve() : reject(new Error(`${command} failed (${code})`)),
-    );
-  });
-}
 
 /** On Linux, Chromium reads trusted CAs from the NSS database in ~/.pki/nssdb, which only exists once Chrome has run,
  * and mkcert skips the browsers without it ("no Firefox and/or Chrome/Chromium security databases found"). So it is
@@ -41,57 +31,49 @@ async function setupCerts(): Promise<void> {
   await run("mkcert", ["-install"]);
 }
 
+/** Xcode ready to build, and an iOS for the simulators: each only when it is missing. */
 async function setupIos(): Promise<void> {
   if (!(await output("xcodebuild", ["-version"]))) {
     fail(
       "Install Xcode from the App Store (https://apps.apple.com/app/xcode/id497799835), open it once, then run this again.",
     );
   }
-  await run("xcodebuild", ["-runFirstLaunch"]);
+  // Xcode says by its exit code whether its first-launch setup is still to do.
+  await run("xcodebuild", ["-checkFirstLaunchStatus"], { quiet: true }).catch(() =>
+    run("xcodebuild", ["-runFirstLaunch"]),
+  );
   if (!/^iOS/m.test(await output("xcrun", ["simctl", "list", "runtimes"]))) {
     console.log("Downloading the iOS simulator");
     await run("xcodebuild", ["-downloadPlatform", "iOS"]);
   }
-  await createTestSimulator();
-  console.log((await output("xcodebuild", ["-version"])).split("\n")[0]);
 }
 
+/** The Android SDK packages, when one is missing: each installed package has its package.xml, in its folder. */
 async function setupAndroid(): Promise<void> {
-  const image = `system-images;android-35;google_apis;${arch() === "arm64" ? "arm64-v8a" : "x86_64"}`;
-  // Accepts the Android SDK licenses (https://developer.android.com/studio/terms) for the packages below.
-  await answering("y", "sdkmanager", ["--licenses"]);
-  await run("sdkmanager", [
-    "--install",
-    "platform-tools",
-    "emulator",
-    "platforms;android-36",
-    "build-tools;35.0.0",
-    image,
-  ]);
-  const existing = (await output("avdmanager", ["list", "avd", "-c"])).split("\n");
-  for (const avd of Object.values(avds)) {
-    if (!existing.includes(avd)) {
-      await answering("no", "avdmanager", [
-        "create",
-        "avd",
-        "-n",
-        avd,
-        "-k",
-        image,
-        "-d",
-        "pixel_8",
-      ]);
-    }
+  const home = process.env.ANDROID_HOME;
+  if (!home) {
+    fail(
+      "ANDROID_HOME is not set: `mise install` loads the Android SDK's tools, in a shell opened after it.",
+    );
   }
-  console.log(`Emulators: ${Object.values(avds).join(", ")}`);
+  const missing = androidPackages.filter(
+    (name) => !existsSync(join(home, ...name.split(";"), "package.xml")),
+  );
+  if (missing.length === 0) {
+    return;
+  }
+  console.log(`Installing the Android SDK packages: ${missing.join(", ")}`);
+  // Accepts the Android SDK licenses (https://developer.android.com/studio/terms) for the packages.
+  await answering("y", "sdkmanager", ["--licenses"]);
+  await run("sdkmanager", ["--install", ...missing]);
 }
 
-const platform = process.argv[2];
-if (platform === "certs") {
+const part = process.argv[2];
+if (part === "certs") {
   await setupCerts();
-} else if (platform === "ios") {
+} else if (part === "ios") {
   await setupIos();
-} else if (platform === "android") {
+} else if (part === "android") {
   await setupAndroid();
 } else {
   fail("certs, ios or android");

@@ -129,7 +129,6 @@ function devHttps(): Plugin {
 // it starts (they could not reach it while it was down), and at the first change to the server's code after it
 // answered an app's page with a server error. The test server leaves the apps to the flows.
 function hotwireRefresh(mode: string): Plugin {
-  const devices = mode === "development" ? "workspace" : "test";
   /** An app was answered with a server error, and holds its error screen. */
   let appFailed = false;
   /** When the server's code last changed. */
@@ -138,7 +137,7 @@ function hotwireRefresh(mode: string): Plugin {
   function reopen(server: ViteDevServer, why: string): void {
     appFailed = false;
     reopening = reopening
-      .then(() => relaunchApps(devices))
+      .then(() => relaunchApps(mode))
       .then((apps) => {
         if (apps.length > 0) {
           server.config.logger.info(`${why}: opened the ${apps.join(" and ")} app again`, {
@@ -557,24 +556,35 @@ export default defineConfig(({ mode, command }) => {
     // The tasks: `vp run <name>` (`vp run` alone lists them), with arguments after the name passed on.
     run: {
       tasks: {
-        // Once, after `mise install` and `vp install`.
-        setup: task(
-          "vp run setup:hooks",
-          "vp run setup:certs",
-          "vp run setup:ios",
-          "vp run setup:android",
-          "vp run setup:data",
-        ),
+        // Once, after `mise install` and `vp install`: what every developer needs, in a minute. What only the phone
+        // apps need is installed and made the first time one is asked for (setup:ios, setup:android, below).
+        setup: task("vp run setup:hooks", "vp run setup:certs", "vp run setup:data"),
         // The git hook that runs `vp staged` before each commit (.vite-hooks/pre-commit).
         "setup:hooks": task("vp config --no-agent"),
         // mkcert's CA, trusted by this machine, its browsers and Java (Maestro). Asks for your password once.
         "setup:certs": task("node tasks/setup.ts certs"),
-        // Xcode's first-launch setup, the iOS simulator, and the tests' own simulator.
+        // What each phone app needs on this machine: Xcode's first-launch setup and the iOS its simulators run; the
+        // Android SDK packages (a few GB). Each app's build runs its own first (dependsOn, below), and each does
+        // nothing when all of it is there: so they are downloaded the first time a phone app is asked for.
         "setup:ios": task("node tasks/setup.ts ios"),
-        // The Android SDK packages, the emulator and the tests' own emulator (a few GB).
         "setup:android": task("node tasks/setup.ts android"),
         // The messages a new checkout starts with (db/seed.ts): where there is data already, it is left as it is.
         "setup:data": task("node tasks/seed.ts --fresh"),
+        // What runs, stopped (tasks/teardown.ts): every mode's dev server, simulator and emulator, and the
+        // workspace's web window. With `--mode agent`, only the agent's.
+        stop: task("node tasks/teardown.ts stop"),
+        // Setup's opposite: all that stopped, then every mode's simulator and emulator deleted, the local data,
+        // .dev/ and the apps' builds removed, the commit hook turned off. With `--mode agent`, only the agent's
+        // devices and data. Each part runs alone, and `--dry-run` after any says what would go.
+        teardown: task("node tasks/teardown.ts"),
+        "teardown:ios": task("node tasks/teardown.ts ios"),
+        "teardown:android": task("node tasks/teardown.ts android"),
+        "teardown:data": task("node tasks/teardown.ts data"),
+        "teardown:hooks": task("node tasks/teardown.ts hooks"),
+        // What other projects on this machine may use, which `vp run teardown` leaves: mkcert's CA no longer
+        // trusted, and the Android SDK packages taken out. Each only by its own command.
+        "teardown:certs": task("node tasks/teardown.ts certs"),
+        "teardown:sdk": task("node tasks/teardown.ts sdk"),
         // This mode's local data emptied, migrated and seeded again from db/seed.ts, by Void's `void db seed`
         // (tasks/seed.ts): how to start over. With the mode's dev server stopped.
         seed: task("node tasks/seed.ts"),
@@ -597,7 +607,7 @@ export default defineConfig(({ mode, command }) => {
           command:
             "xcodebuild -project HotwireExample.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build -quiet build",
           cwd: "native/ios",
-          dependsOn: ["generate:ios"],
+          dependsOn: ["setup:ios", "generate:ios"],
           cache: {
             input: [
               "native/ios/App/**",
@@ -611,6 +621,7 @@ export default defineConfig(({ mode, command }) => {
         "build:android": {
           command: "./gradlew --quiet assembleDebug",
           cwd: "native/android",
+          dependsOn: ["setup:android"],
           cache: {
             // The app's assets are the server's public/ (app/build.gradle.kts).
             input: [

@@ -44,7 +44,7 @@ vp run test:all          # everything: what CI runs (`vp run ci`), then iOS and 
 ```
 
 Each starts a Void dev server in Vite's test mode (port 4173) and runs the flows against it: in Chromium, or in the
-app built for that server, on the tests' own simulator or emulator
+app built for that server, on the tests' own simulator or emulator, which the run starts and stops
 ([Hotwire Native](hotwire-native.md#testing-the-apps)). Maestro checks the certificate as any browser does, so
 mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On Linux, Chromium trusts it through
 `~/.pki/nssdb`, which exists only once Chrome has run: `setup:certs` makes it first, with `certutil`
@@ -248,7 +248,7 @@ When it runs the app, it runs its own, in Vite's `agent` mode, with data of its 
 | Data (Void's `persistTo`) | `.void/` | `.void/agent` | `.void/test` |
 | Started again from `db/seed.ts` | `vp run seed` | `vp run seed --mode agent` | by each run |
 | Prebundled dependencies (Vite's `cacheDir`) | `node_modules/.vite` | `node_modules/.vite/agent` | `node_modules/.vite/test` |
-| Phone apps on | the workspace's simulator and emulator | the "Hotwire Test" simulator and `hotwire-test` emulator | the same |
+| Phone apps on (a simulator and an emulator of each name) | `hotwire` | `hotwire-agent` | `hotwire-test` |
 
 So you can both test and play at once: what Claude sends never shows in your messages, and its apps are on devices
 you don't watch. Each has a name of its own, as a browser keeps cookies and passkeys by name, not by port: on

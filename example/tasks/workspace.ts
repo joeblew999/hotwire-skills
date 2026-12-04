@@ -6,7 +6,7 @@
 import { execFile, spawn } from "node:child_process";
 import { runAndroid } from "./android.ts";
 import { runIos } from "./ios.ts";
-import { avds } from "./devices.ts";
+import { emulatorPid } from "./devices.ts";
 import { answers, devUrl, fail, mode, output, root, run, waitFor } from "./lib.ts";
 import { openWebWindow, webWindowPid } from "./web.ts";
 
@@ -39,13 +39,11 @@ console.log(
  * Accessibility access for the terminal running it, which no program can grant itself: when it is missing, this
  * opens that Settings page. (In AppleScript under System Events, `column` is a UI class: no variable is named so.) */
 async function tile(): Promise<void> {
-  const emulatorPid = await output("pgrep", [
-    "-f",
-    `qemu-system-[^ ]+ .*-avd ${avds.workspace}( |$)`,
-  ]);
   const simulatorPid =
     (await output("pgrep", ["-x", "DeviceHub"])) || (await output("pgrep", ["-x", "Simulator"]));
-  const columns = [await webWindowPid(), emulatorPid, simulatorPid].map((pid) => Number(pid) || 0);
+  const columns = [await webWindowPid(), await emulatorPid("development"), simulatorPid].map(
+    (pid) => Number(pid) || 0,
+  );
   const script = `
     tell application "Finder" to set screenBounds to bounds of window of desktop
     set columnWidth to (item 3 of screenBounds) div 3

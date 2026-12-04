@@ -46,7 +46,7 @@ Native path configurations and bridge components. Read [Getting started](docs/ge
 On a Mac with [mise](https://mise.jdx.dev) and Xcode, in the app's directory (`my-app`, or `example/` here):
 
 ```sh
-mise install && vp install && vp run setup   # once: the tools, the packages, the CA, the simulators, the emulators
+mise install && vp install && vp run setup   # once: the tools, the packages, the commit hook, the CA, the first data
 vp run workspace                             # the dev server, the web app and both apps, side by side; leave it open
 vp run test:all                              # what CI runs, then the same flows in both apps: those a change touched
 ```

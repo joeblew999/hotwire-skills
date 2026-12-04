@@ -447,8 +447,7 @@ async function runFlow(platform: Platform, name: string, on: string): Promise<Fl
   let device: string | undefined;
   if (platform !== "web") {
     const { bootedSimulator, runningEmulator } = await import("./devices.ts");
-    const devices = on === "development" ? "workspace" : "test";
-    device = platform === "ios" ? await bootedSimulator(devices) : await runningEmulator(devices);
+    device = platform === "ios" ? await bootedSimulator(on) : await runningEmulator(on);
     if (!device) {
       throw new Error(`No device runs the ${platform} app for the flow ${name}.`);
     }

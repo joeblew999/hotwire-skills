@@ -146,13 +146,14 @@ is):
 ```sh
 mise install            # once: the tools (Node, Vite+, Java, XcodeGen, Maestro, mkcert, Android's command-line tools)
 vp install              # once: the npm packages
-vp run setup            # once: mkcert's CA trusted, the simulators, the Android SDK and the emulators
+vp run setup            # once: the commit hook, mkcert's CA trusted, the first messages
 vp run workspace        # everything running, side by side; leave it open
 ```
 
 `vp run workspace` starts the dev server, opens the web app in a window of its own, starts the Android emulator and
 the iOS simulator (Device Hub, in Xcode 27) with the apps installed and pointed at the dev server, and tiles the
-three windows across the screen: web, Android, iOS. The dev server runs in that terminal, and Ctrl-C stops it. Run
+three windows across the screen: web, Android, iOS. The first time, it installs what the apps need first (Xcode's
+iOS, the Android SDK: a few GB) and makes your simulator and emulator, both named `hotwire`. The dev server runs in that terminal, and Ctrl-C stops it. Run
 it again from another terminal at any time: what runs stays, an app is built only when its Swift or Kotlin
 changed, and the windows are tiled again.
 
@@ -233,19 +234,23 @@ What they can't check: the phone's tap (`haptic`: the simulator and the emulator
 prompt, which shows only in an app installed from it, and the toast's text, which neither app puts where Maestro reads
 (iOS draws it over the window, Android's system draws it): the flow takes its screenshot at once, while it shows.
 
-The tests have devices of their own, which `vp run setup` makes: the "Hotwire Test" simulator and the "hotwire-test"
-emulator, each in a window of its own, to watch. A test run starts them, and stops them when it ends; when every
-flow's last pass still stands, it starts nothing and replays them
+Each mode has a simulator and an emulator of its own, both under one name: yours `hotwire`, an agent's
+`hotwire-agent`, the tests' `hotwire-test`. None is Xcode's own or another project's. The task that first needs one
+makes it, and a task that starts one for its run stops it after, so a phone runs only while something uses it: a
+test run starts the tests' simulator, then stops it before it starts their emulator. When every flow's last pass
+still stands, it starts nothing and replays them
 ([only the flows a change touched](testing.md#only-the-flows-a-change-touched): a change to the app's Swift or Kotlin
-runs all of that app's flows). Your workspace's
-apps, devices and data are never touched, so the tests can run while you work. A tests' simulator that does not start
-("Invalid argument", or "SpringBoard quit unexpectedly" again and again) is emptied and started again by the run: it
-holds nothing to keep. They run on a Mac, never in CI
+runs all of that app's flows). Your workspace's apps, devices and data are never touched, so the tests can run while
+you work. An agent's or the tests' simulator that does not start ("Invalid argument", or "SpringBoard quit
+unexpectedly" again and again) is emptied and started again by the run: it holds nothing to keep. `vp run stop`
+stops every one that runs, and `vp run teardown` deletes them all with what they hold
+([the commands](getting-started.md#the-commands)); the next task that needs one makes it again. They run on a Mac, never in CI
 ([Testing](testing.md#in-ci)). The tests' emulator shows no error dialogs: a cold
 boot on a busy Mac can leave "System UI isn't responding" over the app, which no flow gets past.
 
 While you work on a flow, skip the build: with the workspace running, run the flows on its apps as they are, against
-the dev server, or one flow, or keep one running again on every save:
+the dev server, or one flow, or keep one running again on every save. With no app running, the flows start it as
+`vp run ios` and `vp run android` do, and stop its device after:
 
 ```sh
 vp run flows:ios                         # the flows your changes touched, on the workspace's app

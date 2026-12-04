@@ -6,7 +6,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { installAndroid } from "./android.ts";
-import { emulator, shutdownSimulator, simulator, stopEmulator } from "./devices.ts";
+import { stopEmulator, stopSimulator } from "./devices.ts";
 import { installIos } from "./ios.ts";
 import {
   devDir,
@@ -54,19 +54,16 @@ async function record(platform: "ios" | "android", device: string, url: string):
 
 const server = await startTestServer();
 try {
-  const udid = await simulator("test");
+  // One device at a time: each is stopped before the other starts.
   try {
-    await installIos(udid, server.url);
-    await record("ios", udid, server.url);
+    await record("ios", await installIos("test", server.url), server.url);
   } finally {
-    await shutdownSimulator(udid);
+    await stopSimulator("test");
   }
-  const serial = await emulator("test");
   try {
-    await installAndroid(serial, server.url);
-    await record("android", serial, server.url);
+    await record("android", await installAndroid("test", server.url), server.url);
   } finally {
-    await stopEmulator(serial);
+    await stopEmulator("test");
   }
 } finally {
   await server.close();

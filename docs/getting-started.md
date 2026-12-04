@@ -45,7 +45,9 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 
 | Task | Does |
 |---|---|
-| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators, and the first messages ([`db/seed.ts`](../example/db/seed.ts)) where there is no data yet |
+| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, and the first messages ([`db/seed.ts`](../example/db/seed.ts)) where there is no data yet. What only the phone apps need is installed the first time an app is asked for: Xcode's iOS before the iOS app's first build, the Android SDK before the Android app's (`setup:ios`, `setup:android`, which the builds depend on) |
+| `vp run stop` | What runs, stopped: every mode's dev server, simulator and emulator, and the workspace's web window. With `--mode agent`, only the agent's |
+| `vp run teardown` | Setup's opposite: all that stopped, then every mode's simulator and emulator deleted with all they hold, the local data, `.dev/` and the apps' builds removed, the commit hook turned off. Each part runs alone (`teardown:ios`, `teardown:android`, `teardown:data`, `teardown:hooks`), and `--dry-run` after any says what would go. It leaves what other projects on your Mac may use, and names the command for each: `vp run teardown:certs` (mkcert's CA no longer trusted) and `vp run teardown:sdk` (the Android SDK packages) |
 | `vp run seed` | Your local data emptied and started again from `db/seed.ts`, by Void's own `void db seed`, with the dev server stopped. Accounts go too: an account is made by signing in |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
 | `vp run test:browser` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
