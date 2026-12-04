@@ -40,7 +40,7 @@ A change is done when every stage it touches is: not only the code. The app's ow
 | Stage | Commands | Keep in step |
 |---|---|---|
 | The app | in `example/`: its lifecycle, ending with `vp run test:all` on a Mac | `docs/getting-started.md` for a new command or file |
-| Document | the page in `docs/`; a new page is named in `docs/README.md`, `README.md` and the skill's table | The skill's rules, when the page's rule changed |
+| Document | the page in `docs/`; a new page is named in `docs/README.md`, `README.md` and the skill's table | The skill's rules, when the page's rule changed. An environment variable the example reads: its row in `docs/getting-started.md` |
 | The guide's media | at the root: `vp run docs:publish` (a Mac; it runs the example's `test:all`, which replays each flow whose last pass still stands, then uploads the flows' screenshots) | `docs/flows.md` links each screenshot on the `docs-media` release, never in git |
 | Check | at the root: `vp run check` | The marketplace entry, when a plugin's folder or name changed |
 | Deploy | at the root: `vp run deploy`, only when asked: the example's own deploy, to this repository's address (`tasks/deploy.ts`), then `HOTWIRE_URL=https://… vp run flows:web guide` in `example/` | The example never names that address: it reads `HOTWIRE_HOST` and `HOTWIRE_EMAIL_FROM` from the shell |
@@ -52,6 +52,6 @@ A change is done when every stage it touches is: not only the code. The app's ow
 | What | Run |
 |---|---|
 | The example | In `example/`: `vp run ci` (what CI runs), or `vp run test:all` (with the phone apps, on a Mac) |
-| The guide and the plugins | At the root: `vp run check` (Claude Code validates the marketplace and each plugin; every link between pages leads to a file; the skill names every page; every screenshot is on the release; the example stands alone) |
+| The guide and the plugins | At the root: `vp run check` (Claude Code validates the marketplace and each plugin; every link between pages leads to a file; the skill names every page; every variable the example reads is in the guide's table; every screenshot is on the release; the example stands alone) |
 | Links to other sites | At the root: `vp run docs:links` (every `https://` link answers; by hand, as other sites decide it) |
 | Installing from the marketplace | With `CLAUDE_CONFIG_DIR` set to a scratch directory: `claude plugin marketplace add ./`, then `claude plugin install <name>@hotwire-skills` |

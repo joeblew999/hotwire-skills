@@ -138,6 +138,9 @@ or its last segment has a dot.
 - The deployer's own address and sender come from the shell (`HOTWIRE_HOST`, `HOTWIRE_EMAIL_FROM`, read by
   `void.config.ts`): never write a domain of yours into the example. The sender is on a subdomain, set up once with
   `vp exec void email setup --platform cloudflare`; deploy with `--require-email` (`deploying.md`).
+- An environment variable a task, `vite.config.ts`, `void.config.ts` or `env.ts` reads has a row in the table of
+  variables in `getting-started.md`: add the row with the variable. A local value goes in `.env`; a deployed app's
+  is a secret (`vp exec void secret put NAME`), as a deploy never uploads `.env`.
 - After a deploy, check the deployed app with a flow that signs no one in: `HOTWIRE_URL=https://… vp run flows:web
   guide`. A deployed app sends real email: never run a flow that asks for a code against it (the task refuses),
   and sign in there yourself. The Android test keeper is for a name on this Mac only: never make it a deployed

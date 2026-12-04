@@ -1,7 +1,8 @@
 // The guide (docs/): its links, and its screenshots of the app, which the example's flows take. Those are kept out
 // of git, on the repository's "docs-media" release, which GitHub shows in the guide's pages (docs/flows.md).
 //   vp run check           (after the plugins' check) every link between the pages leads to a file, the hotwire skill
-//                          names every page, and every screenshot the guide shows is on the release
+//                          names every page, every environment variable the example reads is in the guide's table,
+//                          and every screenshot the guide shows is on the release
 //   vp run docs:links      every https:// link in the pages answers
 //   vp run docs:publish    on a Mac: every test of the example (`vp run test:all`), then docs:upload
 //   vp run docs:upload     what the example's last runs left in example/.dev/, as <shot>-<platform>.png, onto the
@@ -65,6 +66,45 @@ function checkLinks(): void {
     fail(broken.join("\n"));
   }
   console.log(`The links between ${pages().length} pages lead to files.`);
+}
+
+/** Every environment variable the example's tasks and config read, and each one its env.ts declares, has a row in
+ * Getting started's table of variables, and the table names none that the example no longer reads. PATH is every
+ * program's; BETTER_AUTH_SECRET is read by Void, not by the example's code. */
+function checkVariables(): void {
+  const page = "docs/getting-started.md";
+  const table = /\n## The variables\n([\s\S]*?)\n## /.exec(read(page))?.[1] ?? "";
+  const tasks = readdirSync(join(exampleDir, "tasks"))
+    .filter((file) => file.endsWith(".ts"))
+    .map((file) => join("example/tasks", file));
+  const readBy = new Map<string, string>();
+  for (const file of ["example/vite.config.ts", "example/void.config.ts", ...tasks]) {
+    for (const [, name] of read(file).matchAll(/process\.env\.([A-Z][A-Z0-9_]+)/g)) {
+      readBy.set(name, file);
+    }
+  }
+  for (const [, name] of read("example/env.ts").matchAll(/^ {2}([A-Z][A-Z0-9_]+):/gm)) {
+    readBy.set(name, "example/env.ts");
+  }
+  readBy.delete("PATH");
+  const named = new Set([...table.matchAll(/`([A-Z][A-Z0-9_]+)`/g)].map(([, name]) => name));
+  const problems: Array<string> = [];
+  for (const [name, file] of readBy) {
+    if (!named.has(name)) {
+      problems.push(`${file} reads ${name}, which the table of variables in ${page} does not name`);
+    }
+  }
+  for (const name of named) {
+    if (!readBy.has(name) && name !== "BETTER_AUTH_SECRET") {
+      problems.push(
+        `${page} names ${name} in its table of variables, which the example no longer reads`,
+      );
+    }
+  }
+  if (problems.length > 0) {
+    fail(problems.join("\n"));
+  }
+  console.log(`The guide's table names the ${readBy.size} variables the example reads.`);
 }
 
 async function releaseFiles(): Promise<Array<string>> {
@@ -205,6 +245,7 @@ async function upload(): Promise<void> {
 const command = process.argv[2];
 if (command === "check") {
   checkLinks();
+  checkVariables();
   await checkMedia();
 } else if (command === "links") {
   await checkWeb();

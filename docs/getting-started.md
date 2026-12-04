@@ -56,6 +56,27 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 
 The tasks' code is TypeScript in `tasks/`, and what they make is in `.dev/`, which git ignores.
 
+## The variables
+
+Running the app locally needs none. These are the environment variables the commands and the app read; a new one
+gets a row here.
+
+| Variable | For | Set by |
+|---|---|---|
+| `HOTWIRE_URL` | A deployed app's address, for the flows and for the tasks that build the phone apps ([Deploying](deploying.md#checking-the-deployed-app)) | You, in front of `vp run flows:*`, `vp run ios` and `vp run android` |
+| `HOTWIRE_HOST`, `HOTWIRE_EMAIL_FROM` | A deployed app's own domain, and who its email is from, which `void.config.ts` reads ([Deploying](deploying.md#your-own-domain)) | You, in front of `vp run deploy` and `vp exec void email …`, or written in `void.config.ts` in their place |
+| `APPLE_TEAM_ID`, `ANDROID_SHA256_FINGERPRINT` | The app's own (`env.ts`): the team and the certificate that sign the phone apps, which a passkey's domain names ([Signing in](sign-in.md#passkeys)) | No one locally: `env.ts` has a placeholder team, and a dev server takes the debug certificate. For a deployed app, `vp exec void secret put NAME` ([Deploying](deploying.md#checking-the-deployed-app)) |
+| `BETTER_AUTH_SECRET` | The secret that signs sessions | Void: a dev server has its own, and a deploy makes one. You, in `.env`, only for `vp preview` ([Signing in](sign-in.md#what-breaks)) |
+| `FLOWS_MODE` | The mode whose passes a dry run shows: `FLOWS_MODE=test vp run --dry-run flow:web` ([Testing](testing.md#only-the-flows-a-change-touched)) | You, in front of the dry run; the tasks, for the flows they run |
+| `TRUST_STORES` | mkcert's own: the stores `vp run setup` trusts its CA in (`system`, `java`, `nss`) | You, to limit them; all it finds without |
+| `FLOWS_RUNNER` | Where the command that runs the flows answers each flow's task | The tasks |
+| `VOID_REMOTE`, `CLOUDFLARE_CF_FETCH_ENABLED` | Local data, and a fixed place in the footer, in the agent's and the tests' modes ([Testing](testing.md#looking-at-the-app-from-claude-code)) | `vite.config.ts` |
+| `ANDROID_HOME` | The Android SDK | mise |
+| `VITEST` | Tells `vite.config.ts` that a test is running | Vitest |
+
+A local value goes in `.env`, which git ignores, and the shell's wins over it. A deploy never uploads `.env`: a
+deployed app's values are Void's secrets (`vp exec void secret put NAME`), or its own defaults in `env.ts`.
+
 ## What is where
 
 ```
