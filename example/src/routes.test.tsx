@@ -988,6 +988,22 @@ describe("the bridge components (joemasilotti/bridge-components)", () => {
       'data-controller="bridge--review-prompt" data-action="bridge--review-prompt#prompt"',
     );
   });
+
+  // The apps' own "session" component (controllers/bridge/session_controller.ts): an app loads its other tabs again
+  // when a page is for someone else than the page before it was.
+  it("tells the apps on every page whom it is for, and that it is for no one", async () => {
+    for (const path of ["/", "/about", "/account", "/login"]) {
+      expect(await page(path)).toContain(
+        '<meta data-controller="bridge--session" data-bridge--session-user-value=""/>',
+      );
+    }
+    state.user = ada;
+    for (const path of ["/", "/about", "/account", "/messages/new"]) {
+      expect(await page(path)).toContain(
+        '<meta data-controller="bridge--session" data-bridge--session-user-value="u1"/>',
+      );
+    }
+  });
 });
 
 describe("the notice after sending", () => {

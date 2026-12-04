@@ -5,6 +5,7 @@ import android.view.View
 import android.webkit.CookieManager
 import androidx.activity.enableEdgeToEdge
 import dev.hotwire.navigation.activities.HotwireActivity
+import dev.hotwire.navigation.navigator.Navigator
 import dev.hotwire.navigation.navigator.NavigatorConfiguration
 import dev.hotwire.navigation.tabs.HotwireBottomNavigationController
 import dev.hotwire.navigation.tabs.HotwireBottomTab
@@ -15,11 +16,15 @@ class MainActivity : HotwireActivity() {
     // A native tab bar, each tab with its own navigation stack: the app's version of the web's navbar and dock.
     private lateinit var bottomNavigationController: HotwireBottomNavigationController
 
+    // Whom the pages are for, as the last one to load said (SessionComponent): null until one has.
+    private var user: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         findViewById<View>(R.id.root).applyDefaultImeWindowInsets()
+        user = savedInstanceState?.getString(USER)
 
         bottomNavigationController = HotwireBottomNavigationController(this, findViewById(R.id.bottom_nav))
         // Android makes the activity again when the theme changes (the bridge component "theme" sets the night mode):
@@ -30,6 +35,19 @@ class MainActivity : HotwireActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(SELECTED_TAB, tabs.indexOf(bottomNavigationController.currentTab))
+        outState.putString(USER, user)
+    }
+
+    // Each tab has the page it loaded, for whoever was signed in then. So when a page is for someone else than the
+    // page before it was (someone signed in or out, on that page's tab), the other tabs start again, and load
+    // theirs anew.
+    fun pageLoaded(user: String, from: Navigator) {
+        val changed = this.user != null && this.user != user
+        this.user = user
+        if (!changed) return
+        tabs.mapNotNull { delegate.findNavigatorHost(it.configuration.navigatorHostId) }
+            .filter { it.isReady() && it.navigator != from }
+            .forEach { it.navigator.reset() }
     }
 
     // A web view keeps its cookies in memory and writes them to the device only every so often. Closed right after
@@ -44,6 +62,7 @@ class MainActivity : HotwireActivity() {
 }
 
 private const val SELECTED_TAB = "selected_tab"
+private const val USER = "user"
 
 // The web app's top-level pages, as src/components/nav.tsx lists them for the navbar and dock (which the app leaves out).
 private val tabs = listOf(

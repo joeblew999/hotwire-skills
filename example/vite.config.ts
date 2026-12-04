@@ -563,6 +563,7 @@ export default defineConfig(({ mode, command }) => {
           "vp run setup:certs",
           "vp run setup:ios",
           "vp run setup:android",
+          "vp run setup:data",
         ),
         // The git hook that runs `vp staged` before each commit (.vite-hooks/pre-commit).
         "setup:hooks": task("vp config --no-agent"),
@@ -572,6 +573,11 @@ export default defineConfig(({ mode, command }) => {
         "setup:ios": task("node tasks/setup.ts ios"),
         // The Android SDK packages, the emulator and the tests' own emulator (a few GB).
         "setup:android": task("node tasks/setup.ts android"),
+        // The messages a new checkout starts with (db/seed.ts): where there is data already, it is left as it is.
+        "setup:data": task("node tasks/seed.ts --fresh"),
+        // This mode's local data emptied, migrated and seeded again from db/seed.ts, by Void's `void db seed`
+        // (tasks/seed.ts): how to start over. With the mode's dev server stopped.
+        seed: task("node tasks/seed.ts"),
         // The developer's: the dev server, the web app's window, the emulator and the simulator with the apps, tiled.
         workspace: task("node tasks/workspace.ts"),
         // An app installed and opened on this mode's device, against its dev server (or HOTWIRE_URL).

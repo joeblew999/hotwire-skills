@@ -45,7 +45,8 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 
 | Task | Does |
 |---|---|
-| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators |
+| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the simulators and the emulators, and the first messages ([`db/seed.ts`](../example/db/seed.ts)) where there is no data yet |
+| `vp run seed` | Your local data emptied and started again from `db/seed.ts`, by Void's own `void db seed`, with the dev server stopped. Accounts go too: an account is made by signing in |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
 | `vp run test:browser` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)) |
 | `vp run ci` | What CI runs: `vp check`, `vp test`, `vp build` and `vp run test:browser` |
@@ -94,7 +95,7 @@ mise.toml              the tools (Node, Vite+, mkcert, Java, XcodeGen, Maestro, 
 auth.ts                sign-in: Better Auth's email codes and passkeys (Signing in)
 env.ts                 the environment variables the app reads
 middleware/            what runs before every request: the D1 bookmark cookie
-db/                    the tables (schema.ts) and their migrations
+db/                    the tables (schema.ts), their migrations, and the data to start from (seed.ts)
 public/                static files, served as they are (path configurations, favicon)
 vite.config.ts         Vite+ and Void: the plugins, the checks, the tests, and the tasks (`vp run`)
 void.config.ts         Worker settings, and the sender of the app's email

@@ -59,6 +59,12 @@ export function Layout(props: {
           <meta name="live-owner" content={user ? `user:${user.id}` : ""} />
           {/* The phone apps' own bars and screens take the same theme (controllers/bridge/theme_controller.ts). */}
           <meta data-controller="bridge--theme" data-bridge--theme-theme-value={theme ?? ""} />
+          {/* Whom the page is for, to the phone apps: they load their other tabs again when it is someone else
+              (controllers/bridge/session_controller.ts). */}
+          <meta
+            data-controller="bridge--session"
+            data-bridge--session-user-value={user?.id ?? ""}
+          />
           {/* The bundle's tags go in <head>, where Turbo keeps them across visits; module scripts
               wait for the document anyway. */}
           <BundleTags c={c} />

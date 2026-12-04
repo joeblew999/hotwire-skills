@@ -18,11 +18,12 @@ class ExampleApplication : Application() {
         // The screens the path configuration's uris name: web pages, and web pages in a modal sheet.
         Hotwire.registerFragmentDestinations(HotwireWebFragment::class, HotwireWebBottomSheetFragment::class)
         // The native halves of the page's bridge components: joemasilotti/bridge-components' (alert, button, form,
-        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey
+        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey and session
         // (src/controllers/bridge/ and src/controllers/index.ts on the web).
         Hotwire.registerBridgeComponents(
             *Bridgework.coreComponents,
             BridgeComponentFactory("passkey", ::PasskeyComponent),
+            BridgeComponentFactory("session", ::SessionComponent),
         )
         Hotwire.config.jsonConverter = KotlinXJsonConverter()
         Hotwire.config.webViewDebuggingEnabled = BuildConfig.DEBUG

@@ -57,6 +57,29 @@ Android makes the activity again when the theme changes ([Bridge components](#br
 saves the open tab and loads the tabs with it (`load(tabs, selectedTabIndex)`), or the bar would show About over the
 Messages page. `flows/navigation.yaml` checks that both apps switch tabs and leave the web navbar out.
 
+Hotwire Native loads every tab's page when the app starts, and each tab keeps its own. So after signing in on one
+tab, the others would still have the page of someone signed out. Each page therefore tells the app whom it is for,
+in its `<head>` (the app's own `session` bridge component, [below](#bridge-components)):
+
+```tsx
+// src/components/layout.tsx
+<meta data-controller="bridge--session" data-bridge--session-user-value={user?.id ?? ""} />
+```
+
+When that is someone else than the page before it said, the app loads its other tabs again. The tab the page is in
+has just loaded, and is left alone:
+
+| | iOS | Android |
+|---|---|---|
+| Hears whom the page is for | [`SessionComponent.swift`](../example/native/ios/App/SessionComponent.swift) posts a notification, which `SceneDelegate` observes | [`SessionComponent.kt`](../example/native/android/app/src/main/kotlin/dev/hotwireskills/example/SessionComponent.kt) calls `MainActivity.pageLoaded` |
+| Loads another tab again | `tabBarController.navigator(for: tab)?.reload()` | `delegate.findNavigatorHost(id)?.navigator?.reset()`, which also takes the tab back to its first page |
+
+Hotwire Native's own pages have no part for this. Loading the tabs again after signing in is the answer its
+maintainers give ([hotwire-native-ios#181](https://github.com/hotwired/hotwire-native-ios/issues/181),
+[discussion 133](https://github.com/hotwired/hotwire-native-ios/discussions/133)).
+`flows/otp-sign-in.yaml` checks it both ways: signed in on the Account tab, the Messages tab has its form; signed
+out, it offers signing in; signed in from there, the Account tab has the account.
+
 ## Bridge components
 
 A bridge component lets the page ask the app for a native control. It is a Stimulus controller on the web, and
@@ -80,9 +103,9 @@ uses all ten:
 | `theme` | Every page, chosen on About | The app's own bars and screens, light or dark | daisyUI's `data-theme` |
 
 On the web, [`src/controllers/index.ts`](../example/src/controllers/index.ts) registers the library's controllers by
-their names (`bridge--button`, …); the apps register its native halves with the app's own passkey:
-`Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self])` in `AppDelegate.swift`, and
-`*Bridgework.coreComponents` in `ExampleApplication.kt`. A component's controller loads only in an app that has its
+their names (`bridge--button`, …); the apps register its native halves with the app's own two, `passkey` and
+`session`: `Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self,
+SessionComponent.self])` in `AppDelegate.swift`, and `*Bridgework.coreComponents` in `ExampleApplication.kt`. A component's controller loads only in an app that has its
 native half: in a browser, or an app without it, the HTML works as it is (the passkey controller, which works in a
 browser too, says otherwise: [Signing in](sign-in.md#passkeys)). Where the app draws the control natively,
 `src/app.css` hides the web one:
@@ -109,7 +132,10 @@ Android library needs `compileSdk` 36.
 
 A component can also answer. The `passkey` component ([Signing in](sign-in.md)) sends the passkey options it
 fetched from the server, the app asks the system for the passkey, and replies with it, which the web half posts back.
-In a browser the same controller uses WebAuthn itself. Neither the bridge nor the library has TypeScript types, so
+In a browser the same controller uses WebAuthn itself. The `session` component ([Tabs](#tabs)) only tells: its web
+half is a `<meta>` in every page's `<head>` and
+[a controller](../example/src/controllers/bridge/session_controller.ts) that sends its value, which a browser never
+loads. Neither the bridge nor the library has TypeScript types, so
 the example declares what it uses in `src/hotwire-native-bridge.d.ts` and `src/bridge-components.d.ts`.
 
 ## Running the apps
@@ -177,7 +203,7 @@ browsers too, and asks for your password once.
 |---|---|---|
 | The project | `native/ios/project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes the Xcode project from it, so none is kept | `native/android/`: a Gradle project, with its wrapper |
 | The app | `App/AppDelegate.swift`, `App/SceneDelegate.swift` | `ExampleApplication.kt`, `MainActivity.kt` |
-| The bridge components | joemasilotti/bridge-components' Swift package, in `project.yml`; `App/PasskeyComponent.swift` | Its JitPack library, in `app/build.gradle.kts`; `PasskeyComponent.kt` |
+| The bridge components | joemasilotti/bridge-components' Swift package, in `project.yml`; `App/PasskeyComponent.swift`, `App/SessionComponent.swift` | Its JitPack library, in `app/build.gradle.kts`; `PasskeyComponent.kt`, `SessionComponent.kt` |
 | What keeps a passkey ([Signing in](sign-in.md#passkeys)) | The simulator's own Passwords | The emulator's own keeper, Google Password Manager; for a name on your Mac, which Google can't read, `keeper/`: a second app, for tests, that `vp run android` installs beside it |
 | The path configuration it starts with | `public/configurations/ios_v1.json`, the server's own file | `public/configurations/android_v1.json`, the server's own file |
 | The server's address | `HOTWIRE_URL`, a build setting | `-Photwire.url`, a Gradle property |

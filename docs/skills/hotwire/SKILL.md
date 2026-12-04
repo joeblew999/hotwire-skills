@@ -59,6 +59,7 @@ its commands and what a change must keep in step. Follow that file in the app. R
 | `src/routes.test.tsx` | Tests of the routes, each served on its file's address, run with `vp test`, with `void/db`, `void/live` and `void/auth` mocked |
 | `auth.ts`, `src/email.ts` | Better Auth's email codes and passkeys; the code sent with `void/email` |
 | `db/schema.ts`, `db/migrations/` | The tables, and the migrations `vp exec void db generate` writes from them. A dev server applies them to its own data when it starts; a deploy, to Cloudflare's |
+| `db/seed.ts` | The data to start from, run by Void's `void db seed`: `vp run seed` for a dev server's data (it empties it first; `--mode agent` for an agent's), and each test run for its own |
 | `middleware/01.bookmark.ts` | The D1 bookmark in a cookie (Void's recipe), so a page never shows data older than the request before it saw |
 | `public/configurations/{ios,android}_v1.json` | Hotwire Native path configurations |
 | `flows/` | Maestro flows: each written once, for the browser and both phone apps (`flows/parts/` holds what they share) |
@@ -119,6 +120,9 @@ or its last segment has a dot.
   `401`. A new route file is named open in `src/routes.test.tsx`, or it must redirect a signed-out visitor to
   `/login`. The page shows the way to signing in where the form would be. Never answer a page the phone apps open
   as a modal with a redirect to a historical location: answer with a page and a link to it (`routes/login.tsx`).
+- The phone apps keep a page per tab, loaded when the app started. The layout's
+  `<meta data-controller="bridge--session">` names whom each page is for, and the apps load their other tabs again
+  when it is someone else (`SessionComponent.swift`, `SessionComponent.kt`; `hotwire-native.md`).
 - A field a flow types into is named by its `aria-label` alone: no `id` with a space in it.
 - An account is made by an email code alone, and a passkey is added signed in: never set the passkey plugin's
   `requireSession: false`, and never make a user in its hooks. The address is proven before anything is tied to it,
@@ -156,8 +160,9 @@ or its last segment has a dot.
   checkbox's state cannot be read: show state as text, and hide (not fade) what is off. A placeholder is not read
   on Android: check a form emptied by where its message is (`below:`). Wait for what shows, never on a timer.
 - Each flow is a task that Vite Task replays until a file its pages are made of changes: after a change, run all of
-  a platform's flows (`vp run flows:web`), and only those the change touched run. Never pick flows by hand, and a
-  flow never counts on data another flow left.
+  a platform's flows (`vp run flows:web`), and only those the change touched run; a name after it runs that flow
+  alone (`vp run flows:web about`). A flow never counts on data another flow left: a test run's data starts from
+  `db/seed.ts`.
 - CI runs `vp run ci`, on Linux. The flows run in the phone apps on a Mac, never in CI: `vp run test:all` before a
   pull request.
 
@@ -169,7 +174,9 @@ or its last segment has a dot.
   https://viteplus.dev/llms-full.txt.
 - Separate data is a Vite mode. One checkout, one code; each mode has its own data (Void's `persistTo`), Vite cache,
   strict port and devices: `development` (5173, `.void/`), `agent` for an agent beside the developer (`--mode agent`,
-  5174, `.void/agent`), `test` for the test runs (4173, `.void/test`). `testing.md` has the table.
+  5174, `.void/agent`), `test` for the test runs (4173, `.void/test`). `testing.md` has the table. Never
+  `vp exec void db seed` or `reset`: they empty whichever mode's data the config was last read for. `vp run seed`
+  checks first.
 
 ## Where things go
 

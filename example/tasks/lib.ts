@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { get, request } from "node:https";
-import { basename, delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Phone, startReader } from "./reader.ts";
@@ -143,10 +143,44 @@ export function fail(message: string): never {
   process.exit(1);
 }
 
+/** Where Void's database commands act: the folder its plugin recorded last (.void/local-d1.json), or .void. */
+function recordedData(): string {
+  const record = join(root, ".void/local-d1.json");
+  if (!existsSync(record)) {
+    return resolve(root, ".void");
+  }
+  const state: unknown = JSON.parse(readFileSync(record, "utf8"));
+  const folder =
+    typeof state === "object" && state !== null && "persistRoot" in state ? state.persistRoot : "";
+  return typeof folder === "string" && folder ? resolve(folder) : "";
+}
+
+/** A mode's local data emptied, migrated and seeded from db/seed.ts, by Void's own `void db seed`: what
+ * `vp run seed` does for a dev server's data (seed.ts), and each test run for its own (startTestServer).
+ *
+ * Void's database commands act on one local database, the one its plugin recorded last: it writes that record as
+ * vite.config.ts is read, for the mode it is read in (persistTo), and every `vp` command reads the config. With no
+ * record the commands take .void, the developer's data. So this reads the config in the mode asked for, checks the
+ * record, and only then runs the command, which reads the record a moment later: Void has no option to name the
+ * folder, so a `vp` command of another mode starting in that moment is the one thing that could still turn it.
+ * Void replaces the database's file, so no server of that mode may be running. */
+export async function seedData(name: string): Promise<void> {
+  const { loadConfigFromFile } = await import("vite-plus");
+  await loadConfigFromFile({ command: "serve", mode: name }, join(root, "vite.config.ts"));
+  const own = resolve(root, name === "development" ? ".void" : `.void/${name}`);
+  const recorded = recordedData();
+  if (recorded !== own) {
+    fail(
+      `Void's database commands are set for ${recorded || "no folder"}, not for ${own}: nothing was changed. Run this again.`,
+    );
+  }
+  await run(join(root, "node_modules/.bin/void"), ["db", "seed", "--yes"]);
+}
+
 /** The server the flows are tested against, in the browser and in the apps: a Void dev server in Vite's test mode, on
- * port 4173, with Void's local data in .void/test and always local (vite.config.ts), emptied first. Void migrates it
- * when it starts, gives it its email inbox (the flows read the sign-in code there, flows/otp.js) and its dev auth
- * secret. It watches no files, so it never reloads a page by itself while the flows run. The production build is
+ * port 4173, with Void's local data in .void/test and always local (vite.config.ts), emptied and seeded first
+ * (db/seed.ts): every test run starts from the same data. Void gives the server its email inbox (the flows read the
+ * sign-in code there, flows/otp.js) and its dev auth secret. It watches no files, so it never reloads a page by itself while the flows run. The production build is
  * checked by `vp build`. */
 export async function startTestServer(): Promise<{
   port: number;
@@ -155,6 +189,7 @@ export async function startTestServer(): Promise<{
 }> {
   holdTestLock();
   rmSync(join(root, ".void/test"), { recursive: true, force: true });
+  await seedData("test");
   const { createServer } = await import("vite-plus");
   const server = await createServer({
     root,

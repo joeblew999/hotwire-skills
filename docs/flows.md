@@ -96,8 +96,8 @@ Native](hotwire-native.md#bridge-components)).
 
 [`otp-sign-in.yaml`](../example/flows/otp-sign-in.yaml): a wrong code shows Better Auth's error, and the code from the
 email in Void's inbox signs in ([Signing in](sign-in.md)). Signing out is a button in a browser; in the apps it is in
-a native menu, and asks first in a native alert. In the apps the Messages tab, loaded before signing in, still
-offers it: its button says who is signed in, and "Continue" loads the tab again, with the form.
+a native menu, and asks first in a native alert. The messages follow: their form signed in, "Sign in to write a
+message" signed out. In the apps that is the Messages tab, which the app loads again each time.
 
 | Chromium | iOS | Android |
 |---|---|---|

@@ -15,9 +15,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             .server(rootURL.appending(path: "configurations/ios_v1.json")),
         ])
         // The native halves of the page's bridge components: joemasilotti/bridge-components' (alert, button, form,
-        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey
+        // haptic, menu, review-prompt, search, share, theme, toast), and the app's own passkey and session
         // (src/controllers/bridge/ and src/controllers/index.ts on the web).
-        Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self])
+        Hotwire.registerBridgeComponents(Bridgework.coreComponents + [PasskeyComponent.self, SessionComponent.self])
         Hotwire.config.showDoneButtonOnModals = true
         return true
     }

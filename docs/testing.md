@@ -52,8 +52,11 @@ mkcert's CA must be trusted (`vp run setup:certs`); nothing skips the check. On 
 at a certificate error.
 
 Test mode is how the test server gets data of its own: `vite.config.ts` gives Void's `persistTo` the folder
-`.void/test` in that mode, which the run empties first, and sets `VOID_REMOTE=0`, Void's switch that keeps the data
-local even in a project that turns remote mode on. Your own data, in `.void/`, stays as it was. A dev server is what
+`.void/test` in that mode, and sets `VOID_REMOTE=0`, Void's switch that keeps the data local even in a project that
+turns remote mode on. Each run empties that folder and seeds it again from
+[`db/seed.ts`](../example/db/seed.ts), with Void's own `void db seed` (`seedData` in
+[`tasks/lib.ts`](../example/tasks/lib.ts)): every test run starts from the same data, which is a file. Your own
+data, in `.void/`, stays as it was. A dev server is what
 Void gives the most: it applies the migrations when it starts, has a session secret of its own, and catches the email
 the app sends in its inbox, where the sign-in flow reads its code ([Signing in](sign-in.md)). It watches no
 files, so a page never reloads while a flow runs. The production build is checked by `vp build`.
@@ -71,7 +74,7 @@ Only the flows a change touched run: [below](#only-the-flows-a-change-touched).
 | `live-updates.yaml` | A message from someone else (`parts/sender.yaml`, then `send.js`, a plain form post with their session) reaches the open page once, and still does after leaving the page and coming back; the page that sends shows its own message once | Leaving is another tab, not a visit |
 | `stats-frame.yaml` | The lazy frame loads from `/stats` when it comes into view | |
 | `search-messages.yaml` | The search filters the messages, one that arrived live included, and says when none match. The page reads signed out or in | A native search bar, not the page's field |
-| `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; signing out | "Sign out" is in a native menu, and asks first in a native alert. The Messages tab still offers signing in, as it keeps the page it loaded: its button says who is signed in, and "Continue" loads the tab again, with the form. That messages still arrive live once signed in is checked in a browser |
+| `otp-sign-in.yaml` | The code's form replaces the email's; a wrong code shows Better Auth's error; the code from the email in Void's inbox (`otp.js`) signs in; the messages have their form, and a message from someone else arrives live; signing out, they offer signing in; signing in from there, the account page has the account | "Sign out" is in a native menu, and asks first in a native alert. The messages and the account are other tabs, which the app loads again when someone signs in or out (the `session` bridge component) |
 | `passkey.yaml` | In a browser and both apps: a code signs in, "Add passkey" makes one, and the list shows it; signed out, "Sign in with Passkey" signs in with it; "Delete this account" asks first, in the page, and then the account is gone. The flow touches its device's reader, which the command has for it (`touch.js`, [Signing in](sign-in.md#checking-it)) | iOS asks in sheets of its own, which the flow presses, then looks for a face, which the simulator is told it sees. Android asks in a sheet of its own too, and then the example's test keeper of passkeys (`native/android/keeper`), which asks for no finger |
 | `about.yaml` | The appearance turns dark, stays dark when the app or the page starts again, and goes back to the device's | The app's own bars turn dark too. The share sheet and "Rate this app", which a browser does not have |
 | `guide.yaml` | The About page links the guide; `/guide` is its first page, read on GitHub, and a link to another page stays on the site | A screen on the About tab's stack |
@@ -196,8 +199,9 @@ What to know:
   `vite.config.ts` or to the tasks that run the flows.
 - **A phone app loads every tab when it opens**, so each of its flows is made of each tab's page: a change to one
   runs all of that app's flows. A page behind a tab runs the flows that open it.
-- **The data is not a file.** A flow passes on whatever the server holds: it makes what it checks, and never
-  counts on what another flow left.
+- **The data a test run starts from is a file**, `db/seed.ts`, so a change to it runs every flow. What the flows add
+  to it is not: a flow makes what it checks, and never counts on what another flow left. So it also passes on a dev
+  server's data, whatever that holds.
 - **A file saved while a flow runs** leaves that flow without a pass ("Changed while the flow ran"): it may have
   seen either version.
 - **One flow at a time on a server.** A second run on the same server waits for the flow that is running ("Waiting
@@ -241,7 +245,8 @@ When it runs the app, it runs its own, in Vite's `agent` mode, with data of its 
 |---|---|---|---|
 | Runs | `vp dev`, `vp run workspace` | `vp dev --mode agent`, and `--mode agent` after a task | `vp run test:*` |
 | Dev server | `https://hotwire.localhost:5173` | `https://agent.hotwire.localhost:5174` | `https://test.hotwire.localhost:4173` |
-| Data (Void's `persistTo`) | `.void/` | `.void/agent` | `.void/test`, emptied each run |
+| Data (Void's `persistTo`) | `.void/` | `.void/agent` | `.void/test` |
+| Started again from `db/seed.ts` | `vp run seed` | `vp run seed --mode agent` | by each run |
 | Prebundled dependencies (Vite's `cacheDir`) | `node_modules/.vite` | `node_modules/.vite/agent` | `node_modules/.vite/test` |
 | Phone apps on | the workspace's simulator and emulator | the "Hotwire Test" simulator and `hotwire-test` emulator | the same |
 
@@ -251,8 +256,10 @@ you don't watch. Each has a name of its own, as a browser keeps cookies and pass
 "The file does not exist at node_modules/.vite/deps…", which is why each mode has its own. Its commands are yours with `--mode agent`, such as `vp run flows:web --mode agent`, never a step
 of its own around them. Each port is strict, so a second dev server in the same mode fails rather than moving to
 the next port, where the apps would not find it. Port 443 they share, on a Mac: there one of them, the first to
-start, tells iOS which app each name names ([Signing in](sign-in.md#passkeys)). Void's local database commands (`vp exec void db studio`, `seed`,
-`push`) act on the data of the mode that last started a dev server or a build: start yours again before using them.
+start, tells iOS which app each name names ([Signing in](sign-in.md#passkeys)). Void's local database commands (`vp exec void db studio`, `seed`, `reset`, `push`) act on one folder: the one
+Void's plugin recorded as `vite.config.ts` was last read (`.void/local-d1.json`), in whichever mode that was, or
+`.void/` with no record. `vp run seed` reads the config in its own mode and checks the record just before Void's command runs, and stops
+when it names another mode's folder. Before any of the others, start your dev server again.
 
 ## In CI
 

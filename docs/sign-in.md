@@ -162,13 +162,17 @@ No address is left open by forgetting it: [`src/routes.test.tsx`](../example/src
 addresses anyone may ask, and asks every other route file, signed out, for its redirect to `/login`. A new route
 fails that test until it calls `signedIn`, or is named in the list.
 
-In a phone app each tab keeps the page it loaded. So after signing in on the Account tab, the Messages tab still
-offers signing in. Its button opens the modal for someone signed in already, and the server cannot answer that
-with a redirect: the iOS app's modal then showed "Error loading page: the page could not be loaded because Turbo is
-not present". A modal's first page is loaded by a web view of its own, which follows the redirect by itself to
-`/refresh_historical_location`, a page without Turbo. So `/login` answers the apps with a page that says who is
-signed in, and "Continue", a link to `/refresh_historical_location`: a visit Turbo asks the app about, which closes
-the modal and loads the tab again.
+In a phone app each tab has a page of its own, loaded when the app started. So the apps load their other tabs
+again when someone signs in or out: every page names whom it is for, and the app compares it with the page before
+([Hotwire Native](hotwire-native.md#tabs)). After signing in on the Account tab, the Messages tab has its form;
+after signing out, it offers signing in again.
+
+An app built before that kept the Messages tab it had, which still offered signing in. Its button opens the modal
+for someone signed in already, and the server cannot answer that with a redirect: the iOS app's modal then showed
+"Error loading page: the page could not be loaded because Turbo is not present". A modal's first page is loaded by
+a web view of its own, which follows the redirect by itself to `/refresh_historical_location`, a page without
+Turbo. So `/login` answers the apps with a page that says who is signed in, and "Continue", a link to
+`/refresh_historical_location`: a visit Turbo asks the app about, which closes the modal and loads the tab again.
 
 ## Deleting the account
 
@@ -212,8 +216,9 @@ A page for a signed-in person is checked where the example has one, the form tha
 is sent to sign in, and comes back to the form. In the apps "Sign in to write a message" opens signing in as a
 modal, and the messages load again with their form
 ([`flows/parts/writer.yaml`](../example/flows/parts/writer.yaml),
-[`sign-in.yaml`](../example/flows/parts/sign-in.yaml)). `otp-sign-in.yaml`, in the apps, then meets the Messages tab
-that still offers signing in, and its "Continue".
+[`sign-in.yaml`](../example/flows/parts/sign-in.yaml)). `otp-sign-in.yaml` signs in on the account page and finds
+the form on the messages; signs out and finds "Sign in to write a message" there; signs in from there and finds the
+account. In a browser each is the next page asked for; in the apps each is another tab, which the app loaded again.
 
 [`flows/passkey.yaml`](../example/flows/passkey.yaml) signs in with a code, adds a passkey, signs out, signs in
 with the passkey, and deletes the account: in a browser and in both apps, and nothing of a run stays on the server.
@@ -272,7 +277,7 @@ and either app on a phone.
 | `getOTP` of Better Auth's test helpers gives 43 characters, not the 6-digit code | The app keeps its codes hashed (`storeOTP: "hashed"`), and `getOTP` gives what is kept: read the email, as `src/auth.test.ts` does (what `src/email.ts` is given) |
 | In the iOS app, signed in, the page opens scrolled, its top under the bar | The reload keeps the scroll the keyboard left: scroll to the top as the code is sent (`otp_input_controller.ts`) |
 | "live: connection owner mismatch" in the log, after signing in or out | The page's live connection was opened by someone else: it must be opened again (`live-owner`) |
-| In the phone apps, signed in on Account, the Messages tab still says "Sign in to write a message" | Each tab is a web view with the page it loaded, and nothing tells it that the session changed: it shows it when it loads again. The button says who is signed in, and "Continue" loads the tab again ([above](#a-page-for-a-signed-in-person)) |
+| In the phone apps, signed in on Account, the Messages tab still says "Sign in to write a message" | Each tab keeps the page it loaded until the app loads it again, which it does when a page names someone else: that takes the `<meta data-controller="bridge--session">` in the layout and the `session` component in the app ([Hotwire Native](hotwire-native.md#tabs)). An app built before the component lacks its native half: build it again (`vp run ios`, `vp run android`). Until then the button says who is signed in, and "Continue" loads the tab again ([above](#a-page-for-a-signed-in-person)) |
 | In the iOS app's modal: "Error loading page. The page could not be loaded because Turbo is not present." | The modal's first page answered with a redirect to a historical location, which the modal's own web view followed: answer with a page, and a link to that location (`routes/login.tsx`) |
 | `vp test` fails at "sends a signed-out visitor to sign in, from every address that is not open to anyone", with a new route's address | The route answered a signed-out visitor. It is a signed-in person's: start it with `signedIn(c)`. Or it is for anyone: name it in the test's list |
 | `401` "Unauthorized" for a signed-out visitor | `requireAuth(c)` without `throwRedirect`: use `signedIn(c)` |

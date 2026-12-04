@@ -11,6 +11,7 @@
 //   - the files the server answered with while the flow ran, which the server notes (vite.config.ts, flowTrace):
 //     the routes the flow asked for and what they import, the browser's code and CSS, files from public/
 //   - what every flow hangs on: the tools' and the dependencies' versions, the server's settings, the migrations
+//     and the seed, which is the data a test run starts from
 //   - the flow's file, and the scripts and flows it runs
 //   - for a phone app's flow, the app's own code
 // A flow that fails is not kept: it runs again next time.
@@ -97,9 +98,10 @@ const always = [
   "vite.config.ts",
   "void.config.ts",
 ];
-/** The database's migrations, which a server applies when it starts, and the tasks, which run the flow: this one
- * reads only its own code by itself, not that of the command that starts the server, the device and Maestro. */
-const migrations = ["db/migrations/**", "tasks/**"];
+/** The database's migrations, which a server applies when it starts, its seed, which a test run's data starts from
+ * (lib.ts, seedData), and the tasks, which run the flow: this one reads only its own code by itself, not that of the
+ * command that starts the server, the device and Maestro. */
+const migrations = ["db/migrations/**", "db/seed.ts", "tasks/**"];
 /** The phone apps' own code, as their builds take it (vite.config.ts), and the path configurations they hold. */
 const apps = {
   web: [],

@@ -28,9 +28,11 @@ repository has the same pages and the rules for where each part goes.
   `development` (`vp dev`, `vp run workspace`; `https://hotwire.localhost:5173`, `.void/`, the workspace's simulator
   and emulator), the agent `agent` (`vp dev --mode agent`, and `--mode agent` after any task;
   `https://agent.hotwire.localhost:5174`, `.void/agent`, the test devices), the test runs `test`
-  (`https://test.hotwire.localhost:4173`, `.void/test`, emptied each run). So an agent adds `--mode agent` to
-  `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the agent's and the tests' modes are always
-  local (`VOID_REMOTE=0`, set by `vite.config.ts`).
+  (`https://test.hotwire.localhost:4173`, `.void/test`, emptied and seeded each run). So an agent adds
+  `--mode agent` to `vp dev` and to every task it runs but `test:*`, `ci` and `record`; the agent's and the tests'
+  modes are always local (`VOID_REMOTE=0`, set by `vite.config.ts`). Data starts from `db/seed.ts`, by
+  `vp run seed`: never `vp exec void db seed` or `reset`, which empty whichever mode's data a `vp` command last
+  read the config for, the developer's included.
 - **Leave the developer's apps working.** A page change reaches their apps by itself. A change to Swift or Kotlin does
   not: their apps are the old build until built again. When such a change is done and their dev server is running,
   run `vp run ios` and `vp run android` without the mode too, so their simulator and emulator have it.
@@ -43,9 +45,10 @@ repository has the same pages and the rules for where each part goes.
   same file. Never a second file for a platform, and never a step copied into one.
 - **Only the flows a change touched.** Each Maestro flow is a task that Vite Task replays until a file its pages
   are made of changes (the guide's Testing page). So after a change, run all of a platform's flows,
-  `vp run flows:web --mode agent`: the ones the change can break run, the others are replayed. Never pick flows by
-  hand, never `--no-cache` to be sure, and when a flow's pass is replayed that should not be, fix what the flow's
-  task reads (`tasks/flow.ts`), so the developer gets it too.
+  `vp run flows:web --mode agent`: the ones the change can break run, the others are replayed. A name after it runs
+  that flow alone (`vp run flows:web about`): anyone picks. The command is all there is to type: never a script of
+  your own around it, never `--no-cache` to be sure, and when a flow's pass is replayed that should not be, fix what
+  the flow's task reads (`tasks/flow.ts`), so the developer gets it too.
 - **Verify as a developer does, once.** While working: the dev server's hot refresh and `flows:*` against it. Before
   a pull request: `vp run test:all`, one test run at a time, which also runs only what changed since its last pass.
   Never push to see whether CI passes.
@@ -56,8 +59,8 @@ A change is done when every stage it touches is: not only the code.
 
 | Stage                | Commands                                                                                                                                                  | Keep in step                                                                                                                                                                                                                              |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set up               | `mise install`, `vp install`, `vp run setup` (the commit hook, mkcert, the devices)                                                                       |                                                                                                                                                                                                                                           |
-| Develop              | the developer `vp run workspace`; an agent `vp dev --mode agent`                                                                                          | A table: `db/schema.ts`, then `vp exec void db generate`, committed                                                                                                                                                                       |
+| Set up               | `mise install`, `vp install`, `vp run setup` (the commit hook, mkcert, the devices, the first messages)                                                   |                                                                                                                                                                                                                                           |
+| Develop              | the developer `vp run workspace`; an agent `vp dev --mode agent`                                                                                          | A table: `db/schema.ts`, then `vp exec void db generate`, committed. The data a checkout and each test run start from: `db/seed.ts`, then `vp run seed` with the dev server stopped                                                       |
 | Look and write flows | the Maestro MCP server                                                                                                                                    | A `takeScreenshot` where each flow checks                                                                                                                                                                                                 |
 | Test                 | `vp test`, `vp run flows:* --mode agent` (the flows the change touched), then `vp run test:all` (what CI runs, then the same flows in both phone apps)    | A test for each route, one flow for each behavior                                                                                                                                                                                         |
 | Commit               | the hook runs `vp staged`                                                                                                                                 |                                                                                                                                                                                                                                           |

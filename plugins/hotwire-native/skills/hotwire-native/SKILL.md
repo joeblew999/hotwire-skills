@@ -207,7 +207,10 @@ https://github.com/joeblew999/hotwire-skills/blob/main/docs/hotwire-native.md (t
 - Tabs: `HotwireTabBarController().load(tabs)` as the window's root on iOS; on Android
   `HotwireBottomNavigationController(activity, bottomNavigationView).load(tabs)` and `navigatorConfigurations() =
   tabs.navigatorConfigurations`, with a navigator host per tab in the layout. Each tab keeps its own stack, and
-  Android hides the bar for a modal. The tabs are the web navbar's pages (`src/components/nav.tsx`), which the layout
+  Android hides the bar for a modal. Every tab loads its page when the app starts and keeps it: when someone signs
+  in or out on one tab, load the others again (iOS `tabBarController.navigator(for: tab)?.reload()`; Android
+  `delegate.findNavigatorHost(id)?.navigator?.reset()`), told by a bridge component of your own that sends whom
+  each page is for. The tabs are the web navbar's pages (`src/components/nav.tsx`), which the layout
   leaves out for the apps.
 - Local: one address for the browser and both apps, a name under `.localhost` (`https://hotwire.localhost:5173`). The
   iOS simulator shares the Mac's network; `adb reverse tcp:5173 tcp:5173` gives the Android emulator the Mac's port
