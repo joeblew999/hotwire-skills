@@ -78,7 +78,8 @@ This repository is also a Claude Code plugin marketplace:
 /plugin install hotwire@hotwire-skills
 ```
 
-`hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps. Our
+Opening this repository, or a copy of [`example/`](example), in Claude Code needs neither: once you trust the
+folder, its `.claude/settings.json` adds this marketplace and turns the plugins on. `hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps. Our
 plugins carry no version number: each follows the commits of its folder, so `/plugin marketplace update
 hotwire-skills` brings the guide as it is now.
 

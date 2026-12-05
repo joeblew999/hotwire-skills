@@ -25,7 +25,8 @@ by itself.
 Rename the app in `package.json` (`"name"`). That name becomes the Worker's name on Cloudflare.
 
 The copy is a whole project. It brings its tests, its CI (`.github/workflows/check.yml`, which GitHub runs once the
-app is a repository of its own), and the rules an AI agent works by in it (`AGENTS.md`, and `.mcp.json` for
+app is a repository of its own), and the rules an AI agent works by in it (`AGENTS.md`, `.claude/settings.json`,
+which turns on the stack's Claude Code plugins, and `.mcp.json` for
 [looking at the app](testing.md#looking-at-the-app-from-claude-code)).
 
 ## The commands
@@ -123,6 +124,7 @@ public/                static files, served as they are (path configurations, fa
 vite.config.ts         Vite+ and Void: the plugins, the checks, the tests, and the tasks (`vp run`)
 void.config.ts         Worker settings, and the sender of the app's email
 AGENTS.md              the rules an AI agent works by in the app: its commands, and what a change must keep in step
+.claude/settings.json  the Claude Code plugins for the stack, turned on once you trust the folder
 .mcp.json              Maestro's MCP server, for an agent to look at the running app
 .github/workflows/     CI: check.yml runs `vp run ci` on every pull request
 ```

@@ -7,6 +7,12 @@ repository has the same pages and the rules for where each part goes.
 
 - **One stack.** Hotwire (Turbo, Stimulus, Hotwire Native) on Void and Vite+ on Cloudflare Workers, styled with
   daisyUI, with server HTML from Hono JSX. Before adding a second way to do something, don't: make the one way better.
+- **Skills first.** `.claude/settings.json` turns on a Claude Code plugin for each part of the stack. Before work on a
+  part, load its skill, and never answer about it from memory: `hotwire` (where each page, form, frame, stream,
+  controller and test goes), `void` (Void: routes, generators, data, auth, deploying; it reads
+  `node_modules/void/docs`, the version installed), `turbo` (Drive, forms, Frames, Streams), `stimulus`
+  (controllers), `hotwire-native` (the phone apps), `daisyui` (markup and themes), `cloudflare` (Workers and its
+  products). A change that touches several parts loads each of their skills.
 - **mise loads the tools, Vite+ does the rest.** `mise.toml` holds the tools, nothing else. Installing, the dev
   server, checks, tests, builds and every other command are Vite+: `vp` commands, and tasks in `vite.config.ts`
   (`run.tasks`) whose code is TypeScript in `tasks/`, never shell scripts. A task is cached by Vite Task where files

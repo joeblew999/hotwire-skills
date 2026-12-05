@@ -1,0 +1,25 @@
+{
+  "extraKnownMarketplaces": {
+    "hotwire-skills": {
+      "source": {
+        "source": "github",
+        "repo": "joeblew999/hotwire-skills"
+      }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/cloudflare/skills.git"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "hotwire@hotwire-skills": true,
+    "turbo@hotwire-skills": true,
+    "stimulus@hotwire-skills": true,
+    "hotwire-native@hotwire-skills": true,
+    "void@hotwire-skills": true,
+    "daisyui@hotwire-skills": true,
+    "cloudflare@cloudflare": true
+  }
+}
