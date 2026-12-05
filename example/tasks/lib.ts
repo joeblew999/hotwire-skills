@@ -147,6 +147,53 @@ export function fail(message: string): never {
   process.exit(1);
 }
 
+/** The Claude Code settings this project commits: the marketplaces of the stack's plugins, each kept current by its
+ * `autoUpdate`, and the plugins it turns on. A project's settings only name them: Claude Code downloads none until
+ * it is installed on the machine, which `vp run setup:claude` does (setup.ts). */
+export const claudeSettingsFile = join(root, ".claude", "settings.json");
+
+type ClaudeSettings = {
+  extraKnownMarketplaces: Record<
+    string,
+    { source: { source: "github"; repo: string } | { source: "git"; url: string } }
+  >;
+  enabledPlugins: Record<string, boolean>;
+};
+
+export function claudeSettings(): ClaudeSettings {
+  // The file is this project's own, and Claude Code checks its shape.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return JSON.parse(readFileSync(claudeSettingsFile, "utf8")) as ClaudeSettings;
+}
+
+/** What `claude plugin <command> --json` lists, as JSON: [] without Claude Code. */
+export async function claudeListed<Item>(command: Array<string>): Promise<Array<Item>> {
+  // Claude Code's own answer (https://code.claude.com/docs/en/plugins/cli-reference.md).
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return JSON.parse(
+    (await output("claude", ["plugin", ...command, "--json"])) || "[]",
+  ) as Array<Item>;
+}
+
+/** The plugins Claude Code has installed for this folder (its project scope). */
+export async function claudePluginsHere(): Promise<Array<string>> {
+  const listed = await claudeListed<{ id: string; scope: string; projectPath?: string }>(["list"]);
+  return listed
+    .filter((plugin) => plugin.scope === "project" && plugin.projectPath === resolve(root))
+    .map((plugin) => plugin.id);
+}
+
+/** Claude Code writes .claude/settings.json as it installs a plugin for a project or removes one (it reorders the
+ * file, or takes the plugin out). The file names every plugin already, and is committed: it is put back as it was. */
+export async function keepingClaudeSettings(work: () => Promise<void>): Promise<void> {
+  const committed = readFileSync(claudeSettingsFile, "utf8");
+  try {
+    await work();
+  } finally {
+    writeFileSync(claudeSettingsFile, committed);
+  }
+}
+
 /** Where Void's database commands act: the folder its plugin recorded last (.void/local-d1.json), or .void. */
 function recordedData(): string {
   const record = join(root, ".void/local-d1.json");

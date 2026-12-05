@@ -78,10 +78,11 @@ This repository is also a Claude Code plugin marketplace:
 /plugin install hotwire@hotwire-skills
 ```
 
-Opening this repository, or a copy of [`example/`](example), in Claude Code needs neither: once you trust the
-folder, its `.claude/settings.json` adds this marketplace and turns the plugins on. `hotwire` brings `turbo`, `stimulus`, `void` and `daisyui` with it. Add `hotwire-native` for the phone apps. Our
-plugins carry no version number: each follows the commits of its folder, so `/plugin marketplace update
-hotwire-skills` brings the guide as it is now.
+In a copy of [`example/`](example), `vp run setup` does both: it installs the plugins its `.claude/settings.json`
+names, which a project's settings never do by themselves. `hotwire` brings `turbo`, `stimulus`, `void` and `daisyui`
+with it. Add `hotwire-native` for the phone apps. Our plugins carry no version number: each follows the commits of its
+folder, and the settings here and in the example turn on the marketplace's `autoUpdate`, so each session brings the
+guide as it is now (`/plugin marketplace update hotwire-skills` does it at once).
 
 | Plugin | What it knows | From |
 |---|---|---|

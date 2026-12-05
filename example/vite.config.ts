@@ -558,11 +558,19 @@ export default defineConfig(({ mode, command }) => {
       tasks: {
         // Once, after `mise install` and `vp install`: what every developer needs, in a minute. What only the phone
         // apps need is installed and made the first time one is asked for (setup:ios, setup:android, below).
-        setup: task("vp run setup:hooks", "vp run setup:certs", "vp run setup:data"),
+        setup: task(
+          "vp run setup:hooks",
+          "vp run setup:certs",
+          "vp run setup:claude",
+          "vp run setup:data",
+        ),
         // The git hook that runs `vp staged` before each commit (.vite-hooks/pre-commit).
         "setup:hooks": task("vp config --no-agent"),
         // mkcert's CA, trusted by this machine, its browsers and Java (Maestro). Asks for your password once.
         "setup:certs": task("node tasks/setup.ts certs"),
+        // The stack's Claude Code plugins, which .claude/settings.json names, installed for this folder, or brought up
+        // to date: a project's settings alone install none. Without Claude Code, it says so and does nothing.
+        "setup:claude": task("node tasks/setup.ts claude"),
         // What each phone app needs on this machine: Xcode's first-launch setup and the iOS its simulators run; the
         // Android SDK packages (a few GB). Each app's build runs its own first (dependsOn, below), and each does
         // nothing when all of it is there: so they are downloaded the first time a phone app is asked for.
@@ -574,13 +582,14 @@ export default defineConfig(({ mode, command }) => {
         // workspace's web window. With `--mode agent`, only the agent's.
         stop: task("node tasks/teardown.ts stop"),
         // Setup's opposite: all that stopped, then every mode's simulator and emulator deleted, the local data,
-        // .dev/ and the apps' builds removed, the commit hook turned off. With `--mode agent`, only the agent's
+        // .dev/ and the apps' builds removed, the commit hook turned off, the Claude Code plugins uninstalled. With `--mode agent`, only the agent's
         // devices and data. Each part runs alone, and `--dry-run` after any says what would go.
         teardown: task("node tasks/teardown.ts"),
         "teardown:ios": task("node tasks/teardown.ts ios"),
         "teardown:android": task("node tasks/teardown.ts android"),
         "teardown:data": task("node tasks/teardown.ts data"),
         "teardown:hooks": task("node tasks/teardown.ts hooks"),
+        "teardown:claude": task("node tasks/teardown.ts claude"),
         // What other projects on this machine may use, which `vp run teardown` leaves: mkcert's CA no longer
         // trusted, and the Android SDK packages taken out. Each only by its own command.
         "teardown:certs": task("node tasks/teardown.ts certs"),

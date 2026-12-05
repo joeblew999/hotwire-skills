@@ -26,7 +26,7 @@ Rename the app in `package.json` (`"name"`). That name becomes the Worker's name
 
 The copy is a whole project. It brings its tests, its CI (`.github/workflows/check.yml`, which GitHub runs once the
 app is a repository of its own), and the rules an AI agent works by in it (`AGENTS.md`, `.claude/settings.json`,
-which turns on the stack's Claude Code plugins, and `.mcp.json` for
+which names the stack's Claude Code plugins for `vp run setup` to install, and `.mcp.json` for
 [looking at the app](testing.md#looking-at-the-app-from-claude-code)).
 
 ## The commands
@@ -46,9 +46,9 @@ The app's other commands are tasks in `vite.config.ts` (`run.tasks`), and `vp ru
 
 | Task | Does |
 |---|---|
-| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, and the first messages ([`db/seed.ts`](../example/db/seed.ts)) where there is no data yet. What only the phone apps need is installed the first time an app is asked for: Xcode's iOS before the iOS app's first build, the Android SDK before the Android app's (`setup:ios`, `setup:android`, which the builds depend on) |
+| `vp run setup` | Once: the git hook that checks staged files before each commit (`vp staged`), mkcert's CA trusted, the stack's Claude Code plugins installed for the folder (`setup:claude`, which brings them up to date when run again; a project's `.claude/settings.json` alone installs none, and without Claude Code it does nothing), and the first messages ([`db/seed.ts`](../example/db/seed.ts)) where there is no data yet. What only the phone apps need is installed the first time an app is asked for: Xcode's iOS before the iOS app's first build, the Android SDK before the Android app's (`setup:ios`, `setup:android`, which the builds depend on) |
 | `vp run stop` | What runs, stopped: every mode's dev server, simulator and emulator, and the workspace's web window. With `--mode agent`, only the agent's |
-| `vp run teardown` | Setup's opposite: all that stopped, then every mode's simulator and emulator deleted with all they hold, the local data, `.dev/` and the apps' builds removed, the commit hook turned off. Each part runs alone (`teardown:ios`, `teardown:android`, `teardown:data`, `teardown:hooks`), and `--dry-run` after any says what would go. It leaves what other projects on your Mac may use, and names the command for each: `vp run teardown:certs` (mkcert's CA no longer trusted) and `vp run teardown:sdk` (the Android SDK packages) |
+| `vp run teardown` | Setup's opposite: all that stopped, then every mode's simulator and emulator deleted with all they hold, the local data, `.dev/` and the apps' builds removed, the commit hook turned off, the Claude Code plugins uninstalled from the folder. Each part runs alone (`teardown:ios`, `teardown:android`, `teardown:data`, `teardown:hooks`, `teardown:claude`), and `--dry-run` after any says what would go. It leaves what other projects on your Mac may use, and names the command for each: `vp run teardown:certs` (mkcert's CA no longer trusted), `vp run teardown:sdk` (the Android SDK packages) and `claude plugin marketplace remove` (the plugins' marketplaces) |
 | `vp run seed` | Your local data emptied and started again from `db/seed.ts`, by Void's own `void db seed`, with the dev server stopped. Accounts go too: an account is made by signing in |
 | `vp run workspace` | The dev server, the web app and both phone apps side by side; a change to a page shows in all three by itself ([Hotwire Native](hotwire-native.md)) |
 | `vp run test:web` | The Maestro flows (`flows/`) for Turbo, Stimulus, live updates and signing in, in Chromium, against a test server with data of its own: those a change touched ([Testing](testing.md#only-the-flows-a-change-touched)). `test:ios` and `test:android` run them in the phone apps |
@@ -124,7 +124,7 @@ public/                static files, served as they are (path configurations, fa
 vite.config.ts         Vite+ and Void: the plugins, the checks, the tests, and the tasks (`vp run`)
 void.config.ts         Worker settings, and the sender of the app's email
 AGENTS.md              the rules an AI agent works by in the app: its commands, and what a change must keep in step
-.claude/settings.json  the Claude Code plugins for the stack, turned on once you trust the folder
+.claude/settings.json  the stack's Claude Code plugins, which `vp run setup` installs, and their marketplaces, kept current
 .mcp.json              Maestro's MCP server, for an agent to look at the running app
 .github/workflows/     CI: check.yml runs `vp run ci` on every pull request
 ```

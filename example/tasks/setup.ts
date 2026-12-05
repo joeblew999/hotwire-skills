@@ -1,8 +1,9 @@
 // What this machine needs, each part by a task of its own:
 //   vp run setup:certs      mkcert's CA, which signs the dev certificate, trusted by this machine, its browsers and Java
+//   vp run setup:claude     the stack's Claude Code plugins, installed for this folder, or brought up to date
 //   vp run setup:ios        Xcode's first-launch setup, and the iOS that the simulators run
 //   vp run setup:android    the Android SDK packages the app builds with and the emulators run on (a few GB)
-// `vp run setup` runs the first, once. The other two are run by the apps' builds, each before its own
+// `vp run setup` runs the first two, once. The other two are run by the apps' builds, each before its own
 // (vite.config.ts, dependsOn), and each does nothing when what it installs is there: so a machine downloads them the
 // first time a phone app is asked for, and never if none is. The devices are made the same way, by the task that
 // first needs one (devices.ts). `vp run teardown` is the opposite (teardown.ts).
@@ -11,7 +12,15 @@ import { existsSync, mkdirSync } from "node:fs";
 import { homedir, platform as system } from "node:os";
 import { join } from "node:path";
 import { androidPackages, answering } from "./devices.ts";
-import { fail, output, run } from "./lib.ts";
+import {
+  claudeListed,
+  claudePluginsHere,
+  claudeSettings,
+  fail,
+  keepingClaudeSettings,
+  output,
+  run,
+} from "./lib.ts";
 
 /** On Linux, Chromium reads trusted CAs from the NSS database in ~/.pki/nssdb, which only exists once Chrome has run,
  * and mkcert skips the browsers without it ("no Firefox and/or Chrome/Chromium security databases found"). So it is
@@ -68,13 +77,50 @@ async function setupAndroid(): Promise<void> {
   await run("sdkmanager", ["--install", ...missing]);
 }
 
+/** The stack's Claude Code plugins, installed for this folder, and brought up to date when they are: each
+ * marketplace .claude/settings.json names is added, or refreshed, then each plugin it turns on is installed for this
+ * project, or updated. A project's settings alone install nothing
+ * (https://code.claude.com/docs/en/plugins/loading.md#enabled-in-project-settings-but-not-installed). After this,
+ * each marketplace's `autoUpdate` keeps them current. Without Claude Code, there is nothing to install. */
+async function setupClaude(): Promise<void> {
+  if (!(await output("claude", ["--version"]))) {
+    console.log(
+      "Claude Code is not installed (https://code.claude.com): `vp run setup:claude` installs its plugins once it is.",
+    );
+    return;
+  }
+  const { extraKnownMarketplaces, enabledPlugins } = claudeSettings();
+  const known = await claudeListed<{ name: string }>(["marketplace", "list"]);
+  await keepingClaudeSettings(async () => {
+    for (const [name, { source }] of Object.entries(extraKnownMarketplaces)) {
+      if (known.some((marketplace) => marketplace.name === name)) {
+        await run("claude", ["plugin", "marketplace", "update", name]);
+      } else {
+        // A full https URL: GitHub's owner/repo shorthand clones over SSH, which needs a key.
+        const url =
+          source.source === "github" ? `https://github.com/${source.repo}.git` : source.url;
+        await run("claude", ["plugin", "marketplace", "add", url]);
+      }
+    }
+    const here = await claudePluginsHere();
+    for (const [id, on] of Object.entries(enabledPlugins)) {
+      if (on) {
+        const verb = here.includes(id) ? "update" : "install";
+        await run("claude", ["plugin", verb, id, "--scope", "project"]);
+      }
+    }
+  });
+}
+
 const part = process.argv[2];
 if (part === "certs") {
   await setupCerts();
+} else if (part === "claude") {
+  await setupClaude();
 } else if (part === "ios") {
   await setupIos();
 } else if (part === "android") {
   await setupAndroid();
 } else {
-  fail("certs, ios or android");
+  fail("certs, claude, ios or android");
 }

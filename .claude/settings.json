@@ -4,13 +4,15 @@
       "source": {
         "source": "github",
         "repo": "joeblew999/hotwire-skills"
-      }
+      },
+      "autoUpdate": true
     },
     "cloudflare": {
       "source": {
         "source": "git",
         "url": "https://github.com/cloudflare/skills.git"
-      }
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {

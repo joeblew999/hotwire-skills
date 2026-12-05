@@ -4,6 +4,7 @@
 //   vp run teardown:android   every mode's emulator, deleted with the apps and the passkeys in it
 //   vp run teardown:data      every mode's local data (.void/), what the tasks made (.dev/) and the apps' builds
 //   vp run teardown:hooks     the commit hook turned off
+//   vp run teardown:claude    the stack's Claude Code plugins, uninstalled from this folder
 // Two more are this machine's, which other projects on it may use. `vp run teardown` leaves them and says so, and
 // each goes only by its own command:
 //   vp run teardown:certs     mkcert's CA no longer trusted by this machine
@@ -24,9 +25,12 @@ import {
 } from "./devices.ts";
 import {
   answers,
+  claudePluginsHere,
+  claudeSettings,
   devPortOf,
   devUrlOf,
   fail,
+  keepingClaudeSettings,
   mode,
   modes,
   output,
@@ -159,6 +163,23 @@ async function teardownHooks(): Promise<void> {
   say("Turned the commit hook off.", "Would turn the commit hook off.");
 }
 
+/** The plugins `vp run setup:claude` installed for this folder, uninstalled from it, and .claude/settings.json kept
+ * as it is committed: the folder is as a fresh clone is. Their marketplaces, which other projects may use, stay. */
+async function teardownClaude(): Promise<void> {
+  const here = await claudePluginsHere();
+  await keepingClaudeSettings(async () => {
+    for (const id of here) {
+      if (!dry) {
+        await run("claude", ["plugin", "uninstall", id, "--scope", "project"], { quiet: true });
+      }
+      say(
+        `Uninstalled the Claude Code plugin ${id} from this folder.`,
+        `Would uninstall the Claude Code plugin ${id} from this folder.`,
+      );
+    }
+  });
+}
+
 /** mkcert takes its CA out of the stores it was trusted in (it asks for your password), and keeps the CA's own
  * files (`mkcert -CAROOT`): `vp run setup:certs` trusts the same one again. */
 async function teardownCerts(): Promise<void> {
@@ -207,11 +228,16 @@ if (part === undefined) {
   await teardownData();
   if (all) {
     await teardownHooks();
+    await teardownClaude();
     console.log(
       [
         "Left, as other projects on this machine may use them:",
         "  mkcert's CA, which this machine trusts: `vp run teardown:certs`",
         "  the Android SDK packages: `vp run teardown:sdk`",
+        ...Object.keys(claudeSettings().extraKnownMarketplaces).map(
+          (name) =>
+            `  the Claude Code marketplace ${name}: \`claude plugin marketplace remove ${name}\``,
+        ),
       ].join("\n"),
     );
   }
@@ -231,6 +257,9 @@ if (part === undefined) {
 } else if (part === "hooks") {
   notAModes("The commit hook");
   await teardownHooks();
+} else if (part === "claude") {
+  notAModes("The Claude Code plugins");
+  await teardownClaude();
 } else if (part === "certs") {
   notAModes("mkcert's CA");
   await teardownCerts();
@@ -238,5 +267,5 @@ if (part === undefined) {
   notAModes("The Android SDK");
   await teardownSdk();
 } else {
-  fail("stop, ios, android, data, hooks, certs or sdk");
+  fail("stop, ios, android, data, hooks, claude, certs or sdk");
 }
